@@ -1,4 +1,5 @@
 use super::*;
+use crate::atlas::{AtlasVersion, ImageResources, InlineAtlasPlayer, LayaAtlas};
 use bevy::text::{InlineBox, InlineBoxKind};
 
 #[cfg(test)]
@@ -173,7 +174,7 @@ pub(crate) fn sync_rich_text(
     runtime: NonSend<GuiRuntime>,
     assets: Res<Assets<FuiAsset>>,
     asset_server: Res<AssetServer>,
-    image_assets: Res<Assets<Image>>,
+    image_assets: crate::atlas::InlineAssets,
     query: Query<(
         Entity,
         &GObjectRef,
@@ -210,7 +211,14 @@ pub(crate) fn sync_rich_text(
             && previous.font.as_ref() == font
             && previous.raster_font == raster
             && previous.image_sources.iter().all(|(source, identity)| {
-                *identity == image_identity(asset, &assets, &asset_server, &image_assets, source)
+                *identity
+                    == image_identity(
+                        asset,
+                        &assets,
+                        &asset_server,
+                        image_assets.resources(),
+                        source,
+                    )
             })
         {
             continue;
@@ -263,7 +271,7 @@ pub(crate) fn sync_rich_text(
             asset,
             &assets,
             &asset_server,
-            &image_assets,
+            image_assets.resources(),
             font,
             Some(&raster),
         );
@@ -474,6 +482,11 @@ pub(super) fn image_source<'a>(
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum InlineImageIdentity {
+    Atlas {
+        atlas: Handle<LayaAtlas>,
+        version: Option<AtlasVersion>,
+        ready: bool,
+    },
     Package {
         res_key: String,
         item: usize,
@@ -492,7 +505,7 @@ pub(super) fn image_identity(
     own: &FuiAsset,
     assets: &Assets<FuiAsset>,
     server: &AssetServer,
-    images: &Assets<Image>,
+    images: ImageResources<'_>,
     source: &str,
 ) -> Option<InlineImageIdentity> {
     if let Some((asset, item)) = image_source(own, assets, source) {
@@ -511,16 +524,30 @@ pub(super) fn image_identity(
         return None;
     }
     let path = bevy::asset::AssetPath::try_parse(source).ok()?.into_owned();
+    if crate::atlas::is_atlas(source) {
+        let atlases = images.atlases?;
+        let atlas = server
+            .get_handle::<LayaAtlas>(path.clone())
+            .unwrap_or_else(|| server.load(path));
+        let asset = atlases.get(&atlas);
+        let ready = asset.is_some_and(|asset| asset.ready(|page| images.images.contains(page)));
+        return Some(InlineImageIdentity::Atlas {
+            atlas,
+            version: asset.map(|asset| AtlasVersion(asset.data.clone())),
+            ready,
+        });
+    }
     // Retained snapshot handles keep pending requests alive. Polling a failed
     // request reuses its handle rather than restarting a load every frame.
     let image = server
         .get_handle::<Image>(path.clone())
         .unwrap_or_else(|| server.load(path));
-    let size = images.get(&image).map(Image::size);
+    let size = images.images.get(&image).map(Image::size);
     Some(InlineImageIdentity::External { image, size })
 }
 
 pub(super) struct InlineImageSource {
+    pub atlas: Option<LayaAtlas>,
     pub canvas: Vec2,
     pub logical_size: Vec2,
     pub offset: Vec2,
@@ -534,11 +561,45 @@ pub(super) fn inline_image(
     own: &FuiAsset,
     assets: &Assets<FuiAsset>,
     server: &AssetServer,
-    images: &Assets<Image>,
+    images: ImageResources<'_>,
     source: &str,
     dimensions: fairygui_core::text::ImageDimensions,
 ) -> Option<InlineImageSource> {
     match image_identity(own, assets, server, images, source)? {
+        InlineImageIdentity::Atlas { atlas, ready, .. } => {
+            let asset = images.atlases?.get(&atlas).filter(|_| ready);
+            let natural = asset
+                .and_then(|asset| asset.data.frames.first())
+                .map(|frame| fairygui_core::Size::new(frame.source.x, frame.source.y));
+            let resolved = dimensions.resolve(natural);
+            let logical_size = Vec2::new(resolved.width.max(0.), resolved.height.max(0.));
+            let margin = if logical_size.x > 0. { 1. } else { 0. };
+            let mut image = ImageNode {
+                image_mode: bevy::ui::widget::NodeImageMode::Stretch,
+                ..default()
+            };
+            let (offset, size) = asset.map_or((Vec2::ZERO, logical_size), |asset| {
+                let index = if asset.data.wrap == 1 {
+                    asset.data.frames.len() - 1
+                } else {
+                    0
+                };
+                let frame = &asset.data.frames[index];
+                image.image = asset.pages[frame.page].clone();
+                image.rect = Some(frame.rect);
+                asset.geometry(index, logical_size)
+            });
+            Some(InlineImageSource {
+                atlas: asset.cloned(),
+                canvas: logical_size + Vec2::new(2. * margin, 0.),
+                logical_size,
+                offset: offset + Vec2::new(margin, 0.),
+                size,
+                image,
+                pending: !ready,
+                movie: None,
+            })
+        }
         InlineImageIdentity::PackageMovieClip { .. } => {
             let (asset, index) = image_source(own, assets, source)?;
             let player = super::movie_sources::player_for(asset, server, index, 0, true)?;
@@ -550,6 +611,7 @@ pub(super) fn inline_image(
             };
             player.apply_frame(&mut image);
             Some(InlineImageSource {
+                atlas: None,
                 canvas: Vec2::new(size.x + if size.x > 0.0 { 2.0 } else { 0.0 }, size.y),
                 logical_size: size,
                 offset: Vec2::new(if size.x > 0.0 { 1.0 } else { 0.0 }, 0.0),
@@ -564,6 +626,7 @@ pub(super) fn inline_image(
             let sprite = asset.package.sprite_for(index)?;
             let file = asset.package.item(sprite.atlas_item)?.file.as_ref()?;
             Some(InlineImageSource {
+                atlas: None,
                 canvas: Vec2::new(sprite.original_size.x + 2.0, sprite.original_size.y),
                 logical_size: Vec2::new(sprite.original_size.x, sprite.original_size.y),
                 offset: Vec2::new(sprite.offset.x + 1.0, sprite.offset.y),
@@ -586,6 +649,7 @@ pub(super) fn inline_image(
             let size = Vec2::new(resolved.width.max(0.0), resolved.height.max(0.0));
             let margin = if size.x > 0.0 { 1.0 } else { 0.0 };
             Some(InlineImageSource {
+                atlas: None,
                 canvas: Vec2::new(size.x + 2.0 * margin, size.y),
                 logical_size: size,
                 offset: Vec2::new(margin, 0.0),
@@ -612,7 +676,7 @@ pub(super) fn spawn_rich_content(
     asset: &FuiAsset,
     assets: &Assets<FuiAsset>,
     asset_server: &AssetServer,
-    image_assets: &Assets<Image>,
+    image_assets: ImageResources<'_>,
     font: Option<&Handle<Font>>,
     raster: Option<&bevy::text::FontSource>,
 ) -> Vec<Entity> {
@@ -764,6 +828,14 @@ pub(super) fn spawn_rich_content(
                             }
                             if let Some(player) = movie {
                                 image.insert(InlineMovieClipPlayer::new(object, player));
+                            }
+                            if let Some(atlas) = source.atlas {
+                                image.insert(InlineAtlasPlayer::new(
+                                    object,
+                                    atlas,
+                                    source.logical_size,
+                                    None,
+                                ));
                             }
                             let image = image.id();
                             images.push(image);

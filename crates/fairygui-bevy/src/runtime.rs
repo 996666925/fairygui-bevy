@@ -2240,7 +2240,7 @@ pub fn spawn_pending_roots(
     mut runtime: NonSendMut<GuiRuntime>,
     assets: Res<Assets<FuiAsset>>,
     asset_server: Res<AssetServer>,
-    image_assets: Res<Assets<Image>>,
+    image_assets: crate::atlas::InlineAssets,
 ) {
     for index in 0..runtime.roots.len() {
         if runtime.roots[index].spawned {
@@ -2290,7 +2290,7 @@ pub fn spawn_pending_roots(
             &assets,
             &runtime.object_assets,
             &asset_server,
-            &image_assets,
+            image_assets.resources(),
             translations,
             font.as_ref(),
             object,
@@ -2635,7 +2635,7 @@ pub fn spawn_pending_objects(
     mut runtime: NonSendMut<GuiRuntime>,
     assets: Res<Assets<FuiAsset>>,
     asset_server: Res<AssetServer>,
-    image_assets: Res<Assets<Image>>,
+    image_assets: crate::atlas::InlineAssets,
 ) {
     if runtime.pending_spawn.is_empty() {
         return;
@@ -2693,7 +2693,7 @@ pub fn spawn_pending_objects(
             &assets,
             &runtime.object_assets,
             &asset_server,
-            &image_assets,
+            image_assets.resources(),
             &runtime.translations,
             runtime.font.as_ref(),
             object,
@@ -2774,7 +2774,7 @@ fn spawn_object(
     assets: &Assets<FuiAsset>,
     object_assets: &HashMap<GObjectId, Handle<FuiAsset>>,
     asset_server: &AssetServer,
-    image_assets: &Assets<Image>,
+    image_assets: crate::atlas::ImageResources<'_>,
     translations: &fairygui_core::translation::TranslationTable,
     font: Option<&Handle<Font>>,
     object: GObjectId,

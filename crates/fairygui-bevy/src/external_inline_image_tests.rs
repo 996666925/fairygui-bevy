@@ -15,6 +15,8 @@ fn fixture_with_loader(bitmap: bool, text: &str, real_loader: bool) -> (App, GOb
     app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default()))
         .init_asset::<FuiAsset>()
         .init_asset::<Image>()
+        .init_asset::<crate::atlas::LayaAtlas>()
+        .init_asset_loader::<crate::atlas::LayaAtlasLoader>()
         .init_asset::<Font>();
     if real_loader {
         app.register_asset_loader(bevy::image::ImageLoader::new(
@@ -45,6 +47,7 @@ fn fixture_with_loader(bitmap: bool, text: &str, real_loader: bool) -> (App, GOb
     app.insert_non_send(gui).add_systems(
         Update,
         (
+            crate::atlas::advance,
             spawn_pending_roots,
             sync_dirty,
             sync_text_fonts,
@@ -69,13 +72,191 @@ fn parts(app: &App, entity: Entity) -> Vec<Entity> {
     if let Some(parts) = app.world().get::<InlineImageParts>(entity) {
         parts.iter().collect()
     } else {
-        let glyphs = &app.world().get::<BitmapGlyphs>(entity).unwrap().0;
+        let Some(glyphs) = app
+            .world()
+            .get::<BitmapGlyphs>(entity)
+            .map(|glyphs| &glyphs.0)
+        else {
+            return Vec::new();
+        };
         app.world()
             .get::<Children>(entity)
             .unwrap()
             .iter()
             .filter(|e| !glyphs.contains(e) && app.world().get::<ImageNode>(*e).is_some())
             .collect()
+    }
+}
+
+#[test]
+fn external_atlases_wait_for_pages_animate_trimmed_quads_and_keep_both_text_owners_stable() {
+    use crate::atlas::{InlineAtlasPlayer, LayaAtlas};
+    use bevy::ecs::system::RunSystemOnce;
+    for bitmap in [false, true] {
+        let (mut app, owner, entity) = fixture(
+            bitmap,
+            "<a href='event:atlas'><img src='icons/anim.atlas' width='40'/></a>",
+        );
+        let pending = parts(&app, entity)[0];
+        assert_eq!(size(&app, pending), Vec2::new(40., 0.));
+        assert_eq!(
+            app.world().get::<Visibility>(pending),
+            Some(&Visibility::Hidden)
+        );
+        let atlas = app
+            .world()
+            .resource::<AssetServer>()
+            .get_handle::<LayaAtlas>("icons/anim.atlas")
+            .unwrap();
+        let page = app.world().resource::<Assets<Image>>().reserve_handle();
+        let (data, _) =
+            crate::atlas::parse(include_bytes!("../tests/fixtures/inline-animation.atlas"))
+                .unwrap();
+        app.world_mut()
+            .resource_mut::<Assets<LayaAtlas>>()
+            .insert(
+                atlas.id(),
+                LayaAtlas {
+                    pages: vec![page.clone()],
+                    data: std::sync::Arc::new(data),
+                },
+            )
+            .unwrap();
+        app.update();
+        assert_eq!(size(&app, parts(&app, entity)[0]), Vec2::new(40., 0.));
+        assert!(
+            app.world()
+                .get::<InlineAtlasPlayer>(parts(&app, entity)[0])
+                .is_none()
+        );
+        arrive(&mut app, &page, 8, 4);
+        app.update();
+        let part = parts(&app, entity)[0];
+        assert_eq!(size(&app, part), Vec2::new(20., 4.));
+        assert!(app.world().get_entity(pending).is_err());
+        assert_eq!(
+            app.world().get::<ImageNode>(part).unwrap().rect,
+            Some(Rect::new(0., 0., 4., 4.))
+        );
+        if !bitmap {
+            let slot = app.world().get::<InlineImage>(part).unwrap().inline_box;
+            assert_eq!(
+                app.world().get::<bevy::text::InlineBox>(slot).unwrap().size,
+                Vec2::new(42., 8.)
+            );
+        }
+        let node = app.world().get::<Node>(part).unwrap().clone();
+        // The native interval clamp advances one frame, retaining this entity.
+        app.world_mut()
+            .resource_mut::<Time>()
+            .advance_by(std::time::Duration::from_millis(100));
+        app.world_mut()
+            .run_system_once(crate::atlas::advance)
+            .unwrap();
+        assert_eq!(app.world().get::<InlineAtlasPlayer>(part).unwrap().frame, 1);
+        assert_eq!(
+            app.world().get::<ImageNode>(part).unwrap().rect,
+            Some(Rect::new(4., 0., 8., 4.))
+        );
+        if bitmap {
+            let moved = app.world().get::<Node>(part).unwrap();
+            assert_eq!(moved.left, Val::Px(px(node.left) + 10.));
+            assert_eq!(moved.top, Val::Px(px(node.top) + 2.));
+        } else {
+            assert_eq!(
+                app.world().get::<InlineImage>(part).unwrap().offset,
+                Vec2::new(11., 2.)
+            );
+        }
+        let parent = {
+            let mut gui = app.world_mut().non_send_mut::<GuiRuntime>();
+            let parent = gui.store().object(owner).unwrap().parent();
+            gui.store_mut().detach_from_parent(owner);
+            parent
+        };
+        app.world_mut()
+            .resource_mut::<Time>()
+            .advance_by(std::time::Duration::from_millis(100));
+        app.world_mut()
+            .run_system_once(crate::atlas::advance)
+            .unwrap();
+        assert_eq!(
+            app.world().get::<InlineAtlasPlayer>(part).unwrap().frame,
+            1,
+            "offstage animations do not accumulate time"
+        );
+        app.world_mut()
+            .non_send_mut::<GuiRuntime>()
+            .store_mut()
+            .set_parent(owner, parent);
+        for _ in 0..30 {
+            app.update();
+        }
+        assert_eq!(parts(&app, entity), vec![part]);
+        assert_eq!(
+            app.world().non_send::<GuiRuntime>().entity_of(owner),
+            Some(entity)
+        );
+        app.world_mut()
+            .resource_mut::<Assets<Image>>()
+            .remove(page.id());
+        app.update();
+        assert!(app.world().get_entity(part).is_err());
+        let unavailable = parts(&app, entity)[0];
+        assert_eq!(size(&app, unavailable), Vec2::new(40., 0.));
+        assert_eq!(
+            app.world().get::<Visibility>(unavailable),
+            Some(&Visibility::Hidden)
+        );
+        arrive(&mut app, &page, 8, 4);
+        app.update();
+        let part = parts(&app, entity)[0];
+        assert_eq!(size(&app, part), Vec2::new(20., 4.));
+        let (mut data, _) =
+            crate::atlas::parse(include_bytes!("../tests/fixtures/inline-animation.atlas"))
+                .unwrap();
+        for frame in &mut data.frames {
+            frame.source.y = 16.;
+        }
+        app.world_mut()
+            .resource_mut::<Assets<LayaAtlas>>()
+            .insert(
+                atlas.id(),
+                LayaAtlas {
+                    pages: vec![page.clone()],
+                    data: std::sync::Arc::new(data),
+                },
+            )
+            .unwrap();
+        app.update();
+        assert!(app.world().get_entity(part).is_err());
+        let part = parts(&app, entity)[0];
+        if !bitmap {
+            let slot = app.world().get::<InlineImage>(part).unwrap().inline_box;
+            assert_eq!(
+                app.world().get::<bevy::text::InlineBox>(slot).unwrap().size,
+                Vec2::new(42., 16.)
+            );
+        } else {
+            assert!(
+                app.world()
+                    .get::<BitmapTextMetrics>(entity)
+                    .unwrap()
+                    .text_size
+                    .height
+                    >= 16.
+            );
+        }
+        app.world_mut()
+            .non_send_mut::<GuiRuntime>()
+            .store_mut()
+            .set_object_text(owner, "plain");
+        app.update();
+        assert!(app.world().get_entity(part).is_err());
+        // Late old deliveries cannot restore a source which the text replaced.
+        arrive(&mut app, &page, 8, 4);
+        app.update();
+        assert!(parts(&app, entity).is_empty());
     }
 }
 fn handle(app: &App, path: &str) -> Handle<Image> {

@@ -30,6 +30,7 @@ pub(crate) struct TextMeasurer {
     font_handles: HashMap<bevy::asset::AssetId<Font>, Handle<Font>>,
     packages: Assets<FuiAsset>,
     images: HashMap<bevy::asset::AssetId<Image>, UVec2>,
+    atlases: HashMap<bevy::asset::AssetId<crate::atlas::LayaAtlas>, crate::atlas::LayaAtlas>,
     server: Option<AssetServer>,
     default_font: Option<Handle<Font>>,
     scale_factor: f32,
@@ -141,6 +142,19 @@ impl TextMeasurer {
         }
         let server = self.server.as_ref()?;
         let path = bevy::asset::AssetPath::try_parse(source).ok()?.into_owned();
+        if crate::atlas::is_atlas(source) {
+            let handle = server
+                .get_handle::<crate::atlas::LayaAtlas>(path.clone())
+                .unwrap_or_else(|| server.load(path));
+            let natural = self
+                .atlases
+                .get(&handle.id())
+                .filter(|asset| asset.ready(|image| self.images.contains_key(&image.id())))
+                .and_then(|asset| asset.data.frames.first())
+                .map(|frame| fairygui_core::Size::new(frame.source.x, frame.source.y));
+            let size = dimensions.resolve(natural);
+            return Some(Vec2::new(size.width.max(0.), size.height.max(0.)));
+        }
         let handle = server
             .get_handle::<Image>(path.clone())
             .unwrap_or_else(|| server.load(path));
@@ -471,6 +485,7 @@ pub(crate) fn sync_assets(
     fonts: Option<Res<Assets<Font>>>,
     packages: Res<Assets<FuiAsset>>,
     images: Option<Res<Assets<Image>>>,
+    atlases: Option<Res<Assets<crate::atlas::LayaAtlas>>>,
     server: Res<AssetServer>,
     windows: Query<(Entity, &Window, Has<bevy::window::PrimaryWindow>)>,
     settings: Res<crate::GuiInputSettings>,
@@ -533,6 +548,13 @@ pub(crate) fn sync_assets(
             measure.images = next;
             measure.revision = measure.revision.wrapping_add(1);
         }
+    }
+    if let Some(atlases) = atlases.filter(|atlases| atlases.is_changed()) {
+        measure.atlases = atlases
+            .iter()
+            .map(|(id, atlas)| (id, atlas.clone()))
+            .collect();
+        measure.revision = measure.revision.wrapping_add(1);
     }
     // Keep the service independent of Bevy's post-layout physical pixel data.
     measure.requested.retain(|&id| runtime.store.contains(id));

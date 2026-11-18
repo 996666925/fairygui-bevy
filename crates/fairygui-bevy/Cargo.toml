@@ -16,6 +16,7 @@ fairygui-bevy-macros.workspace = true
 bevy.workspace = true
 parley.workspace = true
 swash.workspace = true
+serde_json.workspace = true
 
 thiserror.workspace = true
 tracing.workspace = true

@@ -59,7 +59,7 @@ pub(super) fn spawn(
     font_asset: &FuiAsset,
     assets: &Assets<FuiAsset>,
     server: &AssetServer,
-    image_assets: &Assets<Image>,
+    image_assets: crate::atlas::ImageResources<'_>,
     font: &BitmapFontData,
     text: &str,
 ) {
@@ -217,6 +217,14 @@ pub(super) fn spawn(
         if let Some(player) = source.movie.clone() {
             image.insert(rich_text::InlineMovieClipPlayer::new(owner, player));
         }
+        if let Some(atlas) = source.atlas.clone() {
+            image.insert(crate::atlas::InlineAtlasPlayer::new(
+                owner,
+                atlas,
+                source.logical_size,
+                Some(Vec2::new(rect.x, rect.y)),
+            ));
+        }
         let part = image.id();
         parts.push(part);
     }
@@ -277,7 +285,7 @@ pub(crate) fn sync_bitmap_rich_text(
     runtime: NonSend<GuiRuntime>,
     assets: Res<Assets<FuiAsset>>,
     server: Res<AssetServer>,
-    image_assets: Res<Assets<Image>>,
+    image_assets: crate::atlas::InlineAssets,
     query: Query<(Entity, &GObjectRef, &BitmapRichText, &BitmapGlyphs)>,
 ) {
     for (entity, owner, previous, glyphs) in &query {
@@ -302,7 +310,13 @@ pub(crate) fn sync_bitmap_rich_text(
             && previous.source == text
             && previous.size == object.size()
             && previous.image_sources.iter().all(|(url, id)| {
-                *id == rich_text::image_identity(asset, &assets, &server, &image_assets, url)
+                *id == rich_text::image_identity(
+                    asset,
+                    &assets,
+                    &server,
+                    image_assets.resources(),
+                    url,
+                )
             })
         {
             continue;
@@ -325,7 +339,7 @@ pub(crate) fn sync_bitmap_rich_text(
             font_asset,
             &assets,
             &server,
-            &image_assets,
+            image_assets.resources(),
             &font,
             &text,
         );

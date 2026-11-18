@@ -1,0 +1,16 @@
+{
+  "meta": { "image": "inline-animation.png", "scale": "1" },
+  "frames": {
+    "b.png": {
+      "frame": { "x": 0, "y": 0, "w": 4, "h": 4 },
+      "spriteSourceSize": { "x": 0, "y": 0 },
+      "sourceSize": { "w": 8, "h": 8 }
+    },
+    "a.png": {
+      "frame": { "x": 4, "y": 0, "w": 4, "h": 4 },
+      "spriteSourceSize": { "x": 2, "y": 2 },
+      "sourceSize": { "w": 8, "h": 8 }
+    }
+  },
+  "animation": { "interval": 50, "repeatDelay": 25, "wrapMode": 2, "frameDelays": [10, 20] }
+}

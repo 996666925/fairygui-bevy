@@ -1,0 +1,1 @@
+{"meta": {"image": "../inline-animation.png,second.png"}, "frames": {"b": {"frame": {"idx": 0, "x": 0, "y": 0, "w": 4, "h": 4}, "spriteSourceSize": {"x": 0, "y": 0}, "sourceSize": {"w": 4, "h": 4}}, "a": {"frame": {"idx": 1, "x": 4, "y": 0, "w": 4, "h": 4}, "spriteSourceSize": {"x": 0, "y": 0}, "sourceSize": {"w": 4, "h": 4}}}}

@@ -1808,6 +1808,14 @@ fn configure_resources(mut config: ResMut<GuiConfig>) {
 原资源地址。Loader 按其选中内容的尺寸布局，位图字体的图片字形保留逻辑字形尺寸。
 更改配置影响后续资源请求，已有对象保持原选择；修改 Loader URL、重试加载或更换字体
 会使用新配置。分帧构建的资源选择在开始构建时保留到完成。
+富文本内嵌 `ui://` 图片按原版 GHtmlImage 直接读取指定条目；需要变体时使用变体地址。
+
+普通和位图富文本也支持外部 Laya `.atlas` 动画，例如
+`<img src="effects/status.atlas" width="40">` 或 `[img]effects/status.atlas[/img]`。
+图集 JSON 和图片通过 `AssetServer` 异步加载，图片相对图集路径解析，支持多张图片、
+裁剪偏移和 `meta.scale`；宽高按独立显式轴／第一帧自然尺寸参与文本测量。
+`animation.interval`、`repeatDelay`、`wrapMode` 和 `frameDelays` 驱动正放、倒放、往返及延迟。
+动画逐帧更新现有图片实体，离开舞台时暂停；替换文本或销毁控件会回收对应图片和播放器。
 
 包的全局变量通过 `GuiConfig.package_variables` 配置，对应原版 `UIPackage.setVar`：
 

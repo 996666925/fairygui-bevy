@@ -101,7 +101,7 @@ fn source(app: &App, url: &str) -> InlineImageSource {
         own,
         assets,
         app.world().resource::<AssetServer>(),
-        app.world().resource::<Assets<Image>>(),
+        app.world().resource::<Assets<Image>>().into(),
         url,
         Default::default(),
     )
@@ -263,7 +263,7 @@ fn package_movie_clips_animate_as_rich_text_inline_images() {
                 own,
                 assets,
                 app.world().resource::<AssetServer>(),
-                app.world().resource::<Assets<Image>>(),
+                app.world().resource::<Assets<Image>>().into(),
                 &url,
             ),
             Some(InlineImageIdentity::PackageMovieClip { .. })
@@ -273,7 +273,7 @@ fn package_movie_clips_animate_as_rich_text_inline_images() {
                 own,
                 assets,
                 app.world().resource::<AssetServer>(),
-                app.world().resource::<Assets<Image>>(),
+                app.world().resource::<Assets<Image>>().into(),
                 &url,
                 Default::default(),
             )

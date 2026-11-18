@@ -51,6 +51,7 @@
 
 pub mod animation;
 pub mod asset;
+pub mod atlas;
 pub mod binding;
 pub use animation::{GuiAnimationPlaySettings, GuiAnimationState};
 pub use binding::{
@@ -277,6 +278,8 @@ impl Plugin for FairyGuiPlugin {
         image_fill::install(app);
         text_stroke::install(app);
         text_decorations::install(app);
+        app.init_asset::<atlas::LayaAtlas>()
+            .init_asset_loader::<atlas::LayaAtlasLoader>();
         app.configure_sets(
             Update,
             (
@@ -343,6 +346,7 @@ impl Plugin for FairyGuiPlugin {
                 runtime::sync_movie_sources,
                 movie::advance_movie_clips,
                 runtime::advance_inline_movie_clips,
+                atlas::advance,
                 movie::discard_unused_animation_commands,
             )
                 .chain()

@@ -44,6 +44,61 @@ fn load_font(app: &mut App, handle: &Handle<Font>) {
         .insert(handle.id(), font)
         .unwrap();
 }
+
+#[test]
+fn inline_atlas_measurement_reflows_when_page_dependencies_arrive_and_disappear() {
+    use crate::atlas::LayaAtlas;
+    let (mut app, _, _, _) = fixture();
+    let source = "icons/measure.atlas";
+    let handle: Handle<LayaAtlas> = app.world().resource::<AssetServer>().load(source);
+    let page = app.world().resource::<Assets<Image>>().reserve_handle();
+    let dimensions = fairygui_core::text::ImageDimensions {
+        width: Some(40),
+        height: None,
+    };
+    let measured = |app: &App| {
+        let assets = app.world().resource::<Assets<FuiAsset>>();
+        let own = assets.iter().next().unwrap().1;
+        app.world()
+            .non_send::<GuiRuntime>()
+            .text_measurer
+            .borrow()
+            .image_size(own, source, dimensions)
+            .unwrap()
+    };
+    assert_eq!(measured(&app), Vec2::new(40., 0.));
+    let (data, _) =
+        crate::atlas::parse(include_bytes!("../tests/fixtures/inline-animation.atlas")).unwrap();
+    app.world_mut()
+        .resource_mut::<Assets<LayaAtlas>>()
+        .insert(
+            handle.id(),
+            LayaAtlas {
+                pages: vec![page.clone()],
+                data: std::sync::Arc::new(data),
+            },
+        )
+        .unwrap();
+    app.update();
+    assert_eq!(measured(&app), Vec2::new(40., 0.));
+    app.world_mut()
+        .resource_mut::<Assets<Image>>()
+        .insert(page.id(), Image::default())
+        .unwrap();
+    app.update();
+    assert_eq!(measured(&app), Vec2::new(40., 8.));
+    assert!(
+        app.world()
+            .resource::<AssetServer>()
+            .get_handle::<Image>(source)
+            .is_none()
+    );
+    app.world_mut()
+        .resource_mut::<Assets<Image>>()
+        .remove(page.id());
+    app.update();
+    assert_eq!(measured(&app), Vec2::new(40., 0.));
+}
 fn config() -> GuiVirtualList {
     GuiVirtualList::new(60, |index, row| {
         row.set_icon("ui://Chat/r1");
