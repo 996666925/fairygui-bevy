@@ -17,6 +17,8 @@ mod list;
 mod list_layout;
 mod virtual_layout;
 pub use virtual_layout::{VirtualGeometry, VirtualLayout};
+#[cfg(test)]
+mod constructor_tests;
 pub(crate) mod relation;
 mod tree;
 
@@ -190,26 +192,52 @@ impl ControlData {
     /// 描述里的子对象有两种来源：引用包内条目，或者只写类型。后者没有自己的描述
     /// 数据（例如把一张图片直接扩展成按钮），但依然需要一份对应控件的默认数据，
     /// 否则它会被当成没有专有数据的对象，容器相关的行为也就无从谈起。
+    /// 此处使用原生构造函数的初始值；描述解码随后覆盖导出字段。
     pub fn for_kind(kind: crate::package::ObjectType) -> Self {
         use crate::package::ObjectType;
+        let text = |input: bool, html: bool| TextFieldData {
+            font_size: 12,
+            color: crate::color::Color::from_rgba8(0, 0, 0, 255),
+            leading: 2,
+            auto_size: if input { 0 } else { 1 },
+            single_line: input,
+            vertical_align: if input { 1 } else { 0 },
+            html_enabled: html,
+            ..Default::default()
+        };
+        let list = || ListData {
+            auto_resize_item: true,
+            component: ComponentData {
+                opaque: true,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
         match kind {
             ObjectType::Image => Self::Image(ImageData::default()),
-            ObjectType::Loader => Self::Loader(LoaderData::default()),
+            ObjectType::Loader => Self::Loader(LoaderData {
+                playing: true,
+                ..Default::default()
+            }),
             ObjectType::MovieClip => Self::MovieClip(MovieClipData::default()),
             ObjectType::Graph => Self::Graph(GraphData::default()),
             ObjectType::Group => Self::Group(GroupData::default()),
-            ObjectType::Text => Self::Text(TextFieldData::default()),
-            ObjectType::RichText => Self::Text(TextFieldData {
-                html_enabled: true,
+            ObjectType::Text => Self::Text(text(false, false)),
+            ObjectType::RichText => Self::Text(text(false, true)),
+            ObjectType::InputText => Self::TextInput(TextInputData {
+                text_field: text(true, false),
                 ..Default::default()
             }),
-            ObjectType::InputText => Self::TextInput(TextInputData::default()),
             ObjectType::Button => Self::Button(Box::default()),
             ObjectType::Label => Self::Label(Box::default()),
             ObjectType::ProgressBar => Self::ProgressBar(Box::default()),
             ObjectType::Slider => Self::Slider(Box::default()),
-            ObjectType::List => Self::List(Box::default()),
-            ObjectType::Tree => Self::Tree(Box::default()),
+            ObjectType::List => Self::List(Box::new(list())),
+            ObjectType::Tree => Self::Tree(Box::new(TreeData {
+                list: list(),
+                indent: 15,
+                ..Default::default()
+            })),
             ObjectType::ComboBox => Self::ComboBox(Box::default()),
             ObjectType::ScrollBar => Self::ScrollBar(Box::default()),
             ObjectType::Component => Self::Component(Box::default()),

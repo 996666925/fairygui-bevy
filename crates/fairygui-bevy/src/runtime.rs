@@ -2473,28 +2473,6 @@ pub fn sync_ecs_roots(
         }
         let created = if let Some(kind) = source.object_type {
             let object = runtime.store.create(kind);
-            // Package decoding overwrites these values from exported records.
-            // Plain controls instead start with GTextField/Laya TextStyle defaults.
-            if matches!(
-                kind,
-                fairygui_core::package::ObjectType::Text
-                    | fairygui_core::package::ObjectType::RichText
-                    | fairygui_core::package::ObjectType::InputText
-            ) {
-                runtime.store.set_object_font_size(object, 12);
-                runtime.store.set_control_color(
-                    object,
-                    fairygui_core::color::Color::from_rgba8(0, 0, 0, 255),
-                    None,
-                );
-                runtime.store.set_object_text_leading(object, 2);
-                if kind == fairygui_core::package::ObjectType::InputText {
-                    runtime.store.set_object_single_line(object, true);
-                    runtime.store.set_object_text_vertical_align(object, 1);
-                } else {
-                    runtime.store.set_object_text_auto_size(object, 1);
-                }
-            }
             runtime.roots.push(GuiRoot {
                 handle: None,
                 object,

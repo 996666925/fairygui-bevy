@@ -44,6 +44,10 @@ commands.spawn((
 `build_budget` 在指定 `object_type` 时不参与创建。跨包字体／内嵌图片可使用完整 `ui://` 地址。
 示例：`cargo run -p fairygui-demo --example plain_ui`。
 
+按类型创建时，Loader 的序列帧默认播放；列表和树默认按视口拉伸条目，并接收空白区域命中，
+树的初始缩进为 15 像素。这些初始值由核心构造函数统一提供，直接调用 `ObjectStore::create`
+也使用相同值。ECS 属性和导出实例记录仍可明确覆盖它们。
+
 在应用的 `[build-dependencies]` 中加入 `fairygui-build`，在 `build.rs` 中配置包：
 
 ```rust,ignore

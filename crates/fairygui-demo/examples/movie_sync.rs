@@ -111,17 +111,25 @@ fn setup(mut commands: Commands, server: Res<AssetServer>) {
             Vec2::new(220., 40.),
             20,
         );
-        let mut movie = commands.spawn((
+        let root = if index == 1 {
+            FairyGuiRoot::from_type(ObjectType::Loader)
+        } else {
             FairyGuiRoot::new(asset.clone(), "quan")
-                .with_parent(panel)
+        };
+        let mut movie = commands.spawn(
+            root.with_parent(panel)
                 .with_position(Vec2::new(x, 164.))
                 .with_size(Vec2::splat(160.)),
-            GuiAnimationState::new(
+        );
+        if index == 1 {
+            movie.insert(GuiIcon::new("ui://Bag/quan"));
+        } else {
+            movie.insert(GuiAnimationState::new(
                 index != 2,
                 index as i32 * 2,
                 if index == 2 { 2. } else { 1. },
-            ),
-        ));
+            ));
+        }
         match index {
             0 => {
                 movie.insert(Source);

@@ -209,6 +209,9 @@ fn fixture(tree: bool) -> (ObjectStore, GObjectId, Vec<GObjectId>, [GObjectId; 2
         ObjectType::List
     });
     store.set_size(list, 120., 100.);
+    let mut layout = store.list_layout_settings(list).unwrap();
+    layout.auto_resize_item = false;
+    store.set_list_layout_settings(list, layout);
     let rows = (0..4)
         .map(|_| {
             let row = store.create(ObjectType::Button);

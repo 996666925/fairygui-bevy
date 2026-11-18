@@ -811,6 +811,7 @@ fn compound_title_and_icon_setters_forward_only_the_property_being_assigned() {
 fn input_policy_edits_forward_titles_validate_before_mutating_and_preserve_programmatic_text() {
     for wrapper in [ObjectType::Label, ObjectType::ComboBox, ObjectType::Button] {
         let (mut store, _, input) = fixture(ObjectType::InputText, GearKind::Text);
+        store.set_object_single_line(input, false);
         let gears = store.object(input).unwrap().gears[0].values.clone();
         let owner = store.create(wrapper);
         store.set_name(input, "title");

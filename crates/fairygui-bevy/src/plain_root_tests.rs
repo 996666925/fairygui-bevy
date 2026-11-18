@@ -123,6 +123,123 @@ fn plain_controls_publish_first_frame_properties_without_loading_or_registering_
 }
 
 #[test]
+fn native_list_and_tree_defaults_are_projected_before_the_first_view_layout() {
+    let mut app = app();
+    let list = app
+        .world_mut()
+        .spawn(FairyGuiRoot::from_type(ObjectType::List).with_size(Vec2::new(240., 160.)))
+        .id();
+    let rows: Vec<_> = [50., 80.]
+        .into_iter()
+        .map(|width| {
+            app.world_mut()
+                .spawn(
+                    FairyGuiRoot::from_type(ObjectType::Component)
+                        .with_parent(list)
+                        .with_size(Vec2::new(width, 20.)),
+                )
+                .id()
+        })
+        .collect();
+    let tree = app
+        .world_mut()
+        .spawn(FairyGuiRoot::from_type(ObjectType::Tree))
+        .id();
+    app.update();
+    assert!(
+        app.world()
+            .get::<GuiListLayout>(view(&app, list))
+            .unwrap()
+            .auto_resize_item
+    );
+    assert!(app.world().get::<GuiOpaque>(view(&app, list)).unwrap().0);
+    assert!(app.world().get::<GuiOpaque>(view(&app, tree)).unwrap().0);
+    assert_eq!(
+        app.world()
+            .get::<GuiTreeSettings>(view(&app, tree))
+            .unwrap()
+            .indent,
+        15
+    );
+    for &row in &rows {
+        assert_eq!(
+            app.world().get::<Node>(view(&app, row)).unwrap().width,
+            Val::Px(240.)
+        );
+    }
+    let list_view = view(&app, list);
+    app.world_mut()
+        .get_mut::<GuiListLayout>(list_view)
+        .unwrap()
+        .auto_resize_item = false;
+    let first = view(&app, rows[0]);
+    app.world_mut()
+        .get_mut::<GuiTransform>(first)
+        .unwrap()
+        .size
+        .x = 60.;
+    app.update();
+    assert_eq!(app.world().get::<Node>(first).unwrap().width, Val::Px(60.));
+    assert_eq!(view(&app, rows[0]), first);
+}
+
+#[test]
+fn plain_loader_movies_play_by_default_and_explicit_pause_still_wins() {
+    let mut app = app();
+    app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+        std::time::Duration::from_millis(100),
+    ));
+    let package = FuiPackage::parse(
+        "Bag",
+        include_bytes!("../../fairygui-core/tests/fixtures/Bag.fui"),
+    )
+    .unwrap();
+    let asset = app
+        .world_mut()
+        .resource_mut::<Assets<FuiAsset>>()
+        .add(FuiAsset {
+            package,
+            res_key: "ui/Bag".into(),
+        });
+    let active = app
+        .world_mut()
+        .spawn((
+            FairyGuiRoot::from_type(ObjectType::Loader),
+            GuiIcon::new("ui://Bag/quan"),
+        ))
+        .id();
+    let paused = app
+        .world_mut()
+        .spawn((
+            FairyGuiRoot::from_type(ObjectType::Loader),
+            GuiIcon::new("ui://Bag/quan"),
+            GuiAnimationState::new(false, 2, 1.),
+        ))
+        .id();
+    app.update();
+    let (active_view, paused_view) = (view(&app, active), view(&app, paused));
+    let state = *app.world().get::<GuiAnimationState>(active_view).unwrap();
+    assert!(state.playing);
+    assert!(state.frame_count() > 2);
+    let start = state.frame;
+    let mut advanced = false;
+    for _ in 0..8 {
+        app.update();
+        advanced |= app
+            .world()
+            .get::<GuiAnimationState>(active_view)
+            .unwrap()
+            .frame
+            != start;
+        let paused = app.world().get::<GuiAnimationState>(paused_view).unwrap();
+        assert!(!paused.playing);
+        assert_eq!(paused.frame, 2);
+    }
+    assert!(advanced);
+    assert!(app.world().resource::<Assets<FuiAsset>>().contains(&asset));
+}
+
+#[test]
 fn plain_rich_text_loads_images_rebuilds_owned_content_and_accepts_bitmap_fonts_by_url() {
     let mut app = app();
     let owner = app

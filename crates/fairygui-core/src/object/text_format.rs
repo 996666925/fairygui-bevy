@@ -69,6 +69,7 @@ mod tests {
         }
         store.set_object_text(input, "committed value");
         store.set_input_password(input, true);
+        store.set_object_text_vertical_align(input, 0);
         store.take_dirty();
         assert!(store.set_object_text_auto_size(button, 2));
         assert!(store.set_object_text_vertical_align(button, 1));
