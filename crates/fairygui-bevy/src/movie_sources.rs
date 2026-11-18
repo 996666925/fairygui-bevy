@@ -79,28 +79,18 @@ pub(crate) fn sync_movie_sources(
                 asset
                     .package
                     .resolve_local_url(url)
-                    .map(|index| (asset, Some(index)))
+                    .map(|index| (asset, index))
             })
         } else {
-            runtime
-                .asset_handle_for(object.0)
-                .and_then(|handle| assets.get(&handle))
-                .map(|asset| (asset, None))
+            None
         };
-        let Some((asset, index)) = package else {
-            entity.insert(MovieSource {
-                url: String::new(),
-                visual: None,
-                context: selection,
+        let context = package
+            .map_or_else(fairygui_core::package::LoadContext::none, |(asset, _)| {
+                selection.load_context(&asset.package)
             });
-            if data.auto_size {
-                runtime.store_mut().set_size(object.0, 50.0, 30.0);
-            }
-            continue;
-        };
-        let context = selection.load_context(&asset.package);
-        let index = index.map(|index| asset.package.resolve(index, &context));
-        if index.is_some_and(|index| {
+        let resolved =
+            package.map(|(asset, index)| (asset, asset.package.resolve(index, &context)));
+        if resolved.is_some_and(|(asset, index)| {
             asset.package.item(index).is_some_and(|item| {
                 item.item_type == fairygui_core::package::PackageItemType::Component
             })
@@ -119,18 +109,23 @@ pub(crate) fn sync_movie_sources(
             ..default()
         };
         let mut grid = None;
-        let (source_size, trim) = if let Some(player) = index
-            .and_then(|index| player_for(asset, &asset_server, index, data.frame, data.playing))
-        {
+        let (source_size, trim) = if let Some((asset, index, player)) =
+            resolved.and_then(|(asset, index)| {
+                player_for(asset, &asset_server, index, data.frame, data.playing)
+                    .map(|player| (asset, index, player))
+            }) {
             player.apply_frame(&mut image);
             entity.insert(player);
             (
-                index
-                    .and_then(|index| asset.package.item(index))
+                asset
+                    .package
+                    .item(index)
                     .map_or(Vec2::ZERO, |item| Vec2::new(item.width, item.height)),
                 None,
             )
-        } else if let Some(source) = resolve_loader_url(asset, url, &context) {
+        } else if let Some(source) =
+            resolve_loader_url(package.map(|(asset, _)| asset), url, &context)
+        {
             image.image = asset_server.load(source.image);
             image.rect = source.sprite.as_ref().map(|sprite| {
                 Rect::new(
@@ -152,7 +147,11 @@ pub(crate) fn sync_movie_sources(
             content::sprite_geometry(source.sprite.as_ref())
         } else {
             entity.insert(MovieSource {
-                url: String::new(),
+                url: if url.starts_with("ui://") {
+                    String::new()
+                } else {
+                    url.to_owned()
+                },
                 visual: None,
                 context: selection,
             });

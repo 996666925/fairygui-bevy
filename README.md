@@ -1175,6 +1175,9 @@ fn configure_loader(
 `use_resize` 和后续失败时的错误图标开关。资源地址通过 `GuiIcon` 修改，加载结果
 通过 `GuiLoaderState` 读取。改设置会保留已装载组件及其实体，自动尺寸结果同步回
 `GuiTransform`；`use_resize` 让组件内容使用其自身关联调整尺寸。
+外部图片地址按传入的 Bevy 资产路径加载，例如 `images/avatar.png` 或
+`shared://images/avatar.png`，不会自动添加 `.fui` 所在目录；外部图片的资源解析不依赖所属包。
+包内图片继续使用 `ui://` 地址。错误的资产路径通过 `GuiLoaderState::Failed` 报告。
 自动尺寸受最小／最大尺寸限制时，内容会使用限制后的实际尺寸继续计算填充和
 左／居中／右对齐。图片与影片在完整画布对齐后再应用裁切偏移；组合边界及关联
 跟随实际尺寸更新。`--smoke-group-alignment` 覆盖组合中的受限自动装载器对齐。

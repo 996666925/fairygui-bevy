@@ -5,6 +5,7 @@ use super::*;
 struct State {
     frame: u32,
     since: u32,
+    progress_at: f64,
     step: u8,
     page: Option<Entity>,
     owner: Option<Entity>,
@@ -45,7 +46,9 @@ fn drive(
 ) {
     state.frame += 1;
     assert!(
-        time.elapsed_secs_f64() < 45.,
+        // Frame-based input waits must tolerate GPU startup and slow debug
+        // rendering while still detecting a stalled step and bounding the run.
+        time.elapsed_secs_f64() < 180. && time.elapsed_secs_f64() - state.progress_at < 45.,
         "bag smoke timeout at step {}",
         state.step
     );
@@ -105,7 +108,7 @@ fn drive(
             state.rows = content.items().to_vec();
             let row = content.items()[2];
             state.selected_icon = gui.icon(row).unwrap().to_owned();
-            assert!(state.selected_icon.starts_with("icons/i"));
+            assert!(state.selected_icon.starts_with("ui/icons/i"));
             assert!(gui.text(row).unwrap().parse::<u32>().unwrap() < 100);
             state.cursor = Some(center(row));
             next = true;
@@ -121,9 +124,6 @@ fn drive(
                 Ok(&GuiLoaderState::Ready),
                 "selected inventory PNG must be decoded"
             );
-            commands
-                .spawn(Screenshot::primary_window())
-                .observe(save_to_disk("target/fairygui-demo-ecs-bag.png"));
             let list = state.list.unwrap();
             let size = gui.scroll(list).unwrap().view_size();
             gui_edit.edit(list, |object: &mut GuiObjectMut| {
@@ -146,6 +146,17 @@ fn drive(
             let owner = state.owner.unwrap();
             let icon = gui.child_by_name(owner, "n11").unwrap();
             assert_eq!(gui.icon(icon), Some(state.selected_icon.as_str()));
+            for &row in gui.list(state.list.unwrap()).unwrap().items() {
+                let icon = gui.child_by_name(row, "icon").unwrap();
+                assert_eq!(
+                    loaders.get(icon),
+                    Ok(&GuiLoaderState::Ready),
+                    "visible inventory icons must be decoded"
+                );
+            }
+            commands
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk("target/fairygui-demo-ecs-bag.png"));
             let window = bag_windows.get(owner).unwrap().1;
             state.cursor = Some(center(window.close_button().unwrap()));
             next = true;
@@ -189,6 +200,7 @@ fn drive(
     if next {
         state.step += 1;
         state.since = state.frame;
+        state.progress_at = time.elapsed_secs_f64();
     }
     window.set_cursor_position(state.cursor);
     move_pointer(window_entity, state.cursor, &mut pointers);

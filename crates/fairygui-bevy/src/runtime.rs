@@ -23,6 +23,9 @@ pub(crate) mod ecs_drag_drop;
 mod ecs_root_tests;
 #[path = "edit.rs"]
 pub mod edit;
+#[cfg(test)]
+#[path = "external_loader_tests.rs"]
+mod external_loader_tests;
 #[path = "global_wait.rs"]
 pub(crate) mod global_wait;
 #[cfg(test)]
@@ -3024,7 +3027,7 @@ fn spawn_object(
                 ));
             } else {
                 match resolve_loader_url(
-                    asset,
+                    Some(asset),
                     url,
                     &gobject.resource_context().load_context(&asset.package),
                 ) {
@@ -3231,9 +3234,9 @@ struct LoadedSource {
 ///
 /// 支持两种形式：
 /// - 包内资源 `ui://<包名>/<条目名>`：图片条目取其所在图集与切片，其余取其文件；
-/// - 其它地址按「相对包所在目录」的路径处理。
+/// - 外部地址原样交给 AssetServer，不依赖所属包的目录。
 fn resolve_loader_url(
-    asset: &FuiAsset,
+    asset: Option<&FuiAsset>,
     url: &str,
     context: &fairygui_core::package::LoadContext,
 ) -> Option<LoadedSource> {
@@ -3243,14 +3246,16 @@ fn resolve_loader_url(
     let is_package_url = url.starts_with("ui://");
 
     if !is_package_url {
+        bevy::asset::AssetPath::try_parse(url).ok()?;
         return Some(LoadedSource {
-            image: asset.resolve_asset_path(url),
+            image: url.to_owned(),
             sprite: None,
             grid: None,
             scale_by_tile: false,
         });
     }
 
+    let asset = asset?;
     let index = asset
         .package
         .resolve(asset.package.resolve_local_url(url)?, context);

@@ -21,7 +21,7 @@ fn inventory() -> GuiVirtualList {
         .map(|index| {
             let value = random.hash_one(index);
             (
-                format!("icons/i{}.png", value % 10),
+                format!("ui/icons/i{}.png", value % 10),
                 ((value / 10) % 100).to_string(),
             )
         })

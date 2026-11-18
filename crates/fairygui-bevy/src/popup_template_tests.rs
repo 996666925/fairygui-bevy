@@ -333,8 +333,8 @@ fn initial_and_edited_icons_resolve_foreign_assets_without_binding_equal_local_i
         .unwrap();
     assert_eq!(
         path_for_image(&app, visual),
-        "host/icons/new.png",
-        "relative loader paths retain their source even inside a popup"
+        "icons/new.png",
+        "external loader paths use the asset root even inside a foreign popup"
     );
     assert!(app.world().non_send::<GuiRuntime>().store.contains(content));
 }

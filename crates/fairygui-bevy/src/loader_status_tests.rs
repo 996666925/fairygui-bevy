@@ -439,7 +439,7 @@ fn external_image_failure_retry_and_success_follow_actual_asset_server_state() {
         .store
         .apply_icon_to(loader, "missing-loader-image-for-status-test.png");
     // Query synchronously before Bevy receives its background asset result.
-    let path = "correct/missing-loader-image-for-status-test.png";
+    let path = "missing-loader-image-for-status-test.png";
     let handle: Handle<Image> = app.world().resource::<AssetServer>().load(path);
     assert_eq!(
         image_state(

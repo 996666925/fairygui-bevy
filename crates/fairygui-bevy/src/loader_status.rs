@@ -139,6 +139,10 @@ fn image_state(
     path: String,
     retry: bool,
 ) -> GuiLoaderState {
+    let Ok(path) = bevy::asset::AssetPath::try_parse(&path) else {
+        return GuiLoaderState::Failed(GuiLoaderFailure::ImageLoad);
+    };
+    let path = path.into_owned();
     // Headless/input-only plugin hosts need not install ImagePlugin.
     let Some(images) = images else {
         return GuiLoaderState::Loading;
@@ -179,12 +183,7 @@ fn load_state(
     }
     let retry = gui.loader_retries.contains(&loader);
     if !url.starts_with("ui://") {
-        return gui
-            .asset_handle_for(loader)
-            .and_then(|handle| assets.get(&handle))
-            .map_or(State::Failed(Failure::MissingResource), |asset| {
-                image_state(server, images, asset.resolve_asset_path(url), retry)
-            });
+        return image_state(server, images, url.to_owned(), retry);
     }
     let Some((asset, index)) = assets.iter().find_map(|(_, asset)| {
         asset
@@ -210,7 +209,7 @@ fn load_state(
                 State::Failed(Failure::ComponentConstruction)
             }
         }
-        PackageItemType::Image => resolve_loader_url(asset, url, &context)
+        PackageItemType::Image => resolve_loader_url(Some(asset), url, &context)
             .map_or(State::Failed(Failure::MissingResource), |source| {
                 image_state(server, images, source.image, retry)
             }),
