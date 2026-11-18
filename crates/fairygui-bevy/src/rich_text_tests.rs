@@ -592,9 +592,9 @@ fn foreign_urls_never_resolve_a_coincidentally_matching_local_item() {
         .find(|(index, item)| !item.name.is_empty() && own.package.sprite_for(*index).is_some())
         .unwrap();
     let name = &item.name;
-    assert_eq!(image_source(own, assets, name).unwrap().1, index);
-    assert!(image_source(own, assets, &format!("ui://Foreign/{name}")).is_none());
-    assert!(image_source(own, assets, "ui://bad").is_none());
+    assert_eq!(image_source(Some(own), assets, name).unwrap().1, index);
+    assert!(image_source(Some(own), assets, &format!("ui://Foreign/{name}")).is_none());
+    assert!(image_source(Some(own), assets, "ui://bad").is_none());
 }
 
 #[test]

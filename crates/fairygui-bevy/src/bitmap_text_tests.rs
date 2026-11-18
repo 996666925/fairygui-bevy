@@ -238,7 +238,7 @@ fn plain_bitmap_underlines_follow_native_lines_color_alpha_resize_empty_and_disp
             let assets = app.world().resource::<Assets<FuiAsset>>();
             let asset = assets.get(&gui.asset_handle_for(owner).unwrap()).unwrap();
             let (_, font) = text_fonts::resolve_bitmap_font(
-                asset,
+                Some(asset),
                 assets,
                 data.font.as_deref().unwrap(),
                 object.resource_context(),

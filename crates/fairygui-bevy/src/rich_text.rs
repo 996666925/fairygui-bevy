@@ -200,12 +200,14 @@ pub(crate) fn sync_rich_text(
                     .map(bevy::text::FontSource::Handle)
                     .unwrap_or_default()
             });
-        let Some(asset) = assets.iter().find_map(|(_, asset)| {
-            (asset.package.id() == previous.package_id && asset.res_key == previous.res_key)
-                .then_some(asset)
-        }) else {
+        let asset = assets.iter().find_map(|(_, asset)| {
+            (Some(asset.package.id()) == previous.package_id.as_deref()
+                && Some(asset.res_key.as_str()) == previous.res_key.as_deref())
+            .then_some(asset)
+        });
+        if previous.package_id.is_some() && asset.is_none() {
             continue;
-        };
+        }
         if previous.source == text
             && previous.data == *data
             && previous.font.as_ref() == font
@@ -292,8 +294,8 @@ pub(crate) struct RichTextBlock {
     data: fairygui_core::widget::TextFieldData,
     font: Option<Handle<Font>>,
     raster_font: bevy::text::FontSource,
-    package_id: String,
-    res_key: String,
+    package_id: Option<String>,
+    res_key: Option<String>,
     spans: Vec<Entity>,
     image_sources: Vec<(String, Option<InlineImageIdentity>)>,
     links: Vec<(Entity, usize, String)>,
@@ -454,23 +456,28 @@ pub(crate) fn center_inline_images(
 }
 
 pub(super) fn image_source<'a>(
-    own: &'a FuiAsset,
+    own: Option<&'a FuiAsset>,
     assets: &'a Assets<FuiAsset>,
     source: &str,
 ) -> Option<(&'a FuiAsset, usize)> {
     if !source.starts_with("ui://") {
+        let own = own?;
         return own
             .package
             .item_index_by_name(source)
             .map(|index| (own, index));
     }
-    if let Some(index) = own.package.resolve_local_url(source) {
+    if let Some((own, index)) = own.and_then(|own| {
+        own.package
+            .resolve_local_url(source)
+            .map(|index| (own, index))
+    }) {
         return Some((own, index));
     }
     // Never borrow a duplicate copy of the owner's package from another directory.
     assets
         .iter()
-        .filter(|(_, asset)| asset.package.id() != own.package.id())
+        .filter(|(_, asset)| own.is_none_or(|own| asset.package.id() != own.package.id()))
         .filter_map(|(_, asset)| {
             asset
                 .package
@@ -502,7 +509,7 @@ pub(super) enum InlineImageIdentity {
 }
 
 pub(super) fn image_identity(
-    own: &FuiAsset,
+    own: Option<&FuiAsset>,
     assets: &Assets<FuiAsset>,
     server: &AssetServer,
     images: ImageResources<'_>,
@@ -558,7 +565,7 @@ pub(super) struct InlineImageSource {
 }
 
 pub(super) fn inline_image(
-    own: &FuiAsset,
+    own: Option<&FuiAsset>,
     assets: &Assets<FuiAsset>,
     server: &AssetServer,
     images: ImageResources<'_>,
@@ -673,7 +680,7 @@ pub(super) fn spawn_rich_content(
     data: &fairygui_core::widget::TextFieldData,
     text: &str,
     segments: &[crate::text::RichSegment],
-    asset: &FuiAsset,
+    asset: Option<&FuiAsset>,
     assets: &Assets<FuiAsset>,
     asset_server: &AssetServer,
     image_assets: ImageResources<'_>,
@@ -852,8 +859,8 @@ pub(super) fn spawn_rich_content(
         data: data.clone(),
         font: font.cloned(),
         raster_font: raster,
-        package_id: asset.package.id().into(),
-        res_key: asset.res_key.clone(),
+        package_id: asset.map(|asset| asset.package.id().into()),
+        res_key: asset.map(|asset| asset.res_key.clone()),
         spans,
         image_sources,
         links,

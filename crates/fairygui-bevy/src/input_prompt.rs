@@ -81,13 +81,14 @@ pub(crate) fn sync_input_prompts(
         let own = runtime
             .asset_handle_for(owner.0)
             .and_then(|h| assets.get(&h));
-        let bitmap = own
-            .filter(|_| font.is_none_or(|font| !font.editing()))
-            .and_then(|asset| {
+        let bitmap = font
+            .is_none_or(|font| !font.editing())
+            .then(|| {
                 input.text_field.font.as_deref().and_then(|name| {
-                    text_fonts::resolve_bitmap_font(asset, &assets, name, object.resource_context())
+                    text_fonts::resolve_bitmap_font(own, &assets, name, object.resource_context())
                 })
-            });
+            })
+            .flatten();
         let mut data = input.text_field.clone();
         data.text.clear();
         let snapshot = PromptSnapshot {

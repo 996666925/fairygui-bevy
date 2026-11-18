@@ -121,12 +121,17 @@ pub(super) fn raster_font_with_presence(
 /// Bare names remain local. An explicit URL selects only its declared package;
 /// glyph item indices and atlas paths must be interpreted in that same package.
 fn font_source<'a>(
-    asset: &'a FuiAsset,
+    asset: Option<&'a FuiAsset>,
     assets: &'a Assets<FuiAsset>,
     name: &str,
 ) -> Option<(&'a FuiAsset, usize)> {
     let (source, index) = if name.starts_with("ui://") {
-        if let Some(index) = asset.package.resolve_local_url(name) {
+        if let Some((asset, index)) = asset.and_then(|asset| {
+            asset
+                .package
+                .resolve_local_url(name)
+                .map(|index| (asset, index))
+        }) {
             (asset, index)
         } else {
             assets.iter().find_map(|(_, source)| {
@@ -137,13 +142,14 @@ fn font_source<'a>(
             })?
         }
     } else {
+        let asset = asset?;
         (asset, asset.package.item_index_by_name(name)?)
     };
     (source.package.item(index)?.item_type == PackageItemType::Font).then_some((source, index))
 }
 
 pub(super) fn resolve_bitmap_font<'a>(
-    asset: &'a FuiAsset,
+    asset: Option<&'a FuiAsset>,
     assets: &'a Assets<FuiAsset>,
     name: &str,
     context: &fairygui_core::package::ResourceContext,
@@ -158,7 +164,7 @@ pub(super) fn resolve_bitmap_font<'a>(
 
 fn binding(
     object: &fairygui_core::GObject,
-    asset: &FuiAsset,
+    asset: Option<&FuiAsset>,
     assets: &Assets<FuiAsset>,
     font: Option<&Handle<Font>>,
     text: &str,
@@ -264,7 +270,7 @@ pub(super) fn spawn_text(
     entity: Entity,
     owner: GObjectId,
     object: &fairygui_core::GObject,
-    asset: &FuiAsset,
+    asset: Option<&FuiAsset>,
     assets: &Assets<FuiAsset>,
     asset_server: &AssetServer,
     image_assets: crate::atlas::ImageResources<'_>,
@@ -413,12 +419,8 @@ pub(crate) fn sync_text_fonts(
         let Some(object) = runtime.store().object(owner.0) else {
             continue;
         };
-        let Some(handle) = runtime.asset_handle_for(owner.0) else {
-            continue;
-        };
-        let Some(asset) = assets.get(&handle) else {
-            continue;
-        };
+        let handle = runtime.asset_handle_for(owner.0);
+        let asset = handle.as_ref().and_then(|handle| assets.get(handle));
         let text = runtime.translate(&object.control().as_text_field().unwrap().text);
         let next = binding(
             object,

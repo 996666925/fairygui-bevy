@@ -34,6 +34,9 @@ mod group_tests;
 #[path = "object_drag.rs"]
 pub(crate) mod object_drag;
 #[cfg(test)]
+#[path = "plain_root_tests.rs"]
+mod plain_root_tests;
+#[cfg(test)]
 #[path = "relation_target_tests.rs"]
 mod relation_target_tests;
 #[cfg(test)]
@@ -101,12 +104,15 @@ pub struct GuiConfig {
     pub content_scale_level: Option<i32>,
 }
 
-/// ECS-owned FairyGUI root. Add this component to any entity to create the
-/// named component from an already requested `.fui` asset when it is ready.
+/// ECS-owned FairyGUI root. Create a named template from a requested `.fui`
+/// asset, or a plain native control through [`Self::from_type`].
 /// Removing the component removes the generated UI tree and its Bevy views.
 #[derive(Component, Debug, Clone, PartialEq)]
 #[component(on_remove = invalidate_root_owner)]
 pub struct FairyGuiRoot {
+    /// Plain native control created without a package. When present,
+    /// asset/item_name/build_budget are unused.
+    pub object_type: Option<fairygui_core::package::ObjectType>,
     pub asset: Handle<FuiAsset>,
     pub item_name: String,
     /// Detach the root from the stage while keeping its model and views alive.
@@ -132,6 +138,7 @@ pub struct FairyGuiRoot {
 impl FairyGuiRoot {
     pub fn new(asset: Handle<FuiAsset>, item_name: impl Into<String>) -> Self {
         Self {
+            object_type: None,
             asset,
             item_name: item_name.into(),
             active: true,
@@ -146,6 +153,15 @@ impl FairyGuiRoot {
     pub fn with_position(mut self, position: Vec2) -> Self {
         self.position = Some(position);
         self
+    }
+
+    /// Create a native control without `.fui` assets. Writable properties and
+    /// mounting work exactly as for package roots.
+    pub fn from_type(kind: fairygui_core::package::ObjectType) -> Self {
+        Self {
+            object_type: Some(kind),
+            ..Self::new(Handle::default(), "")
+        }
     }
 
     pub fn with_size(mut self, size: Vec2) -> Self {
@@ -195,6 +211,7 @@ pub struct GuiRootBuildProgress {
 
 #[derive(Debug)]
 struct EcsRootBinding {
+    object_type: Option<fairygui_core::package::ObjectType>,
     source_removed: bool,
     asset: Handle<FuiAsset>,
     item_name: String,
@@ -672,7 +689,7 @@ struct PendingBuild {
 }
 
 struct GuiRoot {
-    handle: Handle<FuiAsset>,
+    handle: Option<Handle<FuiAsset>>,
     object: GObjectId,
     spawned: bool,
     attached: bool,
@@ -866,7 +883,7 @@ impl GuiRuntime {
     fn adopt_root(&mut self, handle: Handle<FuiAsset>, object: GObjectId) -> usize {
         self.remember_asset_tree(object, &handle);
         self.roots.push(GuiRoot {
-            handle,
+            handle: Some(handle),
             object,
             spawned: false,
             attached: true,
@@ -900,8 +917,9 @@ impl GuiRuntime {
     pub(crate) fn ecs_root_source_matches(&self, owner: Entity, source: &FairyGuiRoot) -> bool {
         self.ecs_roots.get(&owner).is_some_and(|binding| {
             !binding.source_removed
-                && binding.asset == source.asset
-                && binding.item_name == source.item_name
+                && binding.object_type == source.object_type
+                && (source.object_type.is_some()
+                    || binding.asset == source.asset && binding.item_name == source.item_name)
         })
     }
 
@@ -1130,7 +1148,7 @@ impl GuiRuntime {
             for object in roots {
                 self.remember_asset_tree(object, &build.handle);
                 self.roots.push(GuiRoot {
-                    handle: build.handle.clone(),
+                    handle: Some(build.handle.clone()),
                     object,
                     spawned: false,
                     attached: true,
@@ -1244,7 +1262,7 @@ impl GuiRuntime {
     ///
     /// 仅作为未声明来源的辅助对象的后备；有来源的对象使用 asset_handle_for。
     pub fn primary_handle(&self) -> Option<Handle<FuiAsset>> {
-        self.roots.first().map(|root| root.handle.clone())
+        self.roots.iter().find_map(|root| root.handle.clone())
     }
 
     fn remember_asset_tree(&mut self, object: GObjectId, handle: &Handle<FuiAsset>) {
@@ -1253,8 +1271,19 @@ impl GuiRuntime {
             .object(object)
             .and_then(|o| o.source_package_id())
             .map(str::to_owned);
+        let plain_roots: std::collections::HashSet<_> = self
+            .roots
+            .iter()
+            .filter(|root| root.handle.is_none())
+            .map(|root| root.object)
+            .collect();
         let mut pending = vec![(object, handle.clone(), package_id)];
         while let Some((object, inherited, inherited_package)) = pending.pop() {
+            // A plain ECS root owns an independent resource namespace even
+            // when mounted inside an exported component's display tree.
+            if plain_roots.contains(&object) {
+                continue;
+            }
             let Some(gobject) = self.store.object(object) else {
                 continue;
             };
@@ -1294,7 +1323,7 @@ impl GuiRuntime {
                 return Some(handle.clone());
             }
             if let Some(root) = self.roots.iter().find(|root| root.object == id) {
-                return Some(root.handle.clone());
+                return root.handle.clone();
             }
             current = self.store.object(id).and_then(|item| item.parent());
         }
@@ -2251,7 +2280,8 @@ pub fn spawn_pending_roots(
         }
 
         let handle = runtime.roots[index].handle.clone();
-        let Some(asset) = assets.get(&handle) else {
+        let asset = handle.as_ref().and_then(|handle| assets.get(handle));
+        if handle.is_some() && asset.is_none() {
             // 资产尚未加载完成，下一帧再试。
             continue;
         };
@@ -2278,9 +2308,10 @@ pub fn spawn_pending_roots(
         // 分别借用两个字段：对象存储只读，实体映射需要写入。
         let runtime = &mut *runtime;
 
-        runtime.prepare_subtree(&asset.package, object);
-
-        runtime.remember_asset_tree(object, &handle);
+        if let (Some(asset), Some(handle)) = (asset, handle.as_ref()) {
+            runtime.prepare_subtree(&asset.package, object);
+            runtime.remember_asset_tree(object, handle);
+        }
         let store = &runtime.store;
         let entities = &mut runtime.entities;
         let translations = &runtime.translations;
@@ -2340,7 +2371,9 @@ pub fn sync_ecs_roots(
 
     for (owner, source) in &changed {
         let unchanged = runtime.ecs_roots.get(&owner).is_some_and(|binding| {
-            binding.asset == source.asset && binding.item_name == source.item_name
+            binding.object_type == source.object_type
+                && (source.object_type.is_some()
+                    || binding.asset == source.asset && binding.item_name == source.item_name)
         });
         if unchanged {
             let handle = runtime.ecs_roots[&owner].handle;
@@ -2387,6 +2420,7 @@ pub fn sync_ecs_roots(
         runtime.ecs_roots.insert(
             owner,
             EcsRootBinding {
+                object_type: source.object_type,
                 source_removed: false,
                 asset: source.asset.clone(),
                 item_name: source.item_name.clone(),
@@ -2433,10 +2467,43 @@ pub fn sync_ecs_roots(
         if runtime.ecs_roots[&owner].failed {
             continue;
         }
-        let Some(asset) = assets.get(&source.asset) else {
+        let asset = assets.get(&source.asset);
+        if source.object_type.is_none() && asset.is_none() {
             continue;
-        };
-        let created =
+        }
+        let created = if let Some(kind) = source.object_type {
+            let object = runtime.store.create(kind);
+            // Package decoding overwrites these values from exported records.
+            // Plain controls instead start with GTextField/Laya TextStyle defaults.
+            if matches!(
+                kind,
+                fairygui_core::package::ObjectType::Text
+                    | fairygui_core::package::ObjectType::RichText
+                    | fairygui_core::package::ObjectType::InputText
+            ) {
+                runtime.store.set_object_font_size(object, 12);
+                runtime.store.set_control_color(
+                    object,
+                    fairygui_core::color::Color::from_rgba8(0, 0, 0, 255),
+                    None,
+                );
+                runtime.store.set_object_text_leading(object, 2);
+                if kind == fairygui_core::package::ObjectType::InputText {
+                    runtime.store.set_object_single_line(object, true);
+                    runtime.store.set_object_text_vertical_align(object, 1);
+                } else {
+                    runtime.store.set_object_text_auto_size(object, 1);
+                }
+            }
+            runtime.roots.push(GuiRoot {
+                handle: None,
+                object,
+                spawned: false,
+                attached: true,
+            });
+            Some(runtime.roots.len() - 1)
+        } else {
+            let asset = asset.unwrap();
             if source.build_budget.is_some() || runtime.ecs_roots[&owner].builder.is_some() {
                 let builder = runtime.ecs_roots.get_mut(&owner).unwrap().builder.take();
                 let builder = builder.map_or_else(
@@ -2478,7 +2545,8 @@ pub fn sync_ecs_roots(
                 }
             } else {
                 runtime.create_root(source.asset.clone(), &asset.package, &source.item_name)
-            };
+            }
+        };
         let Some(handle) = created else {
             tracing::warn!(
                 owner = ?owner,
@@ -2677,17 +2745,17 @@ pub fn spawn_pending_objects(
         }
 
         let parent = parent_object.and_then(|parent| runtime.entities.get(&parent).copied());
-        let Some(handle) = runtime.asset_handle_for(object) else {
-            deferred.push(object);
-            continue;
-        };
-        let Some(asset) = assets.get(&handle) else {
+        let handle = runtime.asset_handle_for(object);
+        let asset = handle.as_ref().and_then(|handle| assets.get(handle));
+        if handle.is_some() && asset.is_none() {
             deferred.push(object);
             continue;
         };
 
-        runtime.prepare_subtree(&asset.package, object);
-        runtime.remember_asset_tree(object, &handle);
+        if let (Some(asset), Some(handle)) = (asset, handle.as_ref()) {
+            runtime.prepare_subtree(&asset.package, object);
+            runtime.remember_asset_tree(object, handle);
+        }
         spawn_object(
             &mut commands,
             &runtime.store,
@@ -2773,7 +2841,7 @@ fn spawn_object(
     commands: &mut Commands,
     store: &ObjectStore,
     entities: &mut HashMap<GObjectId, Entity>,
-    asset: &FuiAsset,
+    asset: Option<&FuiAsset>,
     assets: &Assets<FuiAsset>,
     object_assets: &HashMap<GObjectId, Handle<FuiAsset>>,
     asset_server: &AssetServer,
@@ -2787,7 +2855,9 @@ fn spawn_object(
     // A layout parent can own a different package (e.g. GRoot/MainMenu with a
     // Basics dropdown). Resolve at every recursion boundary before view creation.
     let asset = if let Some(source) = object_assets.get(&object) {
-        assets.get(source)?
+        Some(assets.get(source)?)
+    } else if gobject.source_package_id().is_none() {
+        None
     } else {
         asset
     };
@@ -2856,6 +2926,7 @@ fn spawn_object(
     }
     // 图片：直接以子区域方式引用图集纹理。
     if matches!(gobject.control(), ControlData::Image(_))
+        && let Some(asset) = asset
         && let Some(item_id) = gobject.content_item_id()
         && let Some(index) = asset.package.item_index_by_id(item_id)
         && let Some(sprite) = asset.package.sprite_for(index)
@@ -2902,7 +2973,8 @@ fn spawn_object(
     }
 
     // 命中区域的两种细分。默认的矩形命中由节点范围天然提供，不用额外处理。
-    if let Some(data) = gobject.control().component()
+    if let Some(asset) = asset
+        && let Some(data) = gobject.control().component()
         && let Some(area) = &data.hit_test
     {
         match area {
@@ -2952,6 +3024,7 @@ fn spawn_object(
 
     // 序列帧：解析帧数据并挂上播放状态，此后只更新纹理子区域。
     if let ControlData::MovieClip(data) = gobject.control()
+        && let Some(asset) = asset
         && let Some(item_id) = gobject.content_item_id()
         && let Some(index) = asset.package.item_index_by_id(item_id)
         && let Some(player) =
@@ -2975,15 +3048,15 @@ fn spawn_object(
         && let Some(url) = data.url.as_deref()
     {
         let source_asset = if url.starts_with("ui://") {
-            if asset.package.resolve_local_url(url).is_some() {
-                Some(asset)
+            if asset.is_some_and(|asset| asset.package.resolve_local_url(url).is_some()) {
+                asset
             } else {
                 assets
                     .iter()
                     .find_map(|(_, asset)| asset.package.resolve_local_url(url).map(|_| asset))
             }
         } else {
-            Some(asset)
+            asset
         };
         if let Some(asset) = source_asset {
             if asset
@@ -3073,6 +3146,26 @@ fn spawn_object(
                     }
                 }
             }
+        } else if let Some(source) =
+            resolve_loader_url(None, url, &fairygui_core::package::LoadContext::none())
+        {
+            let visual = content::spawn_visual(
+                &mut entity,
+                object,
+                ImageNode {
+                    image: asset_server.load(source.image),
+                    image_mode: bevy::ui::widget::NodeImageMode::Stretch,
+                    ..default()
+                },
+                Vec2::ZERO,
+                None,
+                None,
+            );
+            entity.insert(movie_sources::MovieSource {
+                url: url.into(),
+                visual: Some(visual),
+                context: gobject.resource_context().clone(),
+            });
         } else {
             entity.insert(movie_sources::MovieSource {
                 url: String::new(),
@@ -3883,12 +3976,8 @@ pub(crate) fn sync_dirty(
     // 位图字体的字形重排：旧的整批销毁，再按当前文本重新排一遍。
     // 字形没有 Text 组件，不这样做的话改了文本只会看到原样不动的旧字形。
     for object in glyph_updates {
-        let Some(handle) = runtime.asset_handle_for(object) else {
-            continue;
-        };
-        let Some(asset) = assets.get(&handle) else {
-            continue;
-        };
+        let handle = runtime.asset_handle_for(object);
+        let asset = handle.as_ref().and_then(|handle| assets.get(handle));
         let Some(entity) = runtime.entity_of(object) else {
             continue;
         };
@@ -4078,7 +4167,10 @@ pub(crate) enum GuiOwnerTemplate {
 impl GuiOwnerTemplate {
     pub(crate) fn same_template(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Root(a), Self::Root(b)) => a.asset == b.asset && a.item_name == b.item_name,
+            (Self::Root(a), Self::Root(b)) => {
+                a.object_type == b.object_type
+                    && (a.object_type.is_some() || a.asset == b.asset && a.item_name == b.item_name)
+            }
             (Self::Window(a), Self::Window(b)) => a.asset == b.asset && a.item_name == b.item_name,
             _ => false,
         }

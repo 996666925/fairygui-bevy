@@ -63,7 +63,7 @@ fn inline_atlas_measurement_reflows_when_page_dependencies_arrive_and_disappear(
             .non_send::<GuiRuntime>()
             .text_measurer
             .borrow()
-            .image_size(own, source, dimensions)
+            .image_size(Some(own), source, dimensions)
             .unwrap()
     };
     assert_eq!(measured(&app), Vec2::new(40., 0.));

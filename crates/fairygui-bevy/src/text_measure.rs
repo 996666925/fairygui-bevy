@@ -124,7 +124,7 @@ impl TextMeasurer {
 
     fn image_size(
         &self,
-        own: &FuiAsset,
+        own: Option<&FuiAsset>,
         source: &str,
         dimensions: fairygui_core::text::ImageDimensions,
     ) -> Option<Vec2> {
@@ -209,15 +209,8 @@ impl TextMeasurer {
             }
         };
         // Bitmap measurement shares the same native layout used to draw glyphs.
-        if let Some((_, font)) = asset.and_then(|asset| {
-            data.font.as_deref().and_then(|name| {
-                text_fonts::resolve_bitmap_font(
-                    asset,
-                    &self.packages,
-                    name,
-                    object.resource_context(),
-                )
-            })
+        if let Some((_, font)) = data.font.as_deref().and_then(|name| {
+            text_fonts::resolve_bitmap_font(asset, &self.packages, name, object.resource_context())
         }) {
             if !data.ubb_enabled && !data.html_enabled {
                 let result = fairygui_core::bitmap_text::layout_bitmap_text(
@@ -252,7 +245,7 @@ impl TextMeasurer {
                         }
                     };
                     let kind = if let Some(source) = &span.image {
-                        let size = self.image_size(asset?, source, span.image_dimensions)?;
+                        let size = self.image_size(asset, source, span.image_dimensions)?;
                         fairygui_core::bitmap_text::BitmapElementKind::Image(
                             fairygui_core::Size::new(size.x, size.y),
                         )
@@ -300,7 +293,7 @@ impl TextMeasurer {
             .iter()
             .map(|span| {
                 let source = span.image.as_ref()?;
-                let size = self.image_size(asset?, source, span.image_dimensions)?;
+                let size = self.image_size(asset, source, span.image_dimensions)?;
                 Some(bevy::text::InlineBox {
                     kind: bevy::text::InlineBoxKind::InFlow,
                     size: size + Vec2::new(if size.x > 0. { 2. } else { 0. }, 0.),

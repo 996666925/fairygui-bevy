@@ -20,7 +20,29 @@ Cargo workspace，按「平台无关核心」与「Bevy 适配层」分层：
 
 依赖方向固定为 `fairygui-bevy` → `fairygui-core`，核心层永不反向依赖 Bevy。
 
-## 从 `.fui` 生成类型化绑定
+## 创建控件与类型化绑定
+
+简单控件也可以直接用 ECS 创建，不需要 `.fui`：
+
+```rust,ignore
+let panel = commands.spawn(
+    FairyGuiRoot::from_type(ObjectType::Component).with_window_size(),
+).id();
+commands.spawn((
+    FairyGuiRoot::from_type(ObjectType::Text)
+        .with_parent(panel)
+        .with_position(Vec2::new(24., 24.))
+        .with_size(Vec2::new(300., 40.)),
+    GuiText::new("Hello ECS"),
+    GuiTextFormat { font_size: 24, ..default() },
+));
+```
+
+`from_type` 使用原生控件默认值，`GuiGraph`、`GuiIcon`、`GuiTextInputSettings` 等组件
+可直接配置图形、外部图片和输入框。位置、窗口尺寸跟随、父节点挂载、可见状态、
+事件和销毁回收与资源创建的根节点共用同一套机制；`asset`、`item_name` 和
+`build_budget` 在指定 `object_type` 时不参与创建。跨包字体／内嵌图片可使用完整 `ui://` 地址。
+示例：`cargo run -p fairygui-demo --example plain_ui`。
 
 在应用的 `[build-dependencies]` 中加入 `fairygui-build`，在 `build.rs` 中配置包：
 

@@ -178,6 +178,7 @@ pub use tree::{
 };
 
 pub use fairygui_core as core;
+pub use fairygui_core::package::ObjectType;
 pub use fairygui_core::widget::{
     ButtonDefaults, ButtonMode, ChildrenRenderOrder, FillMethod, FlipType, GraphType,
     ListLayoutType, ListNavigationDirection, ListSelectionMode,
@@ -218,6 +219,7 @@ enum SyncPhase {
 
 /// Common application imports; the existing crate-root API remains supported.
 pub mod prelude {
+    pub use crate::ObjectType;
     pub use crate::events::*;
     pub use crate::{
         BlendMode, ButtonDefaults, ButtonMode, ChildrenRenderOrder, ColorFilterParams,

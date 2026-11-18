@@ -55,7 +55,7 @@ pub(super) fn spawn(
     entity: Entity,
     owner: GObjectId,
     object: &fairygui_core::GObject,
-    asset: &FuiAsset,
+    asset: Option<&FuiAsset>,
     font_asset: &FuiAsset,
     assets: &Assets<FuiAsset>,
     server: &AssetServer,
@@ -299,12 +299,8 @@ pub(crate) fn sync_bitmap_rich_text(
         else {
             continue;
         };
-        let Some(handle) = runtime.asset_handle_for(owner.0) else {
-            continue;
-        };
-        let Some(asset) = assets.get(&handle) else {
-            continue;
-        };
+        let handle = runtime.asset_handle_for(owner.0);
+        let asset = handle.as_ref().and_then(|handle| assets.get(handle));
         let text = text_fonts::display_text(object, &runtime.translate(&data.text));
         if previous.data == *data
             && previous.source == text
