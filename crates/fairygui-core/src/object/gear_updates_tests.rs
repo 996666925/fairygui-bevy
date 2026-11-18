@@ -292,6 +292,20 @@ fn native_text_and_movie_color_setters_do_not_implicitly_capture_their_gears() {
     store.set_animation_playing(movie, true);
     assert_eq!(
         saved(&store, movie, Some("a")),
+        initial,
+        "assigning the constructor's unchanged Playing must not capture the advanced frame"
+    );
+    store.set_animation_playing(movie, false);
+    assert_eq!(
+        saved(&store, movie, Some("a")),
+        GearValue::Animation {
+            playing: false,
+            frame: 6
+        }
+    );
+    store.set_animation_playing(movie, true);
+    assert_eq!(
+        saved(&store, movie, Some("a")),
         GearValue::Animation {
             playing: true,
             frame: 6

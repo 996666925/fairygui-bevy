@@ -406,7 +406,7 @@ pub(crate) fn sync_movie_controls(
     }
 }
 
-fn apply_controls(
+pub(crate) fn apply_controls(
     store: &mut fairygui_core::object::ObjectStore,
     object: fairygui_core::GObjectId,
     player: &mut MovieClipPlayer,

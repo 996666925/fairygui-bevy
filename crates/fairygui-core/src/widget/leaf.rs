@@ -187,7 +187,7 @@ impl ImageData {
 }
 
 /// 序列帧控件的数据。
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct MovieClipData {
     /// 运行期播放速度覆盖，为空时为 1。
     pub time_scale: Option<f32>,
@@ -197,6 +197,17 @@ pub struct MovieClipData {
     pub frame: i32,
     /// 是否正在播放。
     pub playing: bool,
+}
+
+impl Default for MovieClipData {
+    fn default() -> Self {
+        Self {
+            time_scale: None,
+            color: None,
+            frame: 0,
+            playing: true,
+        }
+    }
 }
 
 /// 装载器的数据。
@@ -961,6 +972,50 @@ fn read_movie_clip(buffer: &mut ByteBuffer<'_>, begin_pos: usize) -> Result<Movi
     data.playing = buffer.read_bool()?;
 
     Ok(data)
+}
+
+#[cfg(test)]
+mod movie_defaults_tests {
+    use super::*;
+
+    #[test]
+    fn movie_constructor_plays_by_default_and_instance_records_override_it() {
+        let empty = [6, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        assert!(
+            read_movie_clip(&mut ByteBuffer::new(&empty), 0)
+                .unwrap()
+                .playing
+        );
+        for playing in [false, true] {
+            // Six short-offset blocks; block 5 stores color/flip/frame/Playing.
+            let bytes = [
+                6,
+                1,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                14,
+                0,
+                0,
+                0,
+                0,
+                0,
+                2,
+                playing as u8,
+            ];
+            let data = read_movie_clip(&mut ByteBuffer::new(&bytes), 0).unwrap();
+            assert_eq!(data.frame, 2);
+            assert_eq!(data.playing, playing);
+        }
+    }
 }
 
 fn read_loader(

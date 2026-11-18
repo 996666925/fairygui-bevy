@@ -9,8 +9,8 @@ use bevy::prelude::*;
 mod tests;
 
 /// Native Playing/Frame/timeScale plus the resolved player's timeline state.
-/// A zero frame count means the Loader has no resolved movie (static image,
-/// component, empty or pending resource). Playing stays true after a finite
+/// A zero frame count means there is no resolved movie timeline (including
+/// static, component, empty or pending Loader content). Playing stays true after a finite
 /// playback ends, matching FairyGUI; consult `is_ended` to detect that state.
 /// Edit playing/frame/time_scale directly. Unedited fields follow the player,
 /// controller gears and transitions without seeking back to an old snapshot.
@@ -107,3 +107,7 @@ pub(crate) fn sync_state(world: &mut World) {
 #[cfg(test)]
 #[path = "ecs_animation_properties_tests.rs"]
 mod property_tests;
+
+#[cfg(test)]
+#[path = "ecs_animation_sync_tests.rs"]
+mod sync_tests;

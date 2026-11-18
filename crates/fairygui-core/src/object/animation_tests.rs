@@ -1,6 +1,30 @@
 use super::*;
 
 #[test]
+fn code_and_package_movie_constructors_start_playing_without_instance_overrides() {
+    let mut store = ObjectStore::new();
+    let movie = store.create(ObjectType::MovieClip);
+    assert_eq!(store.animation_state(movie), Some((true, 0)));
+    let package =
+        crate::package::FuiPackage::parse("Bag", include_bytes!("../../tests/fixtures/Bag.fui"))
+            .unwrap();
+    let index = package
+        .items()
+        .iter()
+        .position(|item| item.item_type == crate::package::PackageItemType::MovieClip)
+        .unwrap();
+    let movie = crate::widget::create_from_package(
+        &mut store,
+        &package,
+        index,
+        &crate::package::LoadContext::none(),
+    )
+    .unwrap();
+    assert_eq!(store.animation_state(movie), Some((true, 0)));
+    assert_eq!(store.animation_time_scale(movie), Some(1.));
+}
+
+#[test]
 fn movie_ranges_rewind_and_frame_commands_preserve_order_without_changing_playing_or_speed() {
     let mut store = ObjectStore::new();
     let movie = store.create(ObjectType::Loader);

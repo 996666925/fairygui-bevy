@@ -1921,6 +1921,17 @@ runtime.store_mut().play_transition_with_options(owner, "t0", TransitionPlayOpti
 起点之前的属性会直接还原，历史音效与起始标签会跳过；已完成补间的结束标签仍可触发。
 正向跳转同时补偿序列帧。`end_time: None` 表示不截断，`reversed: true` 使用反向时间轴。
 
+`GuiAnimations` 系统参数提供 `sync_status(target, source)`，对应原版 `GMovieClip.syncStatus`。
+它复制当前帧、帧内时间、往返方向与循环延迟状态，保留目标自己的 Playing、速度、
+分段配置和完成状态。支持已就绪的序列帧及含序列帧的 Loader，参数可使用控件视图或当前根拥有者；
+目标帧数较少时夹到其末帧。无效或等待中的对象返回 `false`，不会保留重试请求。
+调用前会消费两端尚未应用的 `GuiAnimationState` 修改及播放操作；播放器立即更新，
+快照和纹理在 Sync 更新。Loader 尚未应用的 `GuiIcon` URL 修改也会使旧播放器不可用。
+与 `GuiMut` 或可变播放属性、图标、根/窗口配置查询一起使用时通过 `ParamSet` 分别借用。
+独占系统可调用 `world.gui_sync_animation_status(target, source)`。
+示例 `cargo run -p fairygui-demo --example movie_sync` 中按空格同步两个目标；
+运行中的目标继续与源保持同相位，暂停目标保留自己的暂停状态与速度。
+
 序列帧和 Loader 的播放属性直接修改 `GuiAnimationState`：
 
 ```rust,ignore

@@ -39,6 +39,23 @@ struct AppliedWriteTick<T: Property> {
 }
 
 impl<T: Property> NativeValue<T> {
+    /// Distinguish a pending application request from an old projection when
+    /// a direct service validates resource readiness without applying writes.
+    pub(crate) fn has_pending(
+        &self,
+        value: &T,
+        object: GObjectId,
+        is_view: bool,
+        native: &T,
+    ) -> bool {
+        let previous = if is_view || self.object == object {
+            &self.value
+        } else {
+            native
+        };
+        value != previous && value != native
+    }
+
     /// Consume a component write before an immediate operation needs its value.
     /// Keep unchanged projections pending for the scheduler to refresh; only
     /// acknowledge explicit writes so a later native edit cannot replay them.

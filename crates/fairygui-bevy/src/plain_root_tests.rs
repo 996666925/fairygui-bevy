@@ -30,6 +30,10 @@ fn object(app: &App, owner: Entity) -> GObjectId {
 #[test]
 fn plain_controls_publish_first_frame_properties_without_loading_or_registering_packages() {
     let mut app = app();
+    let movie = app
+        .world_mut()
+        .spawn(FairyGuiRoot::from_type(ObjectType::MovieClip))
+        .id();
     let text = app
         .world_mut()
         .spawn((
@@ -62,6 +66,13 @@ fn plain_controls_publish_first_frame_properties_without_loading_or_registering_
         ))
         .id();
     app.update();
+    let movie_state = app
+        .world()
+        .get::<GuiAnimationState>(view(&app, movie))
+        .unwrap();
+    assert!(movie_state.is_playing());
+    assert_eq!(movie_state.frame(), 0);
+    assert_eq!(movie_state.time_scale(), 1.);
     let text_view = view(&app, text);
     assert_eq!(app.world().get::<Text>(text_view).unwrap().0, "Hello ECS");
     assert_eq!(

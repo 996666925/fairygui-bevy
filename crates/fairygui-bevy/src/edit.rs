@@ -1043,6 +1043,8 @@ impl GuiObjectMut<'_> {
 }
 /// Direct object access for exclusive systems and tests.
 pub trait GuiWorldExt {
+    /// Equivalent of GuiAnimations::sync_status for exclusive systems.
+    fn gui_sync_animation_status(&mut self, target: Entity, source: Entity) -> bool;
     /// Immediate equivalent of GuiMut::set_mask for exclusive systems.
     fn gui_set_mask(&mut self, owner: Entity, source: Option<Entity>, reversed: bool) -> bool;
     fn gui_mut(&mut self, entity: Entity) -> Option<GuiObjectMut<'_>>;
@@ -1132,6 +1134,9 @@ fn world_object(world: &World, entity: Entity) -> Option<GObjectId> {
     )
 }
 impl GuiWorldExt for World {
+    fn gui_sync_animation_status(&mut self, target: Entity, source: Entity) -> bool {
+        crate::animation_sync::sync_world(self, target, source)
+    }
     fn gui_set_mask(&mut self, owner: Entity, source: Option<Entity>, reversed: bool) -> bool {
         let Some(owner) = world_object(self, owner) else {
             return false;

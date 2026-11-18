@@ -54,6 +54,8 @@ pub mod asset;
 pub mod atlas;
 pub mod binding;
 pub use animation::{GuiAnimationPlaySettings, GuiAnimationState};
+mod animation_sync;
+pub use animation_sync::GuiAnimations;
 pub use binding::{
     GuiBinding, GuiBindingError, GuiController, GuiHandle, GuiPage, GuiTransition, GuiType,
 };
@@ -227,7 +229,7 @@ pub mod prelude {
         BlendMode, ButtonDefaults, ButtonMode, ChildrenRenderOrder, ColorFilterParams,
         FairyGuiPlugin, FairyGuiRoot, FairyGuiWindow, FillMethod, FlipType, FuiAsset, GObjectRef,
         GraphType, GroupLayoutSettings, GroupLayoutType, GuiAnimationComplete,
-        GuiAnimationPlaySettings, GuiAnimationState, GuiBlendMode, GuiButtonPopup,
+        GuiAnimationPlaySettings, GuiAnimationState, GuiAnimations, GuiBlendMode, GuiButtonPopup,
         GuiButtonSelected, GuiButtonSettings, GuiClipSoftness, GuiColor, GuiColorFilter,
         GuiComboBoxState, GuiConfig, GuiControllerState, GuiControllers, GuiData, GuiDisplay,
         GuiDrag, GuiDragBounds, GuiDragSource, GuiDragState, GuiDraggable, GuiDrop, GuiDropTarget,
@@ -327,6 +329,7 @@ impl Plugin for FairyGuiPlugin {
         .init_asset::<FuiAsset>()
         .init_asset_loader::<FuiAssetLoader>()
         .init_resource::<GuiConfig>()
+        .init_resource::<properties::InitialNativeValues<GuiAnimationState>>()
         .init_non_send::<GuiRuntime>()
         .add_systems(
             Update,
