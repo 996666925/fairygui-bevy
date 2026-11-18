@@ -224,6 +224,12 @@ fn spawn_menu(mut commands: Commands, assets: Res<AssetServer>) {
 }
 ```
 
+也可以用 Bevy 自定义资产源加载包，例如 `asset_server.load("shared://ui/MainMenu.fui")`。
+在添加 `AssetPlugin` 前通过 `app.register_asset_source("shared", ...)` 注册读取器；
+包内图集、位图字体、序列帧及音效会保留该资产源。`ui://` 引用使用被引用包自己的资产源，
+外部 URL 使用其自身的 `AssetServer` 路径。`FuiAsset::resolve_asset_path` 也可解析同目录的依赖包。
+可运行示例：`cargo run -p fairygui-demo --example asset_source`。
+
 创建时可直接设置尺寸和位置，资产就绪后会在首次布局与视图生成前应用：
 
 ```rust,ignore
