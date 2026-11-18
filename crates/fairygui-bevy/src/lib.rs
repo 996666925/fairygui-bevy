@@ -62,6 +62,8 @@ pub mod combo;
 pub use combo::GuiComboBoxState;
 mod data_property;
 pub use data_property::GuiData;
+mod name_property;
+pub use name_property::GuiName;
 mod component_properties;
 mod compositor;
 pub use component_properties::{GuiClipSoftness, GuiOpaque};
@@ -234,7 +236,7 @@ pub mod prelude {
         GuiInputSettings, GuiInputState, GuiLink, GuiListContent, GuiListContentError,
         GuiListContentState, GuiListItem, GuiListItemClick, GuiListLayout, GuiListRow,
         GuiListSelection, GuiListSettings, GuiListState, GuiLoaderFailure, GuiLoaderSettings,
-        GuiLoaderState, GuiMargin, GuiMask, GuiMaskState, GuiMenuAction, GuiMut,
+        GuiLoaderState, GuiMargin, GuiMask, GuiMaskState, GuiMenuAction, GuiMut, GuiName,
         GuiObjectDragState, GuiObjectInfo, GuiObjectMut, GuiOpaque, GuiPixelSnapping,
         GuiPointerCapture, GuiPointerId, GuiPopup, GuiPopupDirection, GuiPopupMenu, GuiPopupState,
         GuiProgressState, GuiProgressTweenComplete, GuiProgressValue, GuiPullDownRelease,

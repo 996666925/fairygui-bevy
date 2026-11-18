@@ -681,6 +681,11 @@ impl GuiQuery<'_, '_> {
         self.objects.get(self.view(entity)?).ok()
     }
 
+    /// Native object name from the latest hierarchy snapshot.
+    pub fn name(&self, entity: Entity) -> Option<&str> {
+        Some(self.get(entity)?.name())
+    }
+
     /// Logical geometry of a root owner or control view entity.
     pub fn transform(&self, entity: Entity) -> Option<&GuiTransform> {
         self.transforms.get(self.view(entity)?).ok()
@@ -1003,16 +1008,25 @@ pub(crate) fn sync_gui_objects(
         &GObjectRef,
         Option<&mut GuiObjectInfo>,
         Option<&GuiSpace>,
+        Option<&Name>,
     )>,
     roots: Query<(Entity, &GuiRootInstance, Option<&GuiRootView>)>,
 ) {
-    for (entity, reference, current, space) in &mut objects {
+    for (entity, reference, current, space, debug_name) in &mut objects {
         if runtime.entity_of(reference.0) != Some(entity) {
             continue;
         }
         let Some(object) = runtime.store().object(reference.0) else {
             continue;
         };
+        let name = if object.name().is_empty() {
+            object.kind().as_str()
+        } else {
+            object.name()
+        };
+        if debug_name.is_none_or(|current| current.as_str() != name) {
+            commands.entity(entity).insert(Name::new(name.to_owned()));
+        }
         if let Some(next) = runtime
             .store()
             .coordinate_transform(reference.0)

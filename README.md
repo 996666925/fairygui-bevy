@@ -808,8 +808,15 @@ Sync 末尾更新。`play_transition_with_options { name, options }` 支持延�
 `entity` 与 `callback` 字段，也在 Sync 后发布。demo 通过完成消息回收临时界面。
 
 普通属性直接修改 ECS 组件：`GuiText`、`GuiIcon`、`GuiTransform`、`GuiDisplay`、
-`GuiTextFormat`、`GuiTooltips`、`GuiData`、`GuiButtonSelected`、`GuiSliderValue`、`GuiProgressValue` 以及滑动条、进度条、下拉框的完整状态。
+`GuiTextFormat`、`GuiName`、`GuiTooltips`、`GuiData`、`GuiButtonSelected`、`GuiSliderValue`、`GuiProgressValue` 以及滑动条、进度条、下拉框的完整状态。
 将业务系统放在 `GuiSystems::Respond`，插件在推进动画前应用修改，并在本帧 Sync 更新 Bevy UI。
+
+`GuiName::new("confirm")` 设置原生控件名称，可以挂在代码创建或包创建的根拥有者、窗口拥有者、
+控件视图上；之后直接修改 `name.0` 或调用 `name.set(...)`。名称在首次创建时就生效，
+`gui.name(entity)`、`child_by_name`、`find_by_name` 和 `child_by_path` 在布局快照刷新后使用新名称。
+同名子控件按原生子节点顺序查找；名称可以为空，也不会改变包条目 ID 或资源地址。
+移除组件保留当前原生名称，视图会重新投影该组件。视图上的 Bevy `Name` 同步原生名称，
+空名称时显示控件种类；应用拥有者与装饰实体的 Bevy `Name` 独立，不用于原生查找。
 
 `GuiTransform.skew` 使用 FairyGUI 的横、纵倾斜角，单位为度；与旋转、缩放和轴心一起作用于
 控件、子控件和应用挂载的 Bevy UI 子节点。渲染、裁剪和指针命中使用投影后的同一矩阵。

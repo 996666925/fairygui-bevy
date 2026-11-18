@@ -130,6 +130,7 @@ impl<T: Property> FromWorld for PropertyQuery<T> {
 /// Apply only fields changed by application code, then publish the current
 /// model value. Input, animation and relation changes never replay old writes.
 pub(crate) fn sync(world: &mut World) {
+    sync_property::<GuiName>(world);
     // Controller gears can change every property below. Consume application
     // page edits before publishing geometry, values, text and display state.
     sync_property::<GuiControllers>(world);

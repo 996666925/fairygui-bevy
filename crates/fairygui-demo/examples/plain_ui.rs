@@ -44,7 +44,10 @@ fn main() {
 fn setup(mut commands: Commands) {
     commands.spawn(Camera2d);
     let panel = commands
-        .spawn(FairyGuiRoot::from_type(ObjectType::Component).with_window_size())
+        .spawn((
+            FairyGuiRoot::from_type(ObjectType::Component).with_window_size(),
+            GuiName::new("panel"),
+        ))
         .id();
     commands.spawn((
         FairyGuiRoot::from_type(ObjectType::Text)
@@ -65,6 +68,7 @@ fn setup(mut commands: Commands) {
                 .with_position(Vec2::new(36., 120.))
                 .with_size(Vec2::new(230., 64.)),
             IncrementButton,
+            GuiName::new("increment"),
         ))
         .id();
     commands.spawn((
@@ -83,6 +87,7 @@ fn setup(mut commands: Commands) {
             .with_parent(button)
             .with_size(Vec2::new(230., 64.)),
         GuiText::new("Click to increment"),
+        GuiName::new("title"),
         GuiSortingOrder(1),
         GuiTextFormat {
             font_size: 22,
@@ -104,6 +109,7 @@ fn setup(mut commands: Commands) {
             ..default()
         },
         Counter,
+        GuiName::new("counter"),
     ));
 }
 
@@ -131,7 +137,11 @@ fn smoke(
     mut frame: Local<u32>,
     time: Res<Time<bevy::time::Real>>,
     assets: Res<Assets<FuiAsset>>,
-    mut ui: ParamSet<(GuiQuery, Query<&mut GuiText, With<Counter>>)>,
+    mut ui: ParamSet<(
+        GuiQuery,
+        Query<&mut GuiText, With<Counter>>,
+        Query<&mut GuiName, With<Counter>>,
+    )>,
     owners: Query<(Entity, &FairyGuiRoot)>,
     buttons: Query<&GuiRootView, With<IncrementButton>>,
     references: Query<&GObjectRef>,
@@ -155,6 +165,16 @@ fn smoke(
             assert!(gui.get(view).unwrap().package_id().is_none());
             assert!(nodes.get(view).unwrap().size().max_element() > 0.);
         }
+        let panel = owners
+            .iter()
+            .find(|(owner, _)| gui.name(*owner) == Some("panel"))
+            .unwrap()
+            .0;
+        let title = gui
+            .child_by_path(panel, "increment/title")
+            .expect("named native hierarchy");
+        assert_eq!(gui.text(title), Some("Click to increment"));
+        assert!(gui.child_by_name(panel, "counter").is_some());
         let button = buttons.single().unwrap().0;
         commands.trigger(GuiClick::new(button, references.get(button).unwrap().0));
     }
@@ -167,6 +187,9 @@ fn smoke(
             );
             label.set("ECS update applied");
         }
+        for mut name in &mut ui.p2() {
+            name.set("renamed counter");
+        }
     }
     if *frame == 28 {
         let gui = ui.p0();
@@ -175,6 +198,16 @@ fn smoke(
                 .iter()
                 .any(|(owner, _)| gui.text(owner) == Some("ECS update applied"))
         );
+        let panel = owners
+            .iter()
+            .find(|(owner, _)| gui.name(*owner) == Some("panel"))
+            .unwrap()
+            .0;
+        assert!(gui.child_by_name(panel, "counter").is_none());
+        let counter = gui
+            .child_by_name(panel, "renamed counter")
+            .expect("runtime name edit");
+        assert_eq!(gui.text(counter), Some("ECS update applied"));
         commands
             .spawn(bevy::render::view::screenshot::Screenshot::primary_window())
             .observe(bevy::render::view::screenshot::save_to_disk(
@@ -183,7 +216,7 @@ fn smoke(
     }
     if *frame == 32 {
         println!(
-            "plain UI smoke PASSED: native controls, nesting, first view, text mutation, zero package assets"
+            "plain UI smoke PASSED: native controls, nesting, name lookup and rename, first view, text mutation, zero package assets"
         );
         exit.write(AppExit::Success);
     }
