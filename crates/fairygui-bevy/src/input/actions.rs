@@ -52,18 +52,3 @@ fn list_child_index(runtime: &GuiRuntime, combo: GObjectId, object: GObjectId) -
     }
     None
 }
-
-/// 命中的对象若是某个窗口的关闭按钮，返回那个窗口的编号。
-pub(super) fn close_button_window(runtime: &GuiRuntime, object: GObjectId) -> Option<usize> {
-    let index = runtime.window_containing(object)?;
-    let window = runtime.window(index)?;
-    let close = window.close_button()?;
-    let mut current = Some(object);
-    while let Some(id) = current {
-        if id == close {
-            return Some(index);
-        }
-        current = runtime.store().object(id)?.parent();
-    }
-    None
-}

@@ -250,11 +250,6 @@ impl GuiRuntime {
             .get(&owner)
             .is_some_and(|binding| !binding.source_removed && binding.source.same_template(source))
     }
-    pub(crate) fn is_ecs_window_object(&self, object: GObjectId) -> bool {
-        self.ecs_windows
-            .values()
-            .any(|binding| binding.object == Some(object))
-    }
     pub(crate) fn window_index(&self, object: GObjectId) -> Option<usize> {
         self.windows
             .iter()
@@ -614,6 +609,22 @@ pub(crate) fn raise_on_mouse_down(
             .is_some_and(|window| window.bring_to_front_on_click())
     {
         runtime.bring_window_to_front(index);
+    }
+}
+
+/// Closing is a listener on the configured button, so a descendant can stop
+/// the click before it reaches that button. The button may belong to another
+/// subtree and may be shared by several windows. Like native Window.hide(),
+/// this retains the window and its contents for reuse.
+pub(crate) fn close_on_click(event: On<crate::GuiClick>, mut runtime: NonSendMut<GuiRuntime>) {
+    let button = event.event.current_target;
+    if runtime.entity_of(button) != Some(event.entity) {
+        return;
+    }
+    for index in 0..runtime.windows.len() {
+        if runtime.windows[index].close_button() == Some(button) {
+            runtime.hide_window(index);
+        }
     }
 }
 

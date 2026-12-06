@@ -399,7 +399,7 @@ fn exported_hidden_page_pane_defaults_wheel_off_then_explicit_enable_uses_viewpo
 }
 
 #[test]
-fn release_closing_window_rejects_same_frame_wheel_on_disposed_hit() {
+fn window_release_queues_click_without_disposal_and_hidden_pane_rejects_later_wheel() {
     let (mut app, window) = setup();
     let pane = exported(&mut app, ScrollType::Vertical);
     let package = FuiPackage::parse(
@@ -436,10 +436,32 @@ fn release_closing_window_rejects_same_frame_wheel_on_disposed_hit() {
         phase: bevy::input::touch::TouchPhase::Moved,
     });
     release(&mut app);
+    let position = {
+        let mut gui = app.world_mut().non_send_mut::<GuiRuntime>();
+        // This fixture installs the input router only; publishing typed events
+        // and the window's close listener is covered by the plugin tests.
+        assert!(gui.window(index).unwrap().is_showing());
+        assert!(gui.store().contains(close));
+        assert!(gui.store().contains(pane));
+        let position = gui.store().scroll_pane(pane).unwrap().pos();
+        let events: Vec<_> = gui.drain_events().filter(|e| e.is_at_target()).collect();
+        let click = events
+            .iter()
+            .position(|e| e.kind == EventKind::Click && e.target == close)
+            .unwrap();
+        let wheel = events
+            .iter()
+            .position(|e| e.kind == EventKind::MouseWheel)
+            .unwrap();
+        assert!(click < wheel);
+        assert!(gui.hide_window(index));
+        assert!(gui.store().contains(close));
+        assert!(!gui.store().is_on_stage(close));
+        position
+    };
+    send(&mut app, window, MouseScrollUnit::Line, 0., -1.);
     let mut gui = app.world_mut().non_send_mut::<GuiRuntime>();
-    assert!(gui.window(index).is_none());
-    assert!(!gui.store().contains(close));
-    assert!(!gui.store().contains(pane));
+    assert_eq!(gui.store().scroll_pane(pane).unwrap().pos(), position);
     assert!(gui.drain_events().all(|e| e.kind != EventKind::MouseWheel));
 }
 

@@ -1,5 +1,5 @@
 use super::*;
-use crate::{FairyGuiRoot, GuiConfig, GuiMouseDown, GuiOpaque, GuiRootView};
+use crate::{FairyGuiRoot, GuiClick, GuiConfig, GuiMouseDown, GuiOpaque, GuiRootView};
 use bevy::{
     input::touch::{TouchInput, TouchPhase},
     picking::{
@@ -500,4 +500,189 @@ fn replacing_window_content_cancels_old_title_drag_and_binds_new_close_button() 
             .unwrap()
             .is_showing()
     );
+}
+
+fn click(app: &mut App, host: Entity, target: Entity, touch: bool) {
+    press(app, host, target, touch, false);
+    if touch {
+        app.world_mut().write_message(TouchInput {
+            window: host,
+            id: 41,
+            phase: TouchPhase::Ended,
+            position: Vec2::splat(10.),
+            force: None,
+        });
+    } else {
+        app.world_mut()
+            .resource_mut::<ButtonInput<MouseButton>>()
+            .release(MouseButton::Left);
+    }
+    app.update();
+}
+
+// Use an independently interactive child. Decorative components are deliberately
+// captured as their enclosing button by the pointer router.
+fn close_child(app: &mut App, owner: Entity) -> (Entity, Entity) {
+    let close = app
+        .world()
+        .get::<GuiWindowState>(owner)
+        .unwrap()
+        .close_button()
+        .unwrap();
+    let child = app
+        .world_mut()
+        .spawn((
+            FairyGuiRoot::from_type(ObjectType::Button)
+                .with_parent(close)
+                .with_size(Vec2::splat(10.)),
+            GuiOpaque(true),
+        ))
+        .id();
+    app.update();
+    (close, app.world().get::<GuiRootView>(child).unwrap().0)
+}
+
+#[test]
+fn window_close_click_stopped_at_a_descendant_keeps_the_window_visible() {
+    for touch in [false, true] {
+        let (mut app, host, first, _, _) = scene();
+        let (_, child) = close_child(&mut app, first);
+        app.world_mut()
+            .entity_mut(child)
+            .observe(|mut event: On<GuiClick>| event.propagate(false));
+        click(&mut app, host, child, touch);
+        assert!(
+            app.world()
+                .get::<GuiWindowState>(first)
+                .unwrap()
+                .is_showing()
+        );
+        assert!(app.world().get::<FairyGuiWindow>(first).unwrap().visible);
+    }
+}
+
+#[test]
+fn window_close_click_bubbles_from_a_descendant_and_retains_the_window() {
+    for touch in [false, true] {
+        let (mut app, host, first, _, _) = scene();
+        let (close, child) = close_child(&mut app, first);
+        let id = object(&app, first);
+        click(&mut app, host, child, touch);
+        assert!(
+            !app.world()
+                .get::<GuiWindowState>(first)
+                .unwrap()
+                .is_showing()
+        );
+        assert!(!app.world().get::<FairyGuiWindow>(first).unwrap().visible);
+        assert_eq!(object(&app, first), id);
+        assert!(app.world().get::<GObjectRef>(close).is_some());
+        app.world_mut().gui_mut(first).unwrap().show_window();
+        app.update();
+        assert!(
+            app.world()
+                .get::<GuiWindowState>(first)
+                .unwrap()
+                .is_showing()
+        );
+        assert_eq!(object(&app, first), id);
+    }
+}
+
+#[test]
+fn window_close_click_stopped_at_the_button_still_runs_its_close_listener() {
+    for touch in [false, true] {
+        let (mut app, host, first, _, _) = scene();
+        let (close, child) = close_child(&mut app, first);
+        app.world_mut()
+            .entity_mut(close)
+            .observe(|mut event: On<GuiClick>| event.propagate(false));
+        click(&mut app, host, child, touch);
+        assert!(
+            !app.world()
+                .get::<GuiWindowState>(first)
+                .unwrap()
+                .is_showing()
+        );
+    }
+}
+
+#[test]
+fn window_close_click_uses_the_current_binding_and_can_close_multiple_windows_from_outside() {
+    for touch in [false, true] {
+        let (mut app, host, first, second, outside) = scene();
+        // Detach the shared close control from both windows.
+        let outside_id = app.world().get::<GObjectRef>(outside).unwrap().0;
+        let (old_close, _) = close_child(&mut app, first);
+        let first_id = object(&app, first);
+        let second_id = object(&app, second);
+        {
+            let mut runtime = app.world_mut().non_send_mut::<GuiRuntime>();
+            let root = runtime.root.as_ref().unwrap().owner();
+            runtime.store_mut().set_parent(outside_id, Some(root));
+            for id in [first_id, second_id] {
+                let index = runtime.window_index(id).unwrap();
+                assert!(runtime.set_window_close_button(index, outside_id));
+            }
+        }
+        app.update();
+        click(&mut app, host, old_close, touch);
+        assert!(
+            app.world()
+                .get::<GuiWindowState>(first)
+                .unwrap()
+                .is_showing()
+        );
+        assert!(
+            app.world()
+                .get::<GuiWindowState>(second)
+                .unwrap()
+                .is_showing()
+        );
+        click(&mut app, host, outside, touch);
+        for owner in [first, second] {
+            assert!(
+                !app.world()
+                    .get::<GuiWindowState>(owner)
+                    .unwrap()
+                    .is_showing()
+            );
+            assert!(!app.world().get::<FairyGuiWindow>(owner).unwrap().visible);
+        }
+    }
+}
+
+#[test]
+fn window_close_click_dispatch_hides_and_preserves_runtime_created_windows() {
+    let (mut app, asset) = app(true);
+    let package = app
+        .world()
+        .resource::<Assets<FuiAsset>>()
+        .get(&asset)
+        .unwrap()
+        .package
+        .clone();
+    let (index, id, close) = {
+        let mut runtime = app.world_mut().non_send_mut::<GuiRuntime>();
+        let index = runtime
+            .show_window(
+                &package,
+                "WindowA",
+                false,
+                fairygui_core::geom::Size::new(800., 600.),
+            )
+            .unwrap();
+        let window = runtime.window(index).unwrap();
+        (index, window.owner(), window.close_button().unwrap())
+    };
+    app.update();
+    app.world_mut()
+        .non_send_mut::<GuiRuntime>()
+        .dispatch(fairygui_core::object::EventKind::Click, close);
+    app.update();
+    let mut runtime = app.world_mut().non_send_mut::<GuiRuntime>();
+    assert!(!runtime.window(index).unwrap().is_showing());
+    assert!(runtime.store().contains(id));
+    assert!(runtime.show_existing_window(index));
+    assert_eq!(runtime.window(index).unwrap().owner(), id);
 }

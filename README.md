@@ -1866,6 +1866,11 @@ window.bring_to_front_on_click = Some(true); // 单个 FairyGuiWindow 覆盖
 窗口置顶只调整窗口间的顺序，保留上方的菜单和下拉弹层；普通窗口不会越过上方的模态窗口。
 `GuiWindowState::bring_to_front_on_click()` 返回当前生效值。
 
+窗口关闭按钮通过 `GuiClick` observer 执行隐藏，并保留窗口和内容供再次显示。
+子控件在事件到达关闭按钮前调用 `event.propagate(false)` 可以阻止关闭；
+在关闭按钮自身停止冒泡只阻止后续祖先接收事件，仍会执行按钮上的关闭监听。
+关闭按钮按当前绑定识别，可以位于窗口之外，也可以由多个窗口共用。
+
 对已就绪窗口，`show_window()` 按原版 `Window.show()` 显示或重新置顶，
 `toggle_window()` 按 `toggleStatus()` 在最上方时隐藏，否则显示或置顶：
 

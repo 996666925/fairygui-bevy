@@ -526,7 +526,6 @@ pub(super) fn route_touches(
                 );
                 apply_click(
                     &mut runtime,
-                    &mut commands,
                     click_target,
                     position,
                     keys.pressed(bevy::input::keyboard::Key::Shift),

@@ -917,7 +917,6 @@ fn route_pointer(
                 );
                 apply_click(
                     &mut runtime,
-                    &mut commands,
                     click_target,
                     position,
                     keys.pressed(bevy::input::keyboard::Key::Shift),
@@ -1238,10 +1237,8 @@ fn route_pointer(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn apply_click(
     runtime: &mut GuiRuntime,
-    commands: &mut Commands,
     target: GObjectId,
     cursor: Vec2,
     shift: bool,
@@ -1273,15 +1270,6 @@ fn apply_click(
         return;
     }
     runtime.store_mut().scroll_clicked_list_item_to_view(target);
-    if let Some(index) = actions::close_button_window(runtime, target) {
-        let object = runtime.window(index).unwrap().owner();
-        if runtime.is_ecs_window_object(object) {
-            runtime.hide_window(index);
-        } else {
-            runtime.close_window(commands, index);
-        }
-        return;
-    }
     let menu = runtime.popup_menu_hit(target);
     if matches!(menu, Some(Some(_))) {
         runtime.activate_menu_item(target, Some(Point::new(cursor.x, cursor.y)));
