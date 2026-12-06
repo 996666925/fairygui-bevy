@@ -1788,6 +1788,25 @@ windows.get_mut(owner).unwrap().visible = true;
 `FairyGuiRoot` 和 `FairyGuiWindow`，两者分别拥有独立界面。
 
 显示、隐藏、模态与拖动开关直接修改 `FairyGuiWindow`；资产等待期间保留最新组件值。
+已就绪窗口可以通过 `GuiMut::set_window_content(window, Some(content))` 更换内容组件，
+两个参数都使用 Entity，窗口参数接受拥有者或根视图。内容必须是已生成的容器；返回
+`false` 表示目标未就绪、不是容器或会造成父子循环，窗口保持原状。传 `None` 移除当前内容。
+旧内容只脱离窗口，不销毁，可以重新装回；窗口采用新内容尺寸，并为内容建立 Size 关系，
+之后修改窗口的 `GuiTransform.size` 会同步到内容。新内容的直接子组件 `frame` 用于查找
+`closeButton`、`dragArea` 和 `contentArea`，结果在同步后反映到 `GuiWindowState`。
+已存在于窗口下、但不属于旧内容的其他子对象会保留。如果内容来自 `FairyGuiRoot`，
+会一并更新其 `parent` 和 `active` 配置，避免下一帧挂载同步把内容放回旧位置。
+
+```rust
+fn replace_content(mut gui: GuiMut, panel: Res<PanelEntity>, content: Res<ContentEntity>) {
+    gui.set_window_content(panel.0, Some(content.0));
+}
+```
+
+按原版行为，移除内容不清空部件引用；新内容没有 `frame` 时只清空窗框引用；
+有 `frame` 时则替换三个部件引用，包括缺失项。窗口等待层在再次请求显示时
+根据新内容区域布局，没有内容区域时使用整个窗口尺寸。
+
 对已就绪窗口，`gui_mut.get_mut(owner)` 返回的对象支持 `bring_window_to_front()` 和
 `center_window(false)`，也接受窗口根视图实体。
 普通控件使用 `center(false)` 在逻辑父级内居中，无父级时使用 FairyGUI 视口；

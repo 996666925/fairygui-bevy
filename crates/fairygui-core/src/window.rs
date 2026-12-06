@@ -9,6 +9,9 @@ use crate::object::{GObjectId, ObjectStore};
 use crate::root::Root;
 
 #[cfg(test)]
+#[path = "window_content_tests.rs"]
+mod content_tests;
+#[cfg(test)]
 #[path = "window_show_tests.rs"]
 mod show_tests;
 
@@ -110,10 +113,52 @@ impl Window {
         self.close_button
     }
 
-    /// 设置内容组件。内容会成为窗口的子对象。
-    pub fn set_content(&mut self, store: &mut ObjectStore, content: GObjectId) {
-        store.set_parent(content, Some(self.owner));
-        self.content = Some(content);
+    /// Replace or clear the content pane without disposing the previous pane.
+    /// The window adopts its size and the pane retains a Size relation to it.
+    /// As in native Window.contentPane, clearing content retains part references;
+    /// a pane without a frame clears only the frame reference.
+    pub fn set_content(&mut self, store: &mut ObjectStore, content: Option<GObjectId>) -> bool {
+        if !store.contains(self.owner) {
+            return false;
+        }
+        if let Some(content) = content
+            && (content == self.owner
+                || store.is_ancestor(self.owner, content)
+                || !store
+                    .object(content)
+                    .is_some_and(|object| object.control().is_container()))
+        {
+            return false;
+        }
+        if self.content == content {
+            return true;
+        }
+        if let Some(previous) = self.content
+            && store
+                .object(previous)
+                .is_some_and(|object| object.parent() == Some(self.owner))
+        {
+            store.detach_from_parent(previous);
+        }
+        self.content = content;
+        if let Some(content) = content {
+            store.set_parent(content, Some(self.owner));
+            let size = store.object(content).unwrap().size();
+            store.set_size(self.owner, size.width, size.height);
+            store.add_relation(
+                content,
+                self.owner,
+                crate::object::RelationType::Size,
+                false,
+            );
+            self.frame = store.child_by_name(content, FRAME_NAME);
+            if let Some(frame) = self.frame {
+                self.close_button = store.child_by_name(frame, CLOSE_BUTTON_NAME);
+                self.set_drag_area(store, store.child_by_name(frame, "dragArea"));
+                self.content_area = store.child_by_name(frame, "contentArea");
+            }
+        }
+        true
     }
 
     /// 设置窗框组件。
@@ -137,23 +182,10 @@ impl Window {
 
         if let Some(frame) = store.child_by_name(owner, FRAME_NAME) {
             self.frame = Some(frame);
-            self.drag_area = store.child_by_name(frame, "dragArea").or(Some(frame));
-            if let Some(area) = self.drag_area
-                && store
-                    .object(area)
-                    .is_some_and(|object| object.kind() == crate::package::ObjectType::Graph)
-            {
-                // Native Window.dragArea draws an invisible rectangle so an
-                // otherwise empty GGraph can receive the drag-start gesture.
-                store.set_graph(
-                    area,
-                    crate::widget::GraphData {
-                        graph_type: 1,
-                        fill_color: crate::color::Color::new(0., 0., 0., 0.),
-                        ..Default::default()
-                    },
-                );
-            }
+            self.set_drag_area(
+                store,
+                store.child_by_name(frame, "dragArea").or(Some(frame)),
+            );
             self.content_area = store.child_by_name(frame, "contentArea");
             if let Some(button) = store.child_by_name(frame, CLOSE_BUTTON_NAME) {
                 self.close_button = Some(button);
@@ -275,8 +307,27 @@ impl Window {
     // ---- 拖拽 ----
 
     /// 设置拖拽区域，通常是窗框的标题栏。
-    pub fn set_drag_area(&mut self, area: GObjectId) {
-        self.drag_area = Some(area);
+    pub fn set_drag_area(&mut self, store: &mut ObjectStore, area: Option<GObjectId>) {
+        if self.drag_area == area {
+            return;
+        }
+        self.dragging = false;
+        self.drag_area = area;
+        if let Some(area) = area
+            && store
+                .object(area)
+                .is_some_and(|object| object.kind() == crate::package::ObjectType::Graph)
+        {
+            // Native Window.dragArea makes an empty graph hittable.
+            store.set_graph(
+                area,
+                crate::widget::GraphData {
+                    graph_type: 1,
+                    fill_color: crate::color::Color::new(0., 0., 0., 0.),
+                    ..Default::default()
+                },
+            );
+        }
     }
 
     /// 拖拽区域。
@@ -394,24 +445,15 @@ impl Window {
         };
 
         // 面板盖住内容区；没有内容区时盖住整个窗口。
-        let area = self
-            .content_area
-            .and_then(|id| {
-                let area = store.object(id)?;
-                let origin =
-                    store.scroll_relative_rect(self.frame?, self.owner, crate::geom::Rect::ZERO)?;
-                Some((
-                    Point::new(origin.x + area.x(), origin.y + area.y()),
-                    area.size(),
-                ))
-            })
-            .or_else(|| {
-                self.content.and_then(|id| {
-                    store
-                        .object(id)
-                        .map(|object| (object.position(), object.size()))
-                })
-            });
+        let area = self.content_area.and_then(|id| {
+            let area = store.object(id)?;
+            let origin =
+                store.scroll_relative_rect(self.frame?, self.owner, crate::geom::Rect::ZERO)?;
+            Some((
+                Point::new(origin.x + area.x(), origin.y + area.y()),
+                area.size(),
+            ))
+        });
         match area {
             Some((pos, size)) => {
                 store.set_xy(pane, pos.x, pos.y);
@@ -586,7 +628,7 @@ mod tests {
 
         let content = store.create(ObjectType::Component);
         let frame = store.create(ObjectType::Component);
-        window.set_content(&mut store, content);
+        assert!(window.set_content(&mut store, Some(content)));
         window.set_frame(&mut store, frame);
 
         assert_eq!(store.object(content).unwrap().parent(), Some(owner));
@@ -725,7 +767,7 @@ mod tests {
         let label = store.create(ObjectType::Image);
         store.set_parent(title, Some(owner));
         store.set_parent(label, Some(title));
-        window.set_drag_area(title);
+        window.set_drag_area(&mut store, Some(title));
 
         assert!(window.is_in_drag_area(&store, title));
         assert!(
@@ -752,24 +794,24 @@ mod tests {
     }
 
     #[test]
-    fn modal_wait_pane_covers_the_content_area() {
+    fn modal_wait_pane_without_content_area_covers_the_window() {
         let (mut store, _root, mut window) = setup_shown();
         let owner = window.owner();
 
         let content = store.create(ObjectType::Component);
         store.set_xy(content, 20.0, 60.0);
         store.set_size(content, 360.0, 200.0);
-        window.set_content(&mut store, content);
+        assert!(window.set_content(&mut store, Some(content)));
 
         let pane = store.create(ObjectType::Image);
         window.set_modal_wait_pane(pane);
         window.show_modal_wait(&mut store, 0);
 
-        // 面板对齐内容区，并成为窗口的子对象。
+        // Without a named contentArea, native wait layout uses the whole window.
         let object = store.object(pane).unwrap();
         assert_eq!(object.parent(), Some(owner));
-        assert_eq!(object.position().x, 20.0);
-        assert_eq!(object.position().y, 60.0);
+        assert_eq!(object.position().x, 0.0);
+        assert_eq!(object.position().y, 0.0);
         assert_eq!(object.width(), 360.0);
         assert_eq!(object.height(), 200.0);
 

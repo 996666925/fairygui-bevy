@@ -31,7 +31,7 @@ pub(crate) fn resolve_object(
 #[derive(SystemParam, Debug)]
 pub(crate) struct GuiObjectResolver<'w, 's> {
     references: Query<'w, 's, &'static GObjectRef>,
-    roots: Query<'w, 's, &'static FairyGuiRoot>,
+    roots: Query<'w, 's, (Entity, &'static FairyGuiRoot)>,
     windows: Query<'w, 's, &'static windows::FairyGuiWindow>,
 }
 impl GuiObjectResolver<'_, '_> {
@@ -48,7 +48,7 @@ impl GuiObjectResolver<'_, '_> {
             runtime,
             entity,
             self.references.get(entity).ok(),
-            self.roots.get(entity).ok(),
+            self.roots.get(entity).ok().map(|(_, source)| source),
             self.windows.get(entity).ok(),
         )
     }
@@ -59,10 +59,16 @@ impl GuiObjectResolver<'_, '_> {
 /// Root/window aliases require their current template to match the materialized
 /// view. Use ParamSet with mutable FairyGuiRoot/FairyGuiWindow queries, since
 /// this service reads those components to validate aliases at the time of use.
-#[derive(SystemParam, Debug)]
+#[derive(SystemParam)]
 pub struct GuiMut<'w, 's> {
     runtime: NonSendMut<'w, GuiRuntime>,
     resolver: GuiObjectResolver<'w, 's>,
+    commands: Commands<'w, 's>,
+}
+impl std::fmt::Debug for GuiMut<'_, '_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GuiMut").finish_non_exhaustive()
+    }
 }
 impl GuiMut<'_, '_> {
     /// Live top window view, skipping menus, tooltips and modal backdrops.
@@ -102,6 +108,78 @@ impl GuiMut<'_, '_> {
             .store_mut()
             .set_component_mask(owner, source, reversed)
     }
+    /// Replace a ready window's content using a materialized component entity.
+    /// Accepts window owner/view aliases. None detaches without disposing; invalid,
+    /// pending, stale, non-container and cyclic targets fail without mutation.
+    /// Geometry and GuiWindowState are published by the next synchronization.
+    pub fn set_window_content(&mut self, window: Entity, content: Option<Entity>) -> bool {
+        let Some(index) = self
+            .object_for_entity(window)
+            .and_then(|object| self.runtime.window_index(object))
+        else {
+            return false;
+        };
+        let content = match content {
+            Some(entity) => {
+                let Some(object) = self.object_for_entity(entity) else {
+                    return false;
+                };
+                Some(object)
+            }
+            None => None,
+        };
+        let native = self.runtime.window(index).unwrap();
+        let previous = native.content();
+        let detached_previous = previous.filter(|&previous| {
+            self.runtime
+                .store()
+                .object(previous)
+                .is_some_and(|object| object.parent() == Some(native.owner()))
+        });
+        if !self.runtime.set_window_content(index, content) {
+            return false;
+        }
+        if previous != content {
+            // Keep declarative root mounts in agreement before their next sync.
+            // Only the ECS projection is deferred; the native tree changes above.
+            let roots: Vec<_> = self
+                .resolver
+                .roots
+                .iter()
+                .filter_map(|(entity, source)| {
+                    if !self.runtime.ecs_root_source_matches(entity, source) {
+                        return None;
+                    }
+                    let object = self.runtime.ecs_root_object(entity)?;
+                    if Some(object) == content {
+                        Some((entity, object, Some(window), true))
+                    } else if Some(object) == detached_previous {
+                        Some((entity, object, None, false))
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            if !roots.is_empty() {
+                self.commands.queue(move |world: &mut World| {
+                    for (entity, object, parent, active) in roots {
+                        // A source replaced after the call owns a different view.
+                        let valid = world.get::<FairyGuiRoot>(entity).is_some_and(|source| {
+                            let runtime = world.non_send::<GuiRuntime>();
+                            runtime.ecs_root_source_matches(entity, source)
+                                && runtime.ecs_root_object(entity) == Some(object)
+                        });
+                        if valid && let Some(mut source) = world.get_mut::<FairyGuiRoot>(entity) {
+                            source.parent = parent;
+                            source.active = active;
+                        }
+                    }
+                });
+            }
+        }
+        true
+    }
+
     fn object_for_entity(&self, entity: Entity) -> Option<GObjectId> {
         self.resolver.object(&self.runtime, entity)
     }

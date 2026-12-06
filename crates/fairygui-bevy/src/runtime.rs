@@ -1579,20 +1579,19 @@ impl GuiRuntime {
             })
     }
 
-    /// 指定窗口的内容组件。
-    ///
-    /// 窗口创建时会按编辑器约定名自动识别（`frame` / `content` / `closeButton`），
-    /// 这里是识别不出来或想改指别处时的手动入口。
-    pub fn set_window_content(&mut self, index: usize, content: GObjectId) -> bool {
+    /// Replace or clear a window's content pane and refresh its named parts.
+    /// The previous pane is detached, retained and available for reuse.
+    pub fn set_window_content(&mut self, index: usize, content: Option<GObjectId>) -> bool {
         let Some(mut window) = self.windows.get(index).cloned() else {
             return false;
         };
-
-        window.set_content(&mut self.store, content);
+        if !window.set_content(&mut self.store, content) {
+            return false;
+        }
         self.windows[index] = window;
-
-        // 内容刚成为窗口的子对象，实体要补生成。
-        self.queue_spawn(content);
+        if let Some(content) = content {
+            self.queue_subtree(content);
+        }
         true
     }
 
@@ -1614,7 +1613,7 @@ impl GuiRuntime {
         let Some(window) = self.windows.get_mut(index) else {
             return false;
         };
-        window.set_drag_area(area);
+        window.set_drag_area(&mut self.store, Some(area));
         true
     }
 

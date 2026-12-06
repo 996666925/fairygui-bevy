@@ -223,7 +223,17 @@ fn drive(
             *state.cursor.as_mut().unwrap() += Vec2::new(75., 30.);
             next = true;
         }
-        13 if elapsed >= 8 => {
+        13 if elapsed >= 4 => {
+            assert!(owners.get(state.owner.unwrap()).unwrap().1.is_dragging());
+            // Crossing the threshold starts dragging without moving the window.
+            assert_eq!(
+                gui.transform(state.owner.unwrap()).unwrap().position(),
+                state.initial
+            );
+            *state.cursor.as_mut().unwrap() += Vec2::new(50., 20.);
+            next = true;
+        }
+        14 if elapsed >= 8 => {
             assert!(
                 (gui.transform(state.owner.unwrap()).unwrap().position() - state.initial).length()
                     > 40.
@@ -238,7 +248,7 @@ fn drive(
             mouse.release(MouseButton::Left);
             next = true;
         }
-        14 if elapsed >= 8
+        15 if elapsed >= 8
             && !owners
                 .get(state.owner.unwrap())
                 .unwrap()
@@ -258,15 +268,15 @@ fn drive(
             state.cursor = Some(point(button, &nodes, factor));
             next = true;
         }
-        15 if elapsed >= 4 => {
+        16 if elapsed >= 4 => {
             mouse.press(MouseButton::Left);
             next = true;
         }
-        16 if elapsed >= 4 => {
+        17 if elapsed >= 4 => {
             mouse.release(MouseButton::Left);
             next = true;
         }
-        17 if elapsed >= 8 => {
+        18 if elapsed >= 8 => {
             let window_state = owners.get(state.owner.unwrap()).unwrap().1;
             assert!(window_state.is_modal_waiting());
             assert_eq!(window_state.modal_wait_pane(), state.pane);
@@ -274,22 +284,22 @@ fn drive(
             state.cursor = Some(point(window_state.close_button().unwrap(), &nodes, factor));
             next = true;
         }
-        18 if elapsed >= 4 => {
+        19 if elapsed >= 4 => {
             mouse.press(MouseButton::Left);
             next = true;
         }
-        19 if elapsed >= 4 => {
+        20 if elapsed >= 4 => {
             mouse.release(MouseButton::Left);
             next = true;
         }
-        20 if elapsed >= 8 => {
+        21 if elapsed >= 8 => {
             let window_state = owners.get(state.owner.unwrap()).unwrap().1;
             assert!(!window_state.is_showing());
             assert!(!window_state.is_modal_waiting());
             commands.entity(state.page.unwrap()).despawn();
             next = true;
         }
-        21 if elapsed >= 8 => {
+        22 if elapsed >= 8 => {
             assert!(!existing.contains(state.pane.unwrap()));
             assert!(!existing.contains(state.owner.unwrap()));
             println!(

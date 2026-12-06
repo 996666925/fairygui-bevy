@@ -404,3 +404,99 @@ fn modal_window_blocks_background_mouse_and_touch_promotion() {
 
 #[path = "ecs_window_drag_tests.rs"]
 mod drag;
+
+#[test]
+fn replacing_window_content_cancels_old_title_drag_and_binds_new_close_button() {
+    let (mut app, host, first, _, _) = scene();
+    let old_title = app
+        .world()
+        .get::<GuiWindowState>(first)
+        .unwrap()
+        .drag_area()
+        .unwrap();
+    press(&mut app, host, old_title, false, false);
+    app.world_mut()
+        .get_mut::<Window>(host)
+        .unwrap()
+        .set_cursor_position(Some(Vec2::new(40., 35.)));
+    app.update();
+    assert!(
+        app.world()
+            .get::<GuiWindowState>(first)
+            .unwrap()
+            .is_dragging()
+    );
+    let window_id = object(&app, first);
+    let (close, title) = {
+        let mut runtime = app.world_mut().non_send_mut::<GuiRuntime>();
+        let store = runtime.store_mut();
+        let content = store.create(ObjectType::Component);
+        store.set_size(content, 300., 200.);
+        let frame = store.create(ObjectType::Component);
+        store.set_name(frame, "frame");
+        store.set_parent(frame, Some(content));
+        let title = store.create(ObjectType::Graph);
+        store.set_name(title, "dragArea");
+        store.set_size(title, 200., 30.);
+        store.set_parent(title, Some(frame));
+        let close = store.create(ObjectType::Button);
+        store.set_name(close, "closeButton");
+        store.set_size(close, 30., 30.);
+        store.set_component_opaque(close, true);
+        store.set_parent(close, Some(frame));
+        let index = runtime.window_index(window_id).unwrap();
+        assert!(runtime.set_window_content(index, Some(content)));
+        (close, title)
+    };
+    app.update();
+    let state = app.world().get::<GuiWindowState>(first).unwrap();
+    assert!(!state.is_dragging());
+    let initial = app
+        .world()
+        .get::<GuiTransform>(state.view())
+        .unwrap()
+        .position;
+    app.world_mut()
+        .get_mut::<Window>(host)
+        .unwrap()
+        .set_cursor_position(Some(Vec2::new(60., 55.)));
+    app.update();
+    let state = app.world().get::<GuiWindowState>(first).unwrap();
+    assert_eq!(
+        app.world()
+            .get::<GuiTransform>(state.view())
+            .unwrap()
+            .position,
+        initial
+    );
+    let title_view = app
+        .world()
+        .non_send::<GuiRuntime>()
+        .entity_of(title)
+        .unwrap();
+    assert_eq!(state.drag_area(), Some(title_view));
+    let close_view = app
+        .world()
+        .non_send::<GuiRuntime>()
+        .entity_of(close)
+        .unwrap();
+    assert_eq!(state.close_button(), Some(close_view));
+    app.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .release(MouseButton::Left);
+    app.update();
+    app.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .clear();
+    press(&mut app, host, close_view, false, false);
+    app.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .release(MouseButton::Left);
+    app.update();
+    assert!(
+        !app.world()
+            .get::<GuiWindowState>(first)
+            .unwrap()
+            .is_showing()
+    );
+}

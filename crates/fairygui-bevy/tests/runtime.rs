@@ -977,12 +977,11 @@ fn window_parts_can_be_specified() {
 
     // 手动指定内容与窗框：两者都会成为窗口的子对象。
     let content = runtime
-        .store()
-        .object(owner)
-        .and_then(|window| window.children().first().copied())
-        .expect("窗口应当有子对象");
+        .store_mut()
+        .create(fairygui_core::package::ObjectType::Component);
+    runtime.store_mut().set_size(content, 320., 240.);
 
-    assert!(runtime.set_window_content(index, content));
+    assert!(runtime.set_window_content(index, Some(content)));
     assert_eq!(
         runtime.window(index).expect("窗口").content(),
         Some(content)

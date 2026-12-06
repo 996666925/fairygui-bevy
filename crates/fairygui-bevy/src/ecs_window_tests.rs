@@ -10,6 +10,8 @@ mod stack;
 #[path = "ecs_modal_layer_tests.rs"]
 mod modal_layer;
 
+#[path = "ecs_window_content_tests.rs"]
+mod content;
 #[path = "ecs_window_input_tests.rs"]
 mod input;
 #[path = "ecs_window_show_tests.rs"]
