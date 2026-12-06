@@ -168,6 +168,10 @@ pub(crate) fn sync_state(
             && window.is_some_and(|(entity, _, _)| entity == capture.window)
             && eligible(&runtime, capture.target)
             && capture.gesture.valid(&runtime)
+            && !router
+                .manual_object_drag
+                .as_ref()
+                .is_some_and(|drag| drag.touch_id.is_none())
         {
             push(
                 GuiPointerId::Mouse(MouseButton::Left),
@@ -206,6 +210,10 @@ pub(crate) fn sync_state(
             })
             && eligible(&runtime, capture.target)
             && capture.gesture.valid(&runtime)
+            && !router
+                .manual_object_drag
+                .as_ref()
+                .is_some_and(|drag| drag.touch_id == Some(id))
         {
             push(
                 GuiPointerId::Touch(id),
@@ -219,6 +227,31 @@ pub(crate) fn sync_state(
             );
         }
     }
+    if let Some(drag) = &router.manual_object_drag
+        && runtime.active_object_drags.contains_key(&drag.owner)
+        && eligible(&runtime, drag.owner)
+    {
+        push(
+            drag.touch_id
+                .map_or(GuiPointerId::Mouse(MouseButton::Left), GuiPointerId::Touch),
+            drag.window,
+            drag.owner,
+            if drag.touch_id.is_none() {
+                hovered
+            } else {
+                None
+            },
+            drag.start,
+            drag.position,
+            true,
+            true,
+        );
+    }
+    next.captures.sort_by_key(|capture| match capture.pointer {
+        GuiPointerId::Mouse(MouseButton::Left) => (0, 0),
+        GuiPointerId::Mouse(_) => (1, 0),
+        GuiPointerId::Touch(id) => (2, id),
+    });
     next.focused = router.focused_entity.filter(|&entity| {
         views
             .get(entity)

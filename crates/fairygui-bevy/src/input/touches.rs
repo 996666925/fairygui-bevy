@@ -392,6 +392,17 @@ pub(super) fn route_touches(
         } else {
             hit
         };
+        let owns_manual = state
+            .manual_object_drag
+            .as_ref()
+            .is_some_and(|drag| drag.touch_id == Some(event.id));
+        if owns_manual {
+            capture.gesture.finish(&mut runtime, 0.);
+            capture.gesture = Gesture::None;
+            capture.moved = true;
+            capture.drop_started = true;
+            capture.editing = None;
+        }
         let owns_drop = runtime.is_dragging() && runtime.drag_touch_id == Some(event.id);
         if owns_drop {
             capture.gesture.finish(&mut runtime, 0.0);

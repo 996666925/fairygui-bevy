@@ -165,7 +165,13 @@ impl GuiRuntime {
         configuration: &GuiDragSource,
         touch_id: Option<u64>,
     ) -> bool {
-        if self.is_dragging() || !crate::input::eligible(self, source) {
+        if self.is_dragging()
+            || self
+                .active_object_drags
+                .values()
+                .any(|drag| drag.programmatic)
+            || !crate::input::eligible(self, source)
+        {
             return false;
         }
         let Some(entity) = self.entity_of(source) else {

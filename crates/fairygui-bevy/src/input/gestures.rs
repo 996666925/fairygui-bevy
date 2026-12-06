@@ -120,7 +120,12 @@ impl Gesture {
         transforms: &[(GObjectId, PointerTransform)],
         occupied: &[GObjectId],
     ) -> Self {
-        if runtime.is_dragging() {
+        if runtime.is_dragging()
+            || runtime
+                .active_object_drags
+                .values()
+                .any(|drag| drag.programmatic)
+        {
             return Self::None;
         }
         if runtime.store().is_scroll_bar_overlay(target) {
@@ -388,6 +393,7 @@ impl Gesture {
                     let active = crate::runtime::object_drag::Active {
                         touch_id: *touch_id,
                         position: cursor,
+                        programmatic: false,
                     };
                     runtime.active_object_drags.insert(*owner, active);
                     runtime.object_drag_event(*owner, EventKind::DragStart, active);
@@ -407,6 +413,7 @@ impl Gesture {
                         let active = crate::runtime::object_drag::Active {
                             touch_id: *touch_id,
                             position: cursor,
+                            programmatic: false,
                         };
                         runtime.active_object_drags.insert(*owner, active);
                         runtime.object_drag_event(*owner, EventKind::DragMove, active);

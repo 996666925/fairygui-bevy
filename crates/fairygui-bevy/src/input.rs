@@ -4,6 +4,8 @@ mod actions;
 mod clicks;
 pub(crate) mod editing;
 mod motion;
+mod object_drag;
+pub use object_drag::GuiObjectDrag;
 mod releases;
 mod rollover;
 pub use editing::{GuiInput, GuiTextSelection};
@@ -278,6 +280,8 @@ pub(crate) struct InputRouter {
     right_capture: Option<RightCapture>,
     touches: HashMap<u64, TouchCapture>,
     last_position: Option<Vec2>,
+    manual_object_drag: Option<object_drag::Session>,
+    object_drag_touches: HashMap<u64, (Entity, Vec2)>,
     focused: Option<GObjectId>,
     focused_entity: Option<Entity>,
     text_press: Option<(Entity, Vec2, f64, u8)>,
@@ -436,6 +440,7 @@ pub fn register(app: &mut App) {
                 crate::runtime::apply_input_edits,
                 route_pointer,
                 touches::route_touches,
+                object_drag::route,
                 crate::runtime::ecs_drag_drop::begin_configured_drags,
                 editing::reconcile_focus,
                 sync_input_state,
@@ -769,10 +774,18 @@ fn route_pointer(
         {
             capture.editing = None;
         }
-        if runtime.is_dragging() && runtime.drag_touch_id.is_none() {
+        let manual_drag = state
+            .manual_object_drag
+            .as_ref()
+            .is_some_and(|drag| drag.touch_id.is_none());
+        if (runtime.is_dragging() && runtime.drag_touch_id.is_none()) || manual_drag {
             capture.gesture.finish(&mut runtime, time.delta_secs());
             capture.gesture = Gesture::None;
             capture.moved = true;
+            if manual_drag {
+                capture.drop_started = true;
+                capture.editing = None;
+            }
         }
         let valid =
             cursor.is_some() && window.is_some_and(|(entity, _, _)| entity == capture.window);

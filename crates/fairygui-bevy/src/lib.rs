@@ -159,7 +159,8 @@ pub use ecs::{
 pub use extension::{FairyGuiAppExt, GuiExtension, GuiExtensionError, GuiExtensionState};
 pub use fairygui_bevy_macros::GuiExtension;
 pub use input::{
-    GuiInput, GuiInputSettings, GuiInputState, GuiPointerCapture, GuiPointerId, GuiTextSelection,
+    GuiInput, GuiInputSettings, GuiInputState, GuiObjectDrag, GuiPointerCapture, GuiPointerId,
+    GuiTextSelection,
 };
 pub use list::{
     GuiListContent, GuiListContentError, GuiListContentState, GuiListItem, GuiListRow,
@@ -242,21 +243,22 @@ pub mod prelude {
         GuiListContentState, GuiListItem, GuiListItemClick, GuiListLayout, GuiListRow,
         GuiListSelection, GuiListSettings, GuiListState, GuiLoaderFailure, GuiLoaderSettings,
         GuiLoaderState, GuiMargin, GuiMask, GuiMaskState, GuiMenuAction, GuiModalLayer, GuiMut,
-        GuiName, GuiObjectDragState, GuiObjectInfo, GuiObjectMut, GuiOpaque, GuiPixelSnapping,
-        GuiPointerCapture, GuiPointerId, GuiPopup, GuiPopupDirection, GuiPopupMenu, GuiPopupState,
-        GuiProgressState, GuiProgressTweenComplete, GuiProgressValue, GuiPullDownRelease,
-        GuiPullPart, GuiPullUpRelease, GuiQuery, GuiRenderOrder, GuiRootBuildProgress,
-        GuiRootInstance, GuiRootMountState, GuiRootView, GuiRuntime, GuiScrollSettings,
-        GuiScrollState, GuiSizeConstraints, GuiSliderState, GuiSliderValue, GuiSortingOrder,
-        GuiSpace, GuiSystems, GuiText, GuiTextFormat, GuiTextInput, GuiTextInputSettings,
-        GuiTextSelection, GuiTextVars, GuiTooltip, GuiTooltipError, GuiTooltipSettings,
-        GuiTooltipState, GuiTooltips, GuiTransform, GuiTransitionCallback, GuiTransitionComplete,
-        GuiTransitionHook, GuiTransitionState, GuiTransitions, GuiTreeContent, GuiTreeContentError,
-        GuiTreeContentState, GuiTreeItem, GuiTreeNode, GuiTreeNodeState, GuiTreeSettings,
-        GuiTreeState, GuiTweenComplete, GuiTweenProperty, GuiTweenTarget, GuiViewSize,
-        GuiVirtualList, GuiVirtualListState, GuiWindowState, GuiWorldExt, ListInteractionSettings,
-        ListLayoutSettings, ListLayoutType, ListNavigationDirection, ListSelectionMode,
-        PopupMenuTemplates, RelationType, TranslationTable, TreeSettings,
+        GuiName, GuiObjectDrag, GuiObjectDragState, GuiObjectInfo, GuiObjectMut, GuiOpaque,
+        GuiPixelSnapping, GuiPointerCapture, GuiPointerId, GuiPopup, GuiPopupDirection,
+        GuiPopupMenu, GuiPopupState, GuiProgressState, GuiProgressTweenComplete, GuiProgressValue,
+        GuiPullDownRelease, GuiPullPart, GuiPullUpRelease, GuiQuery, GuiRenderOrder,
+        GuiRootBuildProgress, GuiRootInstance, GuiRootMountState, GuiRootView, GuiRuntime,
+        GuiScrollSettings, GuiScrollState, GuiSizeConstraints, GuiSliderState, GuiSliderValue,
+        GuiSortingOrder, GuiSpace, GuiSystems, GuiText, GuiTextFormat, GuiTextInput,
+        GuiTextInputSettings, GuiTextSelection, GuiTextVars, GuiTooltip, GuiTooltipError,
+        GuiTooltipSettings, GuiTooltipState, GuiTooltips, GuiTransform, GuiTransitionCallback,
+        GuiTransitionComplete, GuiTransitionHook, GuiTransitionState, GuiTransitions,
+        GuiTreeContent, GuiTreeContentError, GuiTreeContentState, GuiTreeItem, GuiTreeNode,
+        GuiTreeNodeState, GuiTreeSettings, GuiTreeState, GuiTweenComplete, GuiTweenProperty,
+        GuiTweenTarget, GuiViewSize, GuiVirtualList, GuiVirtualListState, GuiWindowState,
+        GuiWorldExt, ListInteractionSettings, ListLayoutSettings, ListLayoutType,
+        ListNavigationDirection, ListSelectionMode, PopupMenuTemplates, RelationType,
+        TranslationTable, TreeSettings,
     };
     pub use crate::{FairyGuiAppExt, GuiExtension, GuiExtensionError, GuiExtensionState};
     pub use crate::{

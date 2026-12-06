@@ -2673,3 +2673,9 @@ mod translations;
 pub(super) fn install_translations(app: &mut App) {
     translations::install(app);
 }
+
+#[path = "smoke_object_drag.rs"]
+mod object_drag;
+pub(super) fn install_object_drag(app: &mut App) {
+    object_drag::install(app);
+}

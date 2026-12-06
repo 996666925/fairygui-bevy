@@ -748,6 +748,30 @@ commands.entity(bounded).insert(GuiDraggable {
 移除组件或失去输入资格会结束拖动；同一控件只允许一个指针操作。Basics 的 A
 自由拖动、D 边界拖动也通过这些组件绑定。
 
+主动拖动控件本体使用 `GuiObjectDrag`，接受控件视图、根拥有者和窗口拥有者，
+无需预先挂载 `GuiDraggable`，也不要求先按住该控件：
+
+```rust,ignore
+fn begin_move(event: On<GuiMouseDown>, mut drag: GuiObjectDrag) {
+    drag.start(event.entity, event.event.touch_id);
+}
+
+// 可在普通系统或观察者中调用：
+// drag.start(control, None);      // 使用当前鼠标位置
+// drag.start(control, Some(id));  // 使用当前活动手指，包括在 GUI 外按下的手指
+// drag.is_dragging(control);      // 立即读取状态
+// drag.stop(control);            // 立即停止
+```
+
+主动开始直接记录当前位置，从下一次指针移动开始生效，不等待阈值，也不发送
+`GuiDragStart`；`stop` 不发送 `GuiDragEnd`。正常松手、窗口失焦、对象失效或被新的
+主动拖动替换时会结束并发送 `GuiDragEnd`。存在 `GuiDraggable` 时沿用其当前边界，
+不存在时自由移动；与拖放代理互斥。被接管的按压不会在松手时触发点击。
+`GuiObjectDragState` 和 `GuiInputState` 同步发布主动拖动的状态及指针归属。
+未就绪的对象、失效的拥有者别名、不可用的指针或非法边界使 `start` 返回 `false`，
+不会打断已有拖动；与 `GuiMut` / `GuiDrag` 或可写根、窗口查询一起使用时放进 `ParamSet`。
+`--smoke-object-drag` 提供真实窗口和布局回归。
+
 滚动容器上的 `GuiScrollSettings`（或 `gui.scroll_settings(entity)`）提供可写的滚轮开关、
 步长、条目吸附、触摸拖动、回弹、惯性开关与减速率。直接修改组件字段，插件会在处理输入前同步。
 需要影响当帧输入的业务系统应放在 `GuiSystems::Input` 之前：

@@ -815,3 +815,6 @@ fn draggable_and_proxy_sources_reserve_their_press_before_ancestor_scrolling() {
         mouse(&mut app, false);
     }
 }
+
+#[path = "ecs_manual_object_drag_tests.rs"]
+mod manual;

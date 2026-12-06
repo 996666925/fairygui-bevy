@@ -25,7 +25,8 @@ pub enum GuiDragBounds {
     Control(Entity),
 }
 
-/// Read-only motion state on configured owners and their views. Refreshed before Publish and
+/// Read-only motion state on configured or actively dragged owners and their views.
+/// Unconfigured objects expose this component only while actively dragged. Refreshed before Publish and
 /// after Sync; false while the pointer is still below its movement threshold.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct GuiObjectDragState {
@@ -50,6 +51,7 @@ pub(crate) struct Binding {
 pub(crate) struct Active {
     pub touch_id: Option<u64>,
     pub position: Vec2,
+    pub programmatic: bool,
 }
 
 pub(crate) fn prepare_object_drags(
@@ -82,54 +84,67 @@ pub(crate) fn prepare_object_drags(
         }
     }
     for (object, (_, entity, draggable)) in effective {
-        let bounds = match draggable.bounds {
-            None => Some(None),
-            Some(GuiDragBounds::Stage(rect)) => Some(Some(rect)),
-            Some(GuiDragBounds::Control(entity)) => {
-                resolver.object(&runtime, entity).and_then(|target| {
-                    let object = runtime.store().object(target)?;
-                    let rect = runtime.store().local_to_global_rect(
-                        target,
-                        fairygui_core::geom::Rect::new(0., 0., object.width(), object.height()),
-                    )?;
-                    let rect = if let Some(stage) = runtime.root_container() {
-                        runtime.store().global_to_local_rect(stage, rect)?
-                    } else {
-                        rect
-                    };
-                    Some(Some(rect))
-                })
-            }
-        };
-        let Some(bounds) = bounds else {
-            continue;
-        };
-        let valid = bounds.is_none_or(|rect| {
-            [rect.x, rect.y, rect.width, rect.height]
-                .iter()
-                .all(|v| v.is_finite())
-                && rect.width >= 0.
-                && rect.height >= 0.
-        });
-        if valid {
+        if let Some(bounds) = resolve_bounds(&runtime, &resolver, draggable.bounds) {
             runtime
                 .object_drag_bindings
                 .insert(object, Binding { entity, bounds });
         }
     }
+
     let invalid: Vec<_> = runtime
         .active_object_drags
         .keys()
         .copied()
-        .filter(|&owner| !runtime.object_drag_eligible(owner))
+        .filter(|&owner| {
+            !runtime.active_object_drags[&owner].programmatic
+                && !runtime.object_drag_eligible(owner)
+        })
         .collect();
     for owner in invalid {
         runtime.end_object_drag(owner);
     }
 }
 
+/// Resolve both automatic and explicit movement limits with identical validation.
+pub(crate) fn resolve_bounds(
+    runtime: &GuiRuntime,
+    resolver: &edit::GuiObjectResolver,
+    bounds: Option<GuiDragBounds>,
+) -> Option<Option<fairygui_core::geom::Rect>> {
+    let rect = match bounds {
+        None => return Some(None),
+        Some(GuiDragBounds::Stage(rect)) => rect,
+        Some(GuiDragBounds::Control(entity)) => {
+            let target = resolver.object(runtime, entity)?;
+            let object = runtime.store().object(target)?;
+            let rect = runtime.store().local_to_global_rect(
+                target,
+                fairygui_core::geom::Rect::new(0., 0., object.width(), object.height()),
+            )?;
+            if let Some(stage) = runtime.root_container() {
+                runtime.store().global_to_local_rect(stage, rect)?
+            } else {
+                rect
+            }
+        }
+    };
+    ([rect.x, rect.y, rect.width, rect.height]
+        .iter()
+        .all(|v| v.is_finite())
+        && rect.width >= 0.
+        && rect.height >= 0.)
+        .then_some(Some(rect))
+}
+
 impl GuiRuntime {
     pub(crate) fn object_drag_eligible(&self, owner: GObjectId) -> bool {
+        if self
+            .active_object_drags
+            .values()
+            .any(|drag| drag.programmatic)
+        {
+            return false;
+        }
         self.object_drag_bindings
             .get(&owner)
             .is_some_and(|binding| {
@@ -170,6 +185,8 @@ type DragStateViews<'w, 's> = Query<
         With<GuiDraggable>,
         With<GObjectRef>,
         With<GuiObjectDragState>,
+        With<FairyGuiRoot>,
+        With<windows::FairyGuiWindow>,
     )>,
 >;
 
@@ -186,7 +203,9 @@ pub(crate) fn sync_object_drag_state(
         .collect();
     for (entity, current) in &controls {
         let object = resolver.object(&runtime, entity);
-        if object.is_none_or(|object| !configured.contains(&object)) {
+        if object.is_none_or(|object| {
+            !configured.contains(&object) && !runtime.active_object_drags.contains_key(&object)
+        }) {
             if current.is_some() {
                 commands.entity(entity).remove::<GuiObjectDragState>();
             }
