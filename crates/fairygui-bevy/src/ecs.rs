@@ -670,6 +670,15 @@ impl GuiQuery<'_, '_> {
         let view = self.roots.get(entity).ok()?.0;
         self.objects.contains(view).then_some(view)
     }
+    /// Highest visible native window view in the published snapshot, even if a
+    /// popup or tooltip is above it. GuiMut::top_window reads immediate state.
+    pub fn top_window(&self) -> Option<Entity> {
+        self.windows
+            .iter()
+            .find(|state| state.is_top_window())
+            .map(|state| state.view())
+    }
+
     pub fn window(&self, entity: Entity) -> Option<&GuiWindowState> {
         self.windows
             .get(entity)

@@ -276,15 +276,60 @@ fn drive(
             assert!(states.get(first.unwrap()).unwrap().is_showing());
             assert!(states.get(first.unwrap()).unwrap().is_top());
             assert_eq!(states.get(first.unwrap()).unwrap().view(), state.views[0]);
-            for &owner in &state.owners {
+            assert_eq!(gui.top_window(), Some(state.views[0]));
+            let mut gui = edit.p1();
+            assert_eq!(gui.top_window(), Some(state.views[0]));
+            assert_eq!(gui.hide_non_modal_windows(), 1);
+            assert_eq!(gui.hide_non_modal_windows(), 0);
+            assert_eq!(gui.top_window(), Some(state.views[1]));
+            next = true;
+        }
+        20 if elapsed >= 8 => {
+            assert!(!states.get(first.unwrap()).unwrap().is_showing());
+            assert!(!edit.p0().get(first.unwrap()).unwrap().visible);
+            assert!(states.get(second.unwrap()).unwrap().is_top_window());
+            assert_eq!(gui.top_window(), Some(state.views[1]));
+            assert_eq!(
+                *backdrops.get(state.backdrop.unwrap()).unwrap().1,
+                Visibility::Inherited
+            );
+            let mut gui = edit.p1();
+            assert_eq!(gui.hide_all_windows(), 1);
+            assert_eq!(gui.hide_all_windows(), 0);
+            assert_eq!(gui.top_window(), None);
+            next = true;
+        }
+        21 if elapsed >= 8 => {
+            assert_eq!(gui.top_window(), None);
+            assert_eq!(
+                *backdrops.get(state.backdrop.unwrap()).unwrap().1,
+                Visibility::Hidden
+            );
+            for (index, &owner) in state.owners.iter().enumerate() {
+                let window = states.get(owner).unwrap();
+                assert!(!window.is_showing());
+                assert!(!edit.p0().get(owner).unwrap().visible);
+                assert_eq!(window.view(), state.views[index]);
+                assert!(existing.contains(window.view()));
+                assert!(edit.p1().get_mut(window.view()).unwrap().show_window());
+            }
+            assert_eq!(edit.p1().top_window(), Some(state.views[1]));
+            next = true;
+        }
+        22 if elapsed >= 8 => {
+            assert_eq!(gui.top_window(), Some(state.views[1]));
+            for (index, &owner) in state.owners.iter().enumerate() {
+                assert!(states.get(owner).unwrap().is_showing());
+                assert_eq!(states.get(owner).unwrap().view(), state.views[index]);
                 commands.entity(owner).despawn();
             }
             next = true;
         }
-        20 if elapsed >= 8 => {
+        23 if elapsed >= 8 => {
+            assert_eq!(gui.top_window(), None);
             assert!(state.views.iter().all(|&view| !existing.contains(view)));
             println!(
-                "demo smoke PASSED: ECS window ownership, actual close button, retained reopen, actual drag, retained modal backdrop, modality, recenter after resize, offscreen correction, show/toggle/top state and disposal"
+                "demo smoke PASSED: ECS window ownership, actual close button, retained reopen, actual drag, retained modal backdrop, modality, recenter after resize, offscreen correction, show/toggle/top window queries, bulk hiding and disposal"
             );
             exit.write(AppExit::Success);
             next = true;

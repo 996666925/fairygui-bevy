@@ -1769,6 +1769,23 @@ fn toggle_inventory(_: On<GuiClick>, mut gui: GuiMut, inventory: Single<Entity, 
 显示时只修正完全移出舞台的坐标，部分露出及刚好位于边界的窗口保留位置；判断使用未缩放宽高。
 重复显示保持对象、视图和模态等待状态，仅隐藏后重新显示时触发新的 `GuiWindowShown`。
 
+`GuiWindowState::is_top_window()` 只比较窗口之间的层级，忽略菜单、提示和模态遮罩。
+`GuiQuery::top_window()` 返回已同步状态中的最上层窗口视图；`GuiMut::top_window()`
+读取立即生效的运行时状态，因此同一系统中修改窗口顺序后即可获得新结果。没有显示窗口时返回 `None`。
+
+通过 `GuiMut` 可以批量隐藏窗口，返回实际隐藏的数量：
+
+```rust,ignore
+fn close_regular_windows(mut gui: GuiMut) {
+    let hidden = gui.hide_non_modal_windows(); // 保留模态窗口
+    // gui.hide_all_windows();                // 包括模态窗口
+}
+```
+
+这两个方法只处理已经挂载到舞台的窗口，保留窗口对象和 ECS 视图，之后仍可调用
+`show_window()`。被隐藏窗口的等待请求会清除；保留下来的模态窗口及其等待面板继续显示。
+普通弹层、提示、全局等待层和尚未加载的窗口请求不受影响，重复调用返回 `0`。
+
 模态窗口会在其下方显示一个覆盖舞台的半透明遮罩；多个模态窗口共用同一遮罩，
 它随最上层模态窗口调整位置，最后一个模态窗口隐藏后撤下并保留供下次复用。
 舞台尺寸变化时遮罩同步伸缩，菜单和下拉框不把遮罩计入自己的弹层栈。
@@ -1788,7 +1805,7 @@ fn tint_modal_layer(mut layers: Query<&mut GuiGraph, With<GuiModalLayer>>) {
 查询。原生关闭按钮会隐藏 ECS 窗口，并把组件的 `visible` 更新为 false；再次显示
 复用同一对象和实体。移除组件或销毁拥有者才会回收整个窗口，模态切换保留窗口层级。
 可将拥有者作为其他业务实体的子实体，让其销毁时一起回收。Basics/Window 的两个
-按钮使用这一套 API；`--smoke-windows` 验证真实关闭按钮、复用、拖动、居中、越界修正、显示/切换/最上层状态和销毁。
+按钮使用这一套 API；`--smoke-windows` 验证真实关闭按钮、复用、拖动、居中、越界修正、显示/切换/最上层查询、批量隐藏和销毁。
 
 Bag 示例也通过子实体拥有 `BagWin` 窗口，每次打开生成 45 条物品数据，由
 `GuiVirtualList` 渲染当前分页。点击行的 `GuiListItemClick` observer 直接读取该行图标，

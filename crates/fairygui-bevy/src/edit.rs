@@ -65,6 +65,24 @@ pub struct GuiMut<'w, 's> {
     resolver: GuiObjectResolver<'w, 's>,
 }
 impl GuiMut<'_, '_> {
+    /// Live top window view, skipping menus, tooltips and modal backdrops.
+    pub fn top_window(&self) -> Option<Entity> {
+        self.runtime
+            .top_window()
+            .and_then(|window| self.runtime.entity_of(window.owner()))
+    }
+
+    /// Hide all attached windows now. Objects and ECS views are retained.
+    /// Visibility and wait requests are reflected in ECS during synchronization.
+    pub fn hide_all_windows(&mut self) -> usize {
+        self.runtime.hide_all_windows()
+    }
+
+    /// Hide only attached nonmodal windows, preserving modal windows and popups.
+    pub fn hide_non_modal_windows(&mut self) -> usize {
+        self.runtime.hide_non_modal_windows()
+    }
+
     /// Assign or clear a component mask immediately using ready view/root/window
     /// entities. Pending, stale, self and ancestor sources fail without retry.
     pub fn set_mask(&mut self, owner: Entity, source: Option<Entity>, reversed: bool) -> bool {

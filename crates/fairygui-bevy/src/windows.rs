@@ -72,6 +72,7 @@ pub struct GuiWindowState {
     view: Entity,
     showing: bool,
     top: bool,
+    top_window: bool,
     modal: bool,
     draggable: bool,
     bring_to_front_on_click: bool,
@@ -96,6 +97,10 @@ impl GuiWindowState {
     /// Last logical child, including menus and dropdowns above windows.
     pub fn is_top(&self) -> bool {
         self.top
+    }
+    /// Highest visible native window, even when a popup or tooltip is above it.
+    pub fn is_top_window(&self) -> bool {
+        self.top_window
     }
     pub fn is_modal(&self) -> bool {
         self.modal
@@ -160,6 +165,46 @@ fn invalidate_window_owner(
 }
 
 impl GuiRuntime {
+    /// Highest attached native window in current logical child order. Popups,
+    /// backdrops and tooltips are skipped, matching GRoot.getTopWindow.
+    pub fn top_window(&self) -> Option<&fairygui_core::window::Window> {
+        self.store
+            .object(self.root_container()?)?
+            .children()
+            .iter()
+            .rev()
+            .find_map(|&object| self.window_index(object).map(|index| &self.windows[index]))
+    }
+
+    /// Hide all currently attached windows, retaining their objects and views.
+    /// Returns the number hidden; popups and pending windows are unaffected.
+    pub fn hide_all_windows(&mut self) -> usize {
+        self.hide_windows(false)
+    }
+
+    /// Hide attached nonmodal windows, retaining modal windows and other layers.
+    pub fn hide_non_modal_windows(&mut self) -> usize {
+        self.hide_windows(true)
+    }
+
+    fn hide_windows(&mut self, keep_modals: bool) -> usize {
+        let indices: Vec<_> = self
+            .root_container()
+            .and_then(|root| self.store.object(root))
+            .into_iter()
+            .flat_map(|root| root.children())
+            .filter_map(|&object| self.window_index(object))
+            .filter(|&index| {
+                self.windows[index].is_showing()
+                    && (!keep_modals || !self.windows[index].is_modal())
+            })
+            .collect();
+        indices
+            .into_iter()
+            .filter(|&index| self.hide_window(index))
+            .count()
+    }
+
     pub(crate) fn ecs_window_pending(&self, owner: Entity) -> bool {
         self.ecs_windows
             .get(&owner)
@@ -411,6 +456,7 @@ pub(crate) fn sync_window_state(
     )>,
     states: Query<&GuiWindowState, Without<FairyGuiWindow>>,
 ) {
+    let top_window = runtime.top_window().map(|window| window.owner());
     for (entity, mut source, current, root_view) in &mut sources {
         let Some(object) = runtime.ecs_window_object(entity) else {
             continue;
@@ -426,6 +472,7 @@ pub(crate) fn sync_window_state(
             view,
             showing: window.is_showing(),
             top: window.is_top(runtime.store()),
+            top_window: top_window == Some(object),
             modal: window.is_modal(),
             draggable: window.is_draggable(),
             bring_to_front_on_click: window.bring_to_front_on_click(),

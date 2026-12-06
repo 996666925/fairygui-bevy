@@ -4,6 +4,9 @@ use crate::{FairyGuiPlugin, GuiQuery, GuiWorldExt};
 use bevy::ecs::system::RunSystemOnce;
 use bevy::ecs::system::SystemState;
 
+#[path = "ecs_window_stack_tests.rs"]
+mod stack;
+
 #[path = "ecs_modal_layer_tests.rs"]
 mod modal_layer;
 
