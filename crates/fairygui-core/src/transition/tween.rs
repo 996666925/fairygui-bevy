@@ -81,6 +81,8 @@ pub enum TweenProperty {
     Rotation,
     /// Progress bar value, assigned through its native setter.
     Progress,
+    /// Native color, interpolated as four byte channels in ARGB order.
+    Color,
 }
 
 impl TweenProperty {
@@ -89,6 +91,7 @@ impl TweenProperty {
         match self {
             Self::Xy | Self::Size | Self::Scale => 2,
             Self::Alpha | Self::Rotation | Self::Progress => 1,
+            Self::Color => 4,
         }
     }
 }
@@ -447,6 +450,9 @@ impl Tween {
             TweenProperty::Rotation => store.set_rotation(owner, value.x),
             TweenProperty::Progress => {
                 store.set_progress(owner, value.x);
+            }
+            TweenProperty::Color => {
+                store.set_control_color(owner, crate::color::Color::from_argb(value.color()), None);
             }
         }
     }

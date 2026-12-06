@@ -1,5 +1,10 @@
 //! Optional end-to-end demo check using actual Bevy layout and focus handling.
 use super::*;
+#[path = "smoke_tween_visual.rs"]
+mod tween_visual;
+pub(super) fn install_tween_visual(app: &mut App) {
+    tween_visual::install(app);
+}
 #[path = "smoke_cooldown.rs"]
 mod cooldown;
 pub(super) fn install_cooldown(app: &mut App) {

@@ -97,6 +97,9 @@ mod options_tests;
 #[cfg(test)]
 #[path = "ecs_tween_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "ecs_tween_visual_tests.rs"]
+mod visual_tests;
 use crate::core::transition::{Tween, TweenValue};
 use bevy::prelude::*;
 
@@ -143,7 +146,7 @@ impl Default for GuiTweenOptions {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum GuiTweenTarget {
     Position(Vec2),
     Size(Vec2),
@@ -152,6 +155,11 @@ pub enum GuiTweenTarget {
     Rotation(f32),
     /// Raw progress value; visual clamping remains the progress control's job.
     Progress(f32),
+    /// Native byte-channel color interpolation through the control color setter.
+    Color(Color),
+    /// Absolute local positions sampled from a native FairyGUI path.
+    /// Shares the XY property with Position, so either replaces the other.
+    Path(crate::core::transition::GPath),
 }
 impl GuiTweenTarget {
     pub(crate) fn apply(
@@ -173,6 +181,7 @@ impl GuiTweenTarget {
             return false;
         };
         let value = |x, y| TweenValue { x, y, ..default() };
+        let mut path = None;
         let (property, start, end) = match self {
             Self::Position(end) if end.is_finite() => (
                 GuiTweenProperty::Xy,
@@ -209,6 +218,24 @@ impl GuiTweenTarget {
                 }
                 (GuiTweenProperty::Progress, value(start, 0.), value(end, 0.))
             }
+            Self::Color(end) => {
+                let Some(end) = crate::text_format::native_color(end) else {
+                    return false;
+                };
+                let Some(start) = store.object_color(object) else {
+                    return false;
+                };
+                let mut start_value = TweenValue::default();
+                let mut end_value = TweenValue::default();
+                start_value.set_color(start.to_argb());
+                end_value.set_color(end.to_argb());
+                (GuiTweenProperty::Color, start_value, end_value)
+            }
+            Self::Path(curve) if curve.is_finite() => {
+                let start = value(source.x(), source.y());
+                path = Some(curve);
+                (GuiTweenProperty::Xy, start, start)
+            }
             _ => return false,
         };
         store.kill_tween_property(object, property);
@@ -220,6 +247,9 @@ impl GuiTweenTarget {
             .with_repeat(options.repeat, options.yoyo)
             .with_snapping(options.snapping)
             .with_time_scale(options.time_scale);
+        if let Some(path) = path {
+            tween = tween.along_path(path);
+        }
         if options.duration == 0. && options.delay == 0. && options.time_scale > 0. {
             tween.advance(store, f32::EPSILON);
         }

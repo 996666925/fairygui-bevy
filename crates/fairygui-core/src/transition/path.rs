@@ -145,6 +145,19 @@ impl GPath {
         self.full_length
     }
 
+    /// Whether all stored geometry and its accumulated length are finite.
+    pub fn is_finite(&self) -> bool {
+        self.full_length.is_finite()
+            && self
+                .points
+                .iter()
+                .all(|point| point.x.is_finite() && point.y.is_finite())
+            && self
+                .segments
+                .iter()
+                .all(|segment| segment.length.is_finite())
+    }
+
     /// 段数。
     pub fn segment_count(&self) -> usize {
         self.segments.len()

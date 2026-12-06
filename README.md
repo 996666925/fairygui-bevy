@@ -1459,13 +1459,22 @@ Cooldown 演示使用生成绑定和两条独立的原生循环补间（0→100 
 快照在输入派发前和 Sync 刷新，无活动补间时移除组件，未变化的快照保持变更标记。
 
 `object.tween(target, duration, ease)` 从调用时的当前值启动通用
-补间。`GuiTweenTarget` 支持位置、尺寸、缩放、透明度、旋转和进度值；`ease` 使用 FairyGUI
+补间。`GuiTweenTarget` 支持位置、尺寸、缩放、透明度、旋转、进度值、颜色和路径；`ease` 使用 FairyGUI
 缓动编号（5 为默认 QuadOut）。相同对象与属性的新补间会替换旧补间，不同属性可
 同时运行；`stop_tween(GuiTweenProperty)` 停在当前值。零时长立即落到终值，非法
 尺寸、非有限值或负时长丢弃；调用前须等待目标对象就绪。
 补间自然结束后在控件视图实体上触发 `GuiTweenComplete`，可通过
 `commands.entity(view).observe(...)` 接收；通知发生在 Sync 的最终几何快照刷新后。
 停止、替换与销毁会取消尚未发布的完成通知，零时长也只通知一次。
+
+`GuiTweenTarget::Color(Color)` 按原生 8 位通道插值，并通过各控件自己的颜色 setter
+更新图片、Loader、图形、文字或复合控件标题；文字的 `GuiTextFormat` 同步更新。
+`GuiTweenTarget::Path(GPath)` 使用 `fairygui_bevy::core::transition::{GPath, PathPoint}`
+创建的直线、二次/三次贝塞尔及 Catmull-Rom 路径。路径点是父容器局部坐标的绝对位置，
+不额外叠加当前位置，使用原版分段长度比例；与 Position 共用 `GuiTweenProperty::Xy`，
+互相替换。非有限路径和颜色保留旧补间，空路径按原版取 `(0, 0)`。
+路径和颜色都支持循环、往返、暂停、调速、跳转及完成事件；
+`--smoke-tween-visual` 验证实际图形、图片和文字渲染。
 
 Joystick 示例把指针归属、摇杆位置和回位状态保存在页面组件中，仅在触摸区域
 绑定指针 observer。支持鼠标、独立触点、150 像素半径限制、区域外拖动和松手回位；
