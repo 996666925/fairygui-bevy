@@ -655,6 +655,19 @@ impl ObjectStore {
         Some((transition.is_playing(), transition.time()))
     }
 
+    /// Check the live label-name set, including while transitions are in the driver.
+    pub fn transition_matches_label_names(
+        &self,
+        owner: GObjectId,
+        name: &str,
+        expected: &[&str],
+    ) -> Option<bool> {
+        Some(
+            self.driven_transition(self.find_transition_id(owner, name)?)?
+                .matches_label_names(expected),
+        )
+    }
+
     pub fn transition_names(&self, owner: GObjectId) -> Vec<String> {
         if let Some(driver) = &self.transition_driver {
             driver

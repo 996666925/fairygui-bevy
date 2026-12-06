@@ -140,6 +140,9 @@ fn exported_transition_labels_generate_distinct_enums_without_duplicate_variants
     syn::parse_file(&source).unwrap();
     assert!(source.contains("pub t_t0: ::fairygui_bevy::GuiTransition<PowerUpT0Label>"));
     assert!(source.contains("impl ::fairygui_bevy::GuiTransitionLabel for PowerUpT0Label"));
+    assert!(
+        source.contains("const LABELS: &'static [&'static str] = &[\"play_num_now\", \"end\"];")
+    );
     assert!(source.contains("Self::PlayNumNow => \"play_num_now\""));
     let file = syn::parse_file(&source).unwrap();
     let module = file

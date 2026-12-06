@@ -32,6 +32,13 @@ impl GuiTransitionMut<'_, '_, '_> {
         &self.name
     }
 
+    pub(crate) fn matches_label_names(&self, expected: &[&str]) -> bool {
+        self.runtime
+            .store()
+            .transition_matches_label_names(self.owner, &self.name, expected)
+            == Some(true)
+    }
+
     /// Change every matching start/end value. Existing tween samples remain
     /// intact until the next repetition; pending discrete cues read live values.
     pub fn set_value(

@@ -119,17 +119,10 @@ pub(crate) fn parse(package: &FuiPackage, item: &PackageItem) -> Result<Componen
 fn transition_metadata(source: &fairygui_core::transition::Transition) -> Transition {
     let mut labels = Vec::new();
     let mut seen = BTreeSet::new();
-    for item in &source.items {
-        for label in item.label.iter().chain(
-            item.tween
-                .iter()
-                .filter_map(|tween| tween.end_label.as_ref()),
-        ) {
-            // Empty labels are not dispatched by FairyGUI. Repeated labels are
-            // intentional: edits apply to every matching action, so emit one variant.
-            if !label.is_empty() && seen.insert(label.clone()) {
-                labels.push(label.clone());
-            }
+    for label in source.label_names() {
+        // Repeated labels are intentional: edits still reach all matching items.
+        if seen.insert(label.to_owned()) {
+            labels.push(label.to_owned());
         }
     }
     Transition {

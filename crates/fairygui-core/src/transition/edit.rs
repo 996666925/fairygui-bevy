@@ -155,6 +155,31 @@ impl TransitionEditValue {
 }
 
 impl Transition {
+    /// Nonempty start/end label names in exported item order. Repeated labels
+    /// are retained because multiple actions may intentionally share a name.
+    pub fn label_names(&self) -> impl Iterator<Item = &str> {
+        self.items
+            .iter()
+            .flat_map(|item| {
+                item.label.as_deref().into_iter().chain(
+                    item.tween
+                        .as_ref()
+                        .and_then(|tween| tween.end_label.as_deref()),
+                )
+            })
+            .filter(|label| !label.is_empty())
+    }
+
+    /// Compare the set of label names without allocating. Duplicate actions and
+    /// item ordering do not change which generated label names are available.
+    pub fn matches_label_names<S: AsRef<str>>(&self, expected: &[S]) -> bool {
+        self.label_names()
+            .all(|label| expected.iter().any(|name| name.as_ref() == label))
+            && expected
+                .iter()
+                .all(|name| self.label_names().any(|label| label == name.as_ref()))
+    }
+
     /// 更新所有同名起点/终点；起点优先。已创建的补间参数留到下一轮生效。
     pub fn set_value(
         &mut self,

@@ -16,6 +16,7 @@ use std::marker::PhantomData;
 /// #[derive(Debug, Clone, Copy)]
 /// enum Second { Move }
 /// impl GuiTransitionLabel for First {
+///     const LABELS: &'static [&'static str] = &["move"];
 ///     fn name(self) -> &'static str { "move" }
 ///     fn from_name(_: &str) -> Option<Self> { Some(Self::Move) }
 /// }

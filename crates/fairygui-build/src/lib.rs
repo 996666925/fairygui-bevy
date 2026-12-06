@@ -335,7 +335,7 @@ fn emit_component(
             variants.join(",")
         )
         .unwrap();
-        writeln!(out, "impl ::fairygui_bevy::GuiTransitionLabel for {label_type} {{\nfn name(self) -> &'static str {{ match self {{").unwrap();
+        writeln!(out, "impl ::fairygui_bevy::GuiTransitionLabel for {label_type} {{\nconst LABELS: &'static [&'static str] = &{:?};\nfn name(self) -> &'static str {{ match self {{", transition.labels).unwrap();
         for (variant, label) in variants.iter().zip(&transition.labels) {
             writeln!(out, "Self::{variant} => {label:?},").unwrap();
         }

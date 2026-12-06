@@ -20,6 +20,9 @@ mod space_tests;
 #[path = "ecs_initialize_tests.rs"]
 mod initialize_tests;
 #[cfg(test)]
+#[path = "ecs_transition_schema_tests.rs"]
+mod transition_schema_tests;
+#[cfg(test)]
 #[path = "ecs_transition_tests.rs"]
 mod transition_tests;
 
@@ -37,6 +40,7 @@ pub struct GuiTransitionState {
     auto_play: bool,
     auto_play_times: i32,
     auto_play_delay: f32,
+    label_names: Vec<String>,
 }
 
 impl GuiTransitionState {
@@ -76,8 +80,24 @@ impl GuiTransitionState {
         self.auto_play_delay
     }
 
+    /// Available nonempty start/end label names, sorted and deduplicated.
+    /// Action repetition and export order do not change this name set.
+    pub fn label_names(&self) -> &[String] {
+        &self.label_names
+    }
+
+    pub(crate) fn matches_label_names(&self, expected: &[&str]) -> bool {
+        self.label_names
+            .iter()
+            .all(|label| expected.contains(&label.as_str()))
+            && expected
+                .iter()
+                .all(|label| self.label_names.iter().any(|name| name == label))
+    }
+
     fn matches(&self, source: &fairygui_core::transition::Transition) -> bool {
         self.name == source.name
+            && source.matches_label_names(&self.label_names)
             && self.playing == source.is_playing()
             && self.paused == source.is_paused()
             && self.reversed == source.is_reversed()
@@ -91,6 +111,9 @@ impl GuiTransitionState {
     }
 
     fn from_transition(source: &fairygui_core::transition::Transition) -> Self {
+        let mut label_names: Vec<_> = source.label_names().map(str::to_owned).collect();
+        label_names.sort_unstable();
+        label_names.dedup();
         Self {
             name: source.name.clone(),
             playing: source.is_playing(),
@@ -103,6 +126,7 @@ impl GuiTransitionState {
             auto_play: source.auto_play,
             auto_play_times: source.auto_play_times,
             auto_play_delay: source.auto_play_delay,
+            label_names,
         }
     }
 }

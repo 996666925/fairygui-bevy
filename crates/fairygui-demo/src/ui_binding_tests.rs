@@ -397,3 +397,102 @@ fn generated_transition_play_checks_live_animation_instead_of_a_stale_ecs_snapsh
     assert!(stale.edit(&mut gui).is_none());
     assert!(!stale.play(&mut gui, 1));
 }
+
+#[test]
+fn generated_transition_schemas_reject_wrong_labels_and_stale_matching_snapshots_before_playback() {
+    use crate::ui::transition::{GoodHit, PowerUp, PowerUpT0Label};
+    let (mut app, _) = fixture();
+    let package = fairygui_bevy::core::FuiPackage::parse(
+        "Transition",
+        include_bytes!("../assets/ui/Transition.fui"),
+    )
+    .unwrap();
+    let asset = app
+        .world_mut()
+        .resource_mut::<Assets<FuiAsset>>()
+        .add(FuiAsset {
+            package,
+            res_key: "ui/Transition".into(),
+        });
+    let owner = app
+        .world_mut()
+        .spawn(FairyGuiRoot::new(asset.clone(), PowerUp::ITEM_NAME))
+        .id();
+    let other = app
+        .world_mut()
+        .spawn(FairyGuiRoot::new(asset, GoodHit::ITEM_NAME))
+        .id();
+    app.update();
+    let mut query = SystemState::<GuiQuery>::new(app.world_mut());
+    let binding = PowerUp::bind(&query.get(app.world()).unwrap(), owner).unwrap();
+    let good_hit = GoodHit::bind(&query.get(app.world()).unwrap(), other).unwrap();
+    assert_eq!(
+        binding
+            .t_t0
+            .state(&query.get(app.world()).unwrap())
+            .unwrap()
+            .label_names(),
+        &["end", "play_num_now"]
+    );
+    assert_eq!(PowerUpT0Label::LABELS, &["play_num_now", "end"]);
+    assert!(matches!(
+        GuiTransition::<PowerUpT0Label>::new(&query.get(app.world()).unwrap(), other, "t0"),
+        Err(GuiBindingError::TransitionSchema { .. })
+    ));
+    let power_snapshot = app
+        .world()
+        .get::<GuiTransitions>(binding.root.entity())
+        .unwrap()
+        .clone();
+    let empty_snapshot = app
+        .world()
+        .get::<GuiTransitions>(good_hit.root.entity())
+        .unwrap()
+        .clone();
+    app.world_mut()
+        .entity_mut(binding.root.entity())
+        .insert(empty_snapshot);
+    assert!(
+        binding
+            .t_t0
+            .state(&query.get(app.world()).unwrap())
+            .is_none()
+    );
+    // The live native schema is valid even when the last projected state is stale.
+    let mut edit = SystemState::<GuiMut>::new(app.world_mut());
+    assert!(
+        binding
+            .t_t0
+            .edit(&mut edit.get_mut(app.world_mut()).unwrap())
+            .is_some()
+    );
+    // Conversely, a stale matching snapshot cannot authorize a wrong live schema.
+    app.world_mut()
+        .entity_mut(good_hit.root.entity())
+        .insert(power_snapshot);
+    let stale = GuiTransition::<PowerUpT0Label>::new(&query.get(app.world()).unwrap(), other, "t0")
+        .unwrap();
+    let generation = stale
+        .state(&query.get(app.world()).unwrap())
+        .unwrap()
+        .play_generation();
+    {
+        let mut gui = edit.get_mut(app.world_mut()).unwrap();
+        assert!(stale.edit(&mut gui).is_none());
+        assert!(!stale.play(&mut gui, 1));
+    }
+    edit.apply(app.world_mut());
+    app.update();
+    assert!(stale.state(&query.get(app.world()).unwrap()).is_none());
+    let gui = query.get(app.world()).unwrap();
+    let actual = good_hit.t_t0.state(&gui).unwrap();
+    assert_eq!(actual.play_generation(), generation);
+    assert!(!actual.is_playing());
+    assert!(actual.label_names().is_empty());
+    assert!(
+        binding
+            .t_t0
+            .state(&query.get(app.world()).unwrap())
+            .is_some()
+    );
+}

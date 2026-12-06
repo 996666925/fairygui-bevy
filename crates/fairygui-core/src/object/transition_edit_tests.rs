@@ -516,3 +516,49 @@ fn same_item_start_label_takes_precedence_over_its_end_label_and_hook_can_be_rem
     close(alpha(&store, owner), 1.0);
     assert!(store.take_transition_callbacks().is_empty());
 }
+
+#[test]
+fn label_schemas_compare_complete_name_sets_including_endpoints_and_live_driver_state() {
+    let mut empty = cue(ActionType::Visible, Value::Visible(true));
+    empty.label = Some(String::new());
+    let (mut store, owner) = fixture(vec![fade(1.), fade(1.), empty]);
+    assert_eq!(
+        store.transition_matches_label_names(owner, "t0", &["begin", "end"]),
+        Some(true)
+    );
+    assert_eq!(
+        store.transition_matches_label_names(owner, "t0", &["end", "begin", "begin"]),
+        Some(true)
+    );
+    for labels in [
+        &[][..],
+        &["begin"][..],
+        &["begin", "end", "missing"][..],
+        &["begin", "end", ""][..],
+    ] {
+        assert_eq!(
+            store.transition_matches_label_names(owner, "t0", labels),
+            Some(false)
+        );
+    }
+    assert_eq!(
+        store.transition_matches_label_names(owner, "missing", &[]),
+        None
+    );
+    store.with_transition_driver(|store| {
+        assert_eq!(
+            store.transition_matches_label_names(owner, "t0", &["begin", "end"]),
+            Some(true)
+        );
+    });
+    store
+        .set_transition_value(owner, "t0", "begin", Edit::Scalar(0.4))
+        .unwrap();
+    store
+        .set_transition_duration(owner, "t0", "begin", 2.)
+        .unwrap();
+    assert_eq!(
+        store.transition_matches_label_names(owner, "t0", &["begin", "end"]),
+        Some(true)
+    );
+}

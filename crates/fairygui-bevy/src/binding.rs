@@ -47,6 +47,8 @@ pub enum GuiBindingError {
     ControllerSchema { entity: Entity, name: &'static str },
     #[error("GUI entity {entity} has no transition named {name:?}")]
     MissingTransition { entity: Entity, name: &'static str },
+    #[error("GUI transition {name:?} on {entity} has different exported labels")]
+    TransitionSchema { entity: Entity, name: &'static str },
 }
 
 /// A validated control view entity. This does not own its lifetime: removing or
@@ -230,6 +232,8 @@ impl<P: GuiPage> GuiController<P> {
 /// Labels exported by one transition. Generated enums are specific to their
 /// component and transition, so another transition's labels cannot be passed.
 pub trait GuiTransitionLabel: Copy + std::fmt::Debug + Send + Sync + 'static {
+    /// Complete label-name set emitted by the generator, excluding empty labels.
+    const LABELS: &'static [&'static str];
     fn name(self) -> &'static str;
     fn from_name(name: &str) -> Option<Self>;
 }
@@ -247,8 +251,12 @@ impl<L: GuiTransitionLabel> GuiTransition<L> {
         name: &'static str,
     ) -> Result<Self, GuiBindingError> {
         let entity = gui.view(entity).ok_or(GuiBindingError::NotReady(entity))?;
-        gui.transition(entity, name)
+        let state = gui
+            .transition(entity, name)
             .ok_or(GuiBindingError::MissingTransition { entity, name })?;
+        if !state.matches_label_names(L::LABELS) {
+            return Err(GuiBindingError::TransitionSchema { entity, name });
+        }
         Ok(Self {
             entity,
             name,
@@ -263,15 +271,17 @@ impl<L: GuiTransitionLabel> GuiTransition<L> {
     }
     pub fn state<'a>(&self, gui: &'a GuiQuery) -> Option<&'a GuiTransitionState> {
         gui.transition(self.entity, self.name)
+            .filter(|state| state.matches_label_names(L::LABELS))
     }
     /// Borrow the bound transition for immediate edits using its generated labels.
     pub fn edit<'a, 'w, 's>(
         self,
         gui: &'a mut GuiMut<'w, 's>,
     ) -> Option<crate::GuiTypedTransitionMut<'a, 'w, 's, L>> {
-        Some(crate::GuiTypedTransitionMut::new(
-            gui.transition_mut(self.entity, self.name)?,
-        ))
+        let transition = gui.transition_mut(self.entity, self.name)?;
+        transition
+            .matches_label_names(L::LABELS)
+            .then(|| crate::GuiTypedTransitionMut::new(transition))
     }
     pub fn play(self, gui: &mut GuiMut, times: i32) -> bool {
         self.edit(gui).is_some_and(|mut transition| {
