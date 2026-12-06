@@ -156,7 +156,10 @@ pub use transition_edit::{
     TransitionPlayOptions,
 };
 pub mod tween;
-pub use tween::{GuiTweenComplete, GuiTweenOptions, GuiTweenProperty, GuiTweenTarget};
+pub use tween::{
+    GuiTweenComplete, GuiTweenMut, GuiTweenOptions, GuiTweenProperty, GuiTweenState,
+    GuiTweenTarget, GuiTweens,
+};
 
 pub use asset::{FuiAsset, FuiAssetLoader, FuiLoadError};
 pub use ecs::{
@@ -263,11 +266,12 @@ pub mod prelude {
         GuiTransitionComplete, GuiTransitionHook, GuiTransitionMut, GuiTransitionState,
         GuiTransitions, GuiTreeContent, GuiTreeContentError, GuiTreeContentState, GuiTreeItem,
         GuiTreeNode, GuiTreeNodeState, GuiTreeSettings, GuiTreeState, GuiTweenComplete,
-        GuiTweenOptions, GuiTweenProperty, GuiTweenTarget, GuiTypedTransitionMut, GuiViewSize,
-        GuiVirtualList, GuiVirtualListState, GuiWindowState, GuiWorldExt, ListInteractionSettings,
-        ListLayoutSettings, ListLayoutType, ListNavigationDirection, ListSelectionMode,
-        PopupMenuTemplates, RelationType, TransitionEditError, TransitionEditValue,
-        TransitionListenerId, TransitionPlayOptions, TranslationTable, TreeSettings,
+        GuiTweenMut, GuiTweenOptions, GuiTweenProperty, GuiTweenState, GuiTweenTarget, GuiTweens,
+        GuiTypedTransitionMut, GuiViewSize, GuiVirtualList, GuiVirtualListState, GuiWindowState,
+        GuiWorldExt, ListInteractionSettings, ListLayoutSettings, ListLayoutType,
+        ListNavigationDirection, ListSelectionMode, PopupMenuTemplates, RelationType,
+        TransitionEditError, TransitionEditValue, TransitionListenerId, TransitionPlayOptions,
+        TranslationTable, TreeSettings,
     };
     pub use crate::{FairyGuiAppExt, GuiExtension, GuiExtensionError, GuiExtensionState};
     pub use crate::{
@@ -381,7 +385,12 @@ impl Plugin for FairyGuiPlugin {
             (
                 properties::sync,
                 ecs::sync_gui_scroll_state,
-                (ecs::sync_gui_transitions, animation::sync_state).chain(),
+                (
+                    ecs::sync_gui_transitions,
+                    tween::sync_states,
+                    animation::sync_state,
+                )
+                    .chain(),
                 popup::sync_popup_state,
                 runtime::windows::sync_window_state,
                 (
@@ -555,7 +564,7 @@ impl Plugin for FairyGuiPlugin {
                 ecs::sync_gui_objects,
                 properties::sync,
                 ecs::sync_gui_scroll_state,
-                ecs::sync_gui_transitions,
+                (ecs::sync_gui_transitions, tween::sync_states).chain(),
                 runtime::emit_transition_hooks,
                 runtime::emit_transition_callbacks,
                 (

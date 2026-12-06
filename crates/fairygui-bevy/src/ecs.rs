@@ -654,6 +654,7 @@ pub struct GuiQuery<'w, 's> {
     group_layouts: Query<'w, 's, &'static crate::GuiGroupLayout>,
     list_settings: Query<'w, 's, &'static crate::GuiListSettings>,
     transitions: Query<'w, 's, &'static GuiTransitions>,
+    tweens: Query<'w, 's, &'static crate::GuiTweens>,
     animations: Query<'w, 's, &'static crate::GuiAnimationState>,
     lists: Query<'w, 's, &'static GuiListState>,
     combos: Query<'w, 's, &'static crate::GuiComboBoxState>,
@@ -905,6 +906,17 @@ impl GuiQuery<'_, '_> {
 
     pub fn transitions(&self, entity: Entity) -> Option<&GuiTransitions> {
         self.transitions.get(self.view(entity)?).ok()
+    }
+
+    pub fn tweens(&self, entity: Entity) -> Option<&crate::GuiTweens> {
+        self.tweens.get(self.view(entity)?).ok()
+    }
+    pub fn tween(
+        &self,
+        entity: Entity,
+        property: crate::GuiTweenProperty,
+    ) -> Option<&crate::GuiTweenState> {
+        self.tweens(entity)?.get(property)
     }
 
     pub fn animation(&self, entity: Entity) -> Option<&crate::GuiAnimationState> {

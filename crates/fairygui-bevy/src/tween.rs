@@ -1,5 +1,96 @@
 //! Typed property endpoints for entity-addressed native tweens.
-pub use crate::core::transition::TweenProperty as GuiTweenProperty;
+pub use crate::core::transition::{TweenProperty as GuiTweenProperty, TweenState as GuiTweenState};
+
+/// Active property tweens projected onto the control view. Refreshed before
+/// input dispatch and during Sync; use GuiMut::tween_mut for immediate edits.
+#[derive(Component, Debug, Clone, PartialEq)]
+pub struct GuiTweens(Vec<GuiTweenState>);
+impl GuiTweens {
+    pub fn get(&self, property: GuiTweenProperty) -> Option<&GuiTweenState> {
+        self.0.iter().find(|state| state.property() == property)
+    }
+    pub fn iter(&self) -> impl Iterator<Item = &GuiTweenState> {
+        self.0.iter()
+    }
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+pub(crate) fn sync_states(
+    mut commands: Commands,
+    runtime: NonSend<crate::GuiRuntime>,
+    objects: Query<(Entity, &crate::runtime::GObjectRef, Option<&GuiTweens>)>,
+) {
+    for (entity, reference, current) in &objects {
+        if runtime.entity_of(reference.0) != Some(entity) {
+            continue;
+        }
+        let next = GuiTweens(runtime.store().tween_states(reference.0));
+        if next.is_empty() {
+            if current.is_some() {
+                commands.entity(entity).remove::<GuiTweens>();
+            }
+        } else if current != Some(&next) {
+            commands.entity(entity).insert(next);
+        }
+    }
+}
+
+/// Immediate access to one live property tween. Dropping this borrow does not
+/// stop playback. It does not retain an old tween after replacement.
+pub struct GuiTweenMut<'a> {
+    pub(crate) runtime: &'a mut crate::GuiRuntime,
+    pub(crate) object: crate::core::GObjectId,
+    pub(crate) property: GuiTweenProperty,
+}
+impl std::fmt::Debug for GuiTweenMut<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GuiTweenMut")
+            .field("property", &self.property)
+            .finish_non_exhaustive()
+    }
+}
+impl GuiTweenMut<'_> {
+    pub fn state(&self) -> Option<GuiTweenState> {
+        self.runtime.store().tween_state(self.object, self.property)
+    }
+    pub fn set_paused(&mut self, paused: bool) -> bool {
+        self.runtime
+            .store_mut()
+            .set_tween_paused(self.object, self.property, paused)
+    }
+    pub fn set_time_scale(&mut self, scale: f32) -> bool {
+        self.runtime
+            .store_mut()
+            .set_tween_time_scale(self.object, self.property, scale)
+    }
+    /// Seek from the start including delay. Invalid times leave playback intact.
+    /// Completion is published on the next nonpaused, nonzero advance.
+    pub fn seek(&mut self, seconds: f32) -> bool {
+        self.runtime
+            .store_mut()
+            .seek_tween(self.object, self.property, seconds)
+    }
+    /// Apply the native final sample and publish one GuiTweenComplete in Sync.
+    pub fn finish(&mut self) -> bool {
+        self.runtime
+            .store_mut()
+            .finish_tween(self.object, self.property)
+    }
+    /// Keep the current value and suppress pending completion.
+    pub fn stop(&mut self) {
+        self.runtime
+            .store_mut()
+            .kill_tween_property(self.object, self.property);
+    }
+}
+#[cfg(test)]
+#[path = "ecs_tween_control_tests.rs"]
+mod control_tests;
 #[cfg(test)]
 #[path = "ecs_tween_options_tests.rs"]
 mod options_tests;

@@ -1449,6 +1449,15 @@ fn play(mut gui: GuiMut, target: Entity) {
 Cooldown 演示使用生成绑定和两条独立的原生循环补间（0→100 用 5 秒，10→0 用 10 秒），
 界面销毁时自动回收；`--smoke-cooldown` 验证缓动、循环、图标和销毁。
 
+通用补间可以通过 `gui.tween(entity, property)` 或只读 `GuiTweens` 查询当前样本、
+经过时间、时长、延迟、暂停状态和时间倍率。`gui.tween_mut(entity, property)` 与
+`object.tween_mut(property)` 返回直接编辑器，提供 `set_paused`、`set_time_scale`、
+`seek`、`finish` 和 `stop`，根／窗口拥有者与实际视图实体均可使用。
+`seek` 时间包含初始延迟，已开始的补间回跳到延迟前时停在起点；暂停或零倍率不自动恢复。
+`finish` 按重复/往返配置应用原版结束样本并发布一次 `GuiTweenComplete`；
+无限循环采用原版两轮处的样本，`stop` 保留当前值且不发布完成通知。
+快照在输入派发前和 Sync 刷新，无活动补间时移除组件，未变化的快照保持变更标记。
+
 `object.tween(target, duration, ease)` 从调用时的当前值启动通用
 补间。`GuiTweenTarget` 支持位置、尺寸、缩放、透明度、旋转和进度值；`ease` 使用 FairyGUI
 缓动编号（5 为默认 QuadOut）。相同对象与属性的新补间会替换旧补间，不同属性可

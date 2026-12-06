@@ -2126,6 +2126,54 @@ impl ObjectStore {
         self.advance_progress_tweens(dt);
     }
 
+    pub fn tween_states(&self, owner: GObjectId) -> Vec<crate::transition::TweenState> {
+        self.tweens.states(owner)
+    }
+    pub fn tween_state(
+        &self,
+        owner: GObjectId,
+        property: crate::transition::TweenProperty,
+    ) -> Option<crate::transition::TweenState> {
+        self.tweens.state(owner, property)
+    }
+    pub fn set_tween_paused(
+        &mut self,
+        owner: GObjectId,
+        property: crate::transition::TweenProperty,
+        paused: bool,
+    ) -> bool {
+        self.tweens.set_paused(owner, property, paused)
+    }
+    pub fn set_tween_time_scale(
+        &mut self,
+        owner: GObjectId,
+        property: crate::transition::TweenProperty,
+        scale: f32,
+    ) -> bool {
+        self.tweens.set_time_scale(owner, property, scale)
+    }
+    pub fn seek_tween(
+        &mut self,
+        owner: GObjectId,
+        property: crate::transition::TweenProperty,
+        time: f32,
+    ) -> bool {
+        let mut tweens = std::mem::take(&mut self.tweens);
+        let result = tweens.seek(self, owner, property, time);
+        self.tweens = tweens;
+        result
+    }
+    pub fn finish_tween(
+        &mut self,
+        owner: GObjectId,
+        property: crate::transition::TweenProperty,
+    ) -> bool {
+        let mut tweens = std::mem::take(&mut self.tweens);
+        let result = tweens.finish(self, owner, property);
+        self.tweens = tweens;
+        result
+    }
+
     /// 当前活跃的补间数量。
     pub fn tween_count(&self) -> usize {
         self.tweens.len()

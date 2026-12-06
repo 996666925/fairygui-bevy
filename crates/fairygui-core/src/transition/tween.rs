@@ -93,6 +93,50 @@ impl TweenProperty {
     }
 }
 
+/// Read-only playback state of one active property tween.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TweenState {
+    property: TweenProperty,
+    value: TweenValue,
+    elapsed: f32,
+    duration: f32,
+    delay: f32,
+    time_scale: f32,
+    paused: bool,
+    repeat: i32,
+    yoyo: bool,
+}
+impl TweenState {
+    pub fn property(&self) -> TweenProperty {
+        self.property
+    }
+    pub fn value(&self) -> TweenValue {
+        self.value
+    }
+    /// Time including the initial delay; seeking uses the same time origin.
+    pub fn elapsed(&self) -> f32 {
+        self.elapsed
+    }
+    pub fn duration(&self) -> f32 {
+        self.duration
+    }
+    pub fn delay(&self) -> f32 {
+        self.delay
+    }
+    pub fn time_scale(&self) -> f32 {
+        self.time_scale
+    }
+    pub fn is_paused(&self) -> bool {
+        self.paused
+    }
+    pub fn repeat(&self) -> i32 {
+        self.repeat
+    }
+    pub fn yoyo(&self) -> bool {
+        self.yoyo
+    }
+}
+
 /// 一个补间。
 #[derive(Debug, Clone)]
 pub struct Tween {
@@ -169,6 +213,7 @@ impl Tween {
     /// 设置起止值。
     pub fn from_to(mut self, start: TweenValue, end: TweenValue) -> Self {
         self.start_value = start;
+        self.value = start;
         self.end_value = end;
         self
     }
@@ -217,6 +262,20 @@ impl Tween {
         self
     }
 
+    pub fn state(&self) -> Option<TweenState> {
+        Some(TweenState {
+            property: self.target?.1,
+            value: self.value,
+            elapsed: self.elapsed,
+            duration: self.duration,
+            delay: self.delay,
+            time_scale: self.time_scale,
+            paused: self.paused,
+            repeat: self.repeat,
+            yoyo: self.yoyo,
+        })
+    }
+
     /// 当前值。
     pub fn value(&self) -> TweenValue {
         self.value
@@ -239,8 +298,13 @@ impl Tween {
 
     /// 立即结束（可选是否把值落到终点）。
     pub fn kill(&mut self, complete: bool, store: &mut ObjectStore) {
-        if !self.killed && complete {
-            self.elapsed = self.delay + self.duration;
+        if !self.killed && complete && self.ended == 0 {
+            let cycles = if self.repeat >= 0 {
+                self.repeat as f32 + 1.
+            } else {
+                2.
+            };
+            self.elapsed = self.delay + self.duration * cycles;
             self.update(store);
         }
         self.killed = true;
@@ -248,10 +312,16 @@ impl Tween {
 
     /// 直接跳到指定时刻。
     pub fn seek(&mut self, time: f32, store: &mut ObjectStore) {
-        if time < self.delay && !self.started {
+        if self.killed || !time.is_finite() || time < 0. {
             return;
         }
         self.elapsed = time;
+        if self.elapsed < self.delay {
+            if !self.started {
+                return;
+            }
+            self.elapsed = self.delay;
+        }
         self.update(store);
     }
 
@@ -272,6 +342,10 @@ impl Tween {
             return true;
         }
 
+        if self.ended != 0 {
+            self.killed = true;
+            return false;
+        }
         self.elapsed += dt;
         self.update(store);
 
@@ -471,6 +545,90 @@ impl TweenManager {
         self.completed.retain(|(owner, _)| !removed.contains(owner));
     }
 
+    pub fn states(&self, owner: GObjectId) -> Vec<TweenState> {
+        self.tweens
+            .iter()
+            .filter(|tween| tween.target.is_some_and(|(id, _)| id == owner))
+            .filter_map(Tween::state)
+            .collect()
+    }
+    pub fn state(&self, owner: GObjectId, property: TweenProperty) -> Option<TweenState> {
+        self.tweens
+            .iter()
+            .find(|tween| tween.target == Some((owner, property)))?
+            .state()
+    }
+    pub fn set_paused(&mut self, owner: GObjectId, property: TweenProperty, paused: bool) -> bool {
+        let Some(tween) = self
+            .tweens
+            .iter_mut()
+            .find(|tween| tween.target == Some((owner, property)))
+        else {
+            return false;
+        };
+        tween.set_paused(paused);
+        true
+    }
+    pub fn set_time_scale(
+        &mut self,
+        owner: GObjectId,
+        property: TweenProperty,
+        scale: f32,
+    ) -> bool {
+        if !scale.is_finite() || scale < 0. {
+            return false;
+        }
+        let Some(tween) = self
+            .tweens
+            .iter_mut()
+            .find(|tween| tween.target == Some((owner, property)))
+        else {
+            return false;
+        };
+        tween.time_scale = scale;
+        true
+    }
+    pub fn seek(
+        &mut self,
+        store: &mut ObjectStore,
+        owner: GObjectId,
+        property: TweenProperty,
+        time: f32,
+    ) -> bool {
+        if !time.is_finite() || time < 0. {
+            return false;
+        }
+        let Some(tween) = self
+            .tweens
+            .iter_mut()
+            .find(|tween| tween.target == Some((owner, property)))
+        else {
+            return false;
+        };
+        tween.seek(time, store);
+        true
+    }
+    pub fn finish(
+        &mut self,
+        store: &mut ObjectStore,
+        owner: GObjectId,
+        property: TweenProperty,
+    ) -> bool {
+        let Some(index) = self
+            .tweens
+            .iter()
+            .position(|tween| tween.target == Some((owner, property)))
+        else {
+            return false;
+        };
+        let mut tween = self.tweens.remove(index);
+        tween.kill(true, store);
+        if store.contains(owner) {
+            self.completed.push((owner, property));
+        }
+        true
+    }
+
     pub fn contains(&self, owner: GObjectId, property: TweenProperty) -> bool {
         self.tweens
             .iter()
@@ -483,6 +641,10 @@ impl TweenManager {
             .retain(|tween| tween.target != Some((owner, property)));
     }
 }
+
+#[cfg(test)]
+#[path = "tween_control_tests.rs"]
+mod control_tests;
 
 #[cfg(test)]
 mod tests {

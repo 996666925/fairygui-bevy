@@ -122,6 +122,21 @@ impl<'w, 's> GuiMut<'w, 's> {
         })
     }
 
+    /// Borrow a live property tween by view, root owner or window owner identity.
+    pub fn tween_mut(
+        &mut self,
+        owner: Entity,
+        property: crate::GuiTweenProperty,
+    ) -> Option<crate::GuiTweenMut<'_>> {
+        let object = self.object_for_entity(owner)?;
+        self.runtime.store().tween_state(object, property)?;
+        Some(crate::GuiTweenMut {
+            runtime: &mut self.runtime,
+            object,
+            property,
+        })
+    }
+
     /// Live top window view, skipping menus, tooltips and modal backdrops.
     pub fn top_window(&self) -> Option<Entity> {
         self.runtime
@@ -747,6 +762,17 @@ impl GuiObjectMut<'_> {
         options: crate::GuiTweenOptions,
     ) -> bool {
         target.apply(self.runtime.store_mut(), self.object, options)
+    }
+    pub fn tween_mut(
+        &mut self,
+        property: crate::GuiTweenProperty,
+    ) -> Option<crate::GuiTweenMut<'_>> {
+        self.runtime.store().tween_state(self.object, property)?;
+        Some(crate::GuiTweenMut {
+            runtime: self.runtime,
+            object: self.object,
+            property,
+        })
     }
     pub fn stop_tween(&mut self, property: crate::GuiTweenProperty) {
         let runtime = &mut *self.runtime;

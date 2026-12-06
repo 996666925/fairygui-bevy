@@ -9,10 +9,20 @@ struct State {
     previous: Option<[f64; 2]>,
     wraps: [u32; 2],
     closing: bool,
+    control_step: u8,
+    paused_value: f64,
     views: Vec<Entity>,
+}
+#[derive(Resource, Default)]
+struct Finished(u32);
+fn finished(event: On<GuiTweenComplete>, gui: GuiQuery, mut count: ResMut<Finished>) {
+    assert_eq!(event.property, GuiTweenProperty::Progress);
+    assert!(gui.tween(event.entity, event.property).is_none());
+    count.0 += 1;
 }
 pub(super) fn install(app: &mut App) {
     app.init_resource::<State>()
+        .init_resource::<Finished>()
         .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
             std::time::Duration::from_millis(100),
         ))
@@ -22,6 +32,7 @@ fn drive(
     mut state: ResMut<State>,
     demo: Res<Demo>,
     assets: Res<AssetServer>,
+    finished_count: Res<Finished>,
     gui: GuiQuery,
     bound: Query<(), With<crate::cooldown_demo::Cooldown>>,
     existing: Query<()>,
@@ -40,7 +51,7 @@ fn drive(
                     .all(|&entity| existing.get(entity).is_err())
             );
             println!(
-                "demo smoke PASSED: generated Cooldown binding, native independent eased loops, icons, wrap points and disposal"
+                "demo smoke PASSED: generated Cooldown binding, native eased loops, live pause/resume/seek/speed/finish, projected snapshots, icons and disposal"
             );
             exit.write(AppExit::Success);
         }
@@ -81,6 +92,7 @@ fn drive(
         }
     } else {
         state.since = state.frame;
+        commands.entity(binding.b0.entity()).observe(finished);
     }
     state.previous = Some(values);
     let elapsed = state.frame - state.since;
@@ -104,19 +116,78 @@ fn drive(
             .spawn(Screenshot::primary_window())
             .observe(save_to_disk("target/fairygui-demo-cooldown-native.png"));
     }
-    if elapsed >= 110 {
-        assert!(
-            state.wraps[0] >= 2 && state.wraps[1] >= 1,
-            "wraps {:?}",
-            state.wraps
-        );
-        state.views = vec![
-            binding.root.entity(),
-            binding.b0.entity(),
-            binding.b1.entity(),
-        ];
-        state.closing = true;
-        state.since = state.frame;
-        commands.entity(owner).despawn();
+    match state.control_step {
+        0 if elapsed >= 110 => {
+            assert!(
+                state.wraps[0] >= 2 && state.wraps[1] >= 1,
+                "wraps {:?}",
+                state.wraps
+            );
+            state.paused_value = values[0];
+            let mut tween = edit
+                .tween_mut(binding.b0.entity(), GuiTweenProperty::Progress)
+                .unwrap();
+            assert!(tween.set_paused(true));
+            state.control_step = 1;
+            state.since = state.frame;
+        }
+        1 if elapsed >= 8 => {
+            assert_eq!(values[0], state.paused_value);
+            assert!(
+                gui.tween(binding.b0.entity(), GuiTweenProperty::Progress)
+                    .unwrap()
+                    .is_paused()
+            );
+            let mut tween = edit
+                .tween_mut(binding.b0.entity(), GuiTweenProperty::Progress)
+                .unwrap();
+            assert!(tween.seek(2.5));
+            assert_eq!(tween.state().unwrap().value().x, 75.);
+            assert!(tween.set_time_scale(2.));
+            assert!(tween.set_paused(false));
+            state.control_step = 2;
+            state.since = state.frame;
+        }
+        2 if elapsed >= 8 => {
+            assert!(
+                gui.tween(binding.b0.entity(), GuiTweenProperty::Progress)
+                    .unwrap()
+                    .elapsed()
+                    > 3.8
+            );
+            assert_eq!(
+                gui.tween(binding.b0.entity(), GuiTweenProperty::Progress)
+                    .unwrap()
+                    .time_scale(),
+                2.
+            );
+            assert!(
+                edit.tween_mut(binding.b0.entity(), GuiTweenProperty::Progress)
+                    .unwrap()
+                    .finish()
+            );
+            state.control_step = 3;
+            state.since = state.frame;
+        }
+        3 if elapsed >= 4 => {
+            assert_eq!(finished_count.0, 1);
+            assert!(
+                gui.tween(binding.b0.entity(), GuiTweenProperty::Progress)
+                    .is_none()
+            );
+            assert!(
+                gui.tween(binding.b1.entity(), GuiTweenProperty::Progress)
+                    .is_some()
+            );
+            state.views = vec![
+                binding.root.entity(),
+                binding.b0.entity(),
+                binding.b1.entity(),
+            ];
+            state.closing = true;
+            state.since = state.frame;
+            commands.entity(owner).despawn();
+        }
+        _ => {}
     }
 }
