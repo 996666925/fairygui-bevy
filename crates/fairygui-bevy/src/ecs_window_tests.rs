@@ -8,6 +8,8 @@ use bevy::ecs::system::SystemState;
 mod input;
 #[path = "ecs_window_show_tests.rs"]
 mod show;
+#[path = "ecs_window_wait_defaults_tests.rs"]
+mod wait_defaults;
 
 fn app(loaded: bool) -> (App, Handle<FuiAsset>) {
     let mut app = App::new();

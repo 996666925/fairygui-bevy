@@ -136,6 +136,10 @@ fn main() -> AppExit {
     .init_resource::<demos::DemoController>()
     .init_resource::<pull_refresh_demo::PullDemo>()
     .init_resource::<modal_wait_demo::GlobalDemo>()
+    .insert_resource(GuiConfig {
+        window_modal_wait: Some("ui://ModalWaiting/WindowModalWaiting".into()),
+        ..default()
+    })
     .add_systems(
         Update,
         pull_refresh_demo::update

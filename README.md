@@ -1778,8 +1778,21 @@ Bag 示例也通过子实体拥有 `BagWin` 窗口，每次打开生成 45 条�
 关闭所属页面则连同物品行和窗口一起回收。`--smoke-bag` 验证真实按钮/行点击、
 外部图片解码、第三页与页控制器联动、关闭重开和页面销毁。
 
-窗口可用 `modal_wait: Some("WindowModalWaiting".into())` 配置等待面板模板，也支持
-已登记包的 `ui://` 地址。设置 `modal_wait_request = Some(request)` 后才创建面板；
+可通过 `GuiConfig.window_modal_wait` 统一配置窗口等待面板：
+
+```rust,ignore
+app.insert_resource(GuiConfig {
+    window_modal_wait: Some("ui://ModalWaiting/WindowModalWaiting".into()),
+    ..default()
+});
+```
+
+窗口的 `modal_wait: Some("WindowModalWaiting".into())` 覆盖全局默认值，`None` 使用
+全局配置。两者都支持当前窗口包内的模板名和已登记包的 `ui://` 地址。
+全局模板在首次需要面板时读取，已创建的面板继续复用，不因全局设置变化而替换；
+尚未成功创建面板的活动请求会在全局配置变化后重试。修改窗口自身的 `modal_wait`
+仍会回收旧面板，并重新解析当前配置。
+设置 `modal_wait_request = Some(request)` 后才创建面板；
 设置为 `None` 关闭。`window.close_modal_wait(request)` 只关闭匹配的非零请求，
 传零可结束任何请求，避免旧异步任务误关新等待。加载前也可声明等待请求。
 等待面板在 `frame/contentArea` 内覆盖内容，标题栏和关闭按钮仍可使用；存在显式
@@ -1792,7 +1805,7 @@ Bag 示例也通过子实体拥有 `BagWin` 窗口，每次打开生成 45 条�
 替换面板模板回收旧面板，销毁窗口也会回收已经撤下的面板。菜单的 `ShowMenu.source`
 现在同样接受窗口拥有者，并按窗口资产来源解析模板、保留资产等待请求；普通弹层的
 显示和隐藏弹层使用 `GuiPopup`，原生窗口的显示直接修改 `FairyGuiWindow.visible`。
-ModalWaiting 示例中的 Open Window / Refresh 按钮通过 ECS 驱动三秒等待，专项窗口
+ModalWaiting 示例使用全局窗口模板，Open Window / Refresh 按钮通过 ECS 驱动三秒等待，专项窗口
 回归可运行 `--smoke-window-wait`。普通文字按原版不作为鼠标命中目标，父控件仍可
 接收点击；富文本链接与输入框继续使用各自的交互路径。
 

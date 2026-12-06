@@ -83,7 +83,8 @@ pub struct GuiSliderValue(pub f64);
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct GuiButtonSelected(pub bool);
 
-/// Global FairyGUI defaults captured by the next package construction pass.
+/// Global FairyGUI configuration. Construction defaults are captured by new
+/// objects; lazy template defaults are read when that template is first needed.
 #[derive(Resource, Debug, Default, Clone, PartialEq)]
 pub struct GuiConfig {
     /// Global scroll-pane defaults used while loading `.fui` components.
@@ -96,6 +97,10 @@ pub struct GuiConfig {
     pub combo_box: fairygui_core::widget::ComboBoxDefaults,
     /// Interaction defaults captured by newly created native windows.
     pub window: fairygui_core::window::WindowDefaults,
+    /// Default wait-pane template for windows without a local override. A local
+    /// name resolves in each window's package; registered ui:// URLs may cross
+    /// packages. Read lazily until a pane is created, then that pane is reused.
+    pub window_modal_wait: Option<String>,
     /// UIPackage variables used by exported controller homepage type 3. Values
     /// are page names. Removing a key restores the missing-variable fallback.
     /// Existing controllers keep their selection; each pending component reads

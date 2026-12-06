@@ -50,6 +50,7 @@ fn drive(
     global: Res<GuiGlobalWaitState>,
     owners: Query<(Entity, &GuiWindowState), With<crate::modal_wait_demo::DemoWindow>>,
     existing: Query<()>,
+    sources: Query<&FairyGuiWindow>,
     nodes: Query<(&ComputedNode, &UiGlobalTransform)>,
     assets: Res<AssetServer>,
     mut windows: Query<(Entity, &mut Window)>,
@@ -179,6 +180,10 @@ fn drive(
         7 if elapsed >= 8 => {
             let owner = state.owner.unwrap();
             let window = owners.get(owner).unwrap().1;
+            assert!(
+                sources.get(owner).unwrap().modal_wait.is_none(),
+                "demo window must inherit its global wait template"
+            );
             assert!(window.is_modal_waiting());
             assert_eq!(window.modal_wait_request(), 1);
             assert!(window.modal_wait_error().is_none());
@@ -288,7 +293,7 @@ fn drive(
             assert!(!existing.contains(state.pane.unwrap()));
             assert!(!existing.contains(state.owner.unwrap()));
             println!(
-                "demo smoke PASSED: actual ModalWaiting buttons, content-only blocking, draggable title, timed request completion, retained pane reuse, close during wait and detached-pane disposal"
+                "demo smoke PASSED: global window wait template, actual ModalWaiting buttons, content-only blocking, draggable title, timed request completion, retained pane reuse, close during wait and detached-pane disposal"
             );
             exit.write(AppExit::Success);
             next = true;

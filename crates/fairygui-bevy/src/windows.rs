@@ -24,6 +24,7 @@ pub struct FairyGuiWindow {
     pub bring_to_front_on_click: Option<bool>,
     pub center_on_create: bool,
     /// Local template name or registered ui:// URL, created lazily on first wait.
+    /// None inherits GuiConfig.window_modal_wait; Some overrides that default.
     pub modal_wait: Option<String>,
     /// Some(token) displays the retained modal wait pane; None closes it.
     /// Applied when assets are ready. Native hide resets this value to None.
@@ -202,14 +203,19 @@ impl GuiRuntime {
         }
     }
 
-    fn show_ecs_wait(&mut self, index: usize, request: u32) {
+    fn show_ecs_wait(&mut self, index: usize, request: u32, default: Option<&str>) {
         let object = self.windows[index].owner();
         let owner = self
             .ecs_windows
             .iter()
             .find_map(|(&owner, binding)| (binding.object == Some(object)).then_some(owner));
         if let Some(owner) = owner {
-            let reference = self.ecs_windows[&owner].source.modal_wait.clone();
+            let reference = self.ecs_windows[&owner]
+                .source
+                .modal_wait
+                .clone()
+                .or_else(|| default.map(str::to_owned));
+            self.ecs_windows.get_mut(&owner).unwrap().wait_error = None;
             if let Some(reference) = reference {
                 let existing = self.ecs_windows[&owner]
                     .wait_pane
@@ -262,6 +268,7 @@ pub(crate) fn sync_ecs_windows(
     assets: Res<Assets<FuiAsset>>,
     windows: Query<(Entity, &Window, Has<PrimaryWindow>)>,
     settings: Res<GuiInputSettings>,
+    config: Res<GuiConfig>,
     mut runtime: NonSendMut<GuiRuntime>,
 ) {
     if !sources.is_empty() {
@@ -299,7 +306,8 @@ pub(crate) fn sync_ecs_windows(
         });
         let mut apply_wait = binding.source.modal_wait_request != source.modal_wait_request
             || binding.source.modal_wait != source.modal_wait
-            || (source_changed && binding.wait_error.is_some() && binding.source == *source);
+            || (source_changed && binding.wait_error.is_some() && binding.source == *source)
+            || (config.is_changed() && source.modal_wait.is_none() && binding.wait_pane.is_none());
         if !binding.source.same_template(&source) {
             if let Some(object) = binding.object.take() {
                 runtime.dispose_ecs_window(&mut commands, object);
@@ -379,7 +387,7 @@ pub(crate) fn sync_ecs_windows(
         runtime.ecs_windows.insert(entity, binding);
         if apply_wait && let Some(index) = object.and_then(|object| runtime.window_index(object)) {
             if let Some(request) = source.modal_wait_request {
-                runtime.show_ecs_wait(index, request);
+                runtime.show_ecs_wait(index, request, config.window_modal_wait.as_deref());
             } else {
                 runtime.close_window_modal_wait(index, 0);
             }

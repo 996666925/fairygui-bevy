@@ -1,5 +1,5 @@
 //! ModalWaiting's retained window and simulated asynchronous request use ECS.
-use crate::ui::modal_waiting::{self as ui, GlobalModalWaiting, TestWin, WindowModalWaiting};
+use crate::ui::modal_waiting::{self as ui, GlobalModalWaiting, TestWin};
 use bevy::prelude::*;
 use fairygui_bevy::prelude::*;
 
@@ -37,7 +37,6 @@ pub fn bind(
         };
         let mut window = FairyGuiWindow::new(source.asset.clone(), TestWin::ITEM_NAME);
         window.visible = false;
-        window.modal_wait = Some(WindowModalWaiting::ITEM_NAME.into());
         let owner = commands.spawn((window, DemoWindow, ChildOf(page))).id();
         commands
             .entity(binding.n0.entity())
