@@ -289,6 +289,27 @@ impl GuiObjectMut<'_> {
             .is_some_and(|index| self.runtime.bring_window_to_front(index))
     }
 
+    /// Show or raise a ready window using native show semantics, including
+    /// offscreen correction. Repeated calls do not repeat WindowShown.
+    pub fn show_window(&mut self) -> bool {
+        self.runtime
+            .window_index(self.object)
+            .is_some_and(|index| self.runtime.show_existing_window(index))
+    }
+
+    /// Hide only if this window is topmost; otherwise show/raise it. A menu
+    /// above the window makes it non-topmost, matching Window.toggleStatus.
+    pub fn toggle_window(&mut self) -> bool {
+        let Some(index) = self.runtime.window_index(self.object) else {
+            return false;
+        };
+        if self.runtime.windows[index].is_top(self.runtime.store()) {
+            self.runtime.hide_window(index)
+        } else {
+            self.runtime.show_existing_window(index)
+        }
+    }
+
     /// Center a ready window in the current FairyGUI viewport. Viewport size is
     /// refreshed from GuiInputSettings' chosen Bevy window during synchronization.
     pub fn center_window(&mut self) -> bool {

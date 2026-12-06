@@ -1449,9 +1449,7 @@ impl GuiRuntime {
         if !self.store.contains(window.owner()) {
             return false;
         }
-        if window.is_showing() {
-            return true;
-        }
+        let was_showing = window.is_showing();
         let Some(root) = self.root.as_mut() else {
             return false;
         };
@@ -1459,8 +1457,10 @@ impl GuiRuntime {
         let modal = window.is_modal();
         window.show(&mut self.store, root, modal);
         self.windows[index] = window;
-        self.queue_subtree(owner);
-        self.dispatch(fairygui_core::object::EventKind::WindowShown, owner);
+        if !was_showing {
+            self.queue_subtree(owner);
+            self.dispatch(fairygui_core::object::EventKind::WindowShown, owner);
+        }
         true
     }
 
@@ -1607,19 +1607,14 @@ impl GuiRuntime {
 
     /// 重新显示一个已隐藏的窗口。
     pub fn reopen_window(&mut self, index: usize, modal: bool) -> bool {
-        let Some(mut window) = self.windows.get(index).cloned() else {
+        let Some(window) = self.windows.get_mut(index) else {
             return false;
         };
         let Some(root) = self.root.as_mut() else {
             return false;
         };
-
-        let owner = window.owner();
-        window.show(&mut self.store, root, modal);
-        self.windows[index] = window;
-
-        self.dispatch(fairygui_core::object::EventKind::WindowShown, owner);
-        true
+        window.set_modal(root, modal);
+        self.show_existing_window(index)
     }
 
     /// 调整根容器尺寸。窗口居中之类的计算以它为准，屏幕尺寸变化后应调用。

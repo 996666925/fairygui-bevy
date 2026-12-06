@@ -65,6 +65,7 @@ impl FairyGuiWindow {
 pub struct GuiWindowState {
     view: Entity,
     showing: bool,
+    top: bool,
     modal: bool,
     draggable: bool,
     bring_to_front_on_click: bool,
@@ -85,6 +86,10 @@ impl GuiWindowState {
     }
     pub fn is_showing(&self) -> bool {
         self.showing
+    }
+    /// Last logical child, including menus and dropdowns above windows.
+    pub fn is_top(&self) -> bool {
+        self.top
     }
     pub fn is_modal(&self) -> bool {
         self.modal
@@ -407,6 +412,7 @@ pub(crate) fn sync_window_state(
         let state = GuiWindowState {
             view,
             showing: window.is_showing(),
+            top: window.is_top(runtime.store()),
             modal: window.is_modal(),
             draggable: window.is_draggable(),
             bring_to_front_on_click: window.bring_to_front_on_click(),

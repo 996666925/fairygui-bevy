@@ -208,15 +208,56 @@ fn drive(
         14 if elapsed >= 8 => {
             assert!(!states.get(second.unwrap()).unwrap().is_showing());
             assert!(states.get(first.unwrap()).unwrap().is_showing());
+            let size = gui.transform(first.unwrap()).unwrap().size();
+            let mut access = edit.p1();
+            let mut first = access.get_mut(first.unwrap()).unwrap();
+            first.set_position(Vec2::new(window.width() + 50., -size.y - 1.));
+            assert!(first.show_window());
+            next = true;
+        }
+        15 if elapsed >= 8 => {
+            let transform = gui.transform(first.unwrap()).unwrap();
+            assert_eq!(
+                transform.position(),
+                Vec2::new(window.width() - transform.size().x, 0.)
+            );
+            assert!(edit.p1().get_mut(second.unwrap()).unwrap().show_window());
+            next = true;
+        }
+        16 if elapsed >= 8 => {
+            assert!(states.get(second.unwrap()).unwrap().is_showing());
+            assert!(states.get(second.unwrap()).unwrap().is_top());
+            assert!(!states.get(first.unwrap()).unwrap().is_top());
+            assert!(edit.p1().get_mut(first.unwrap()).unwrap().toggle_window());
+            next = true;
+        }
+        17 if elapsed >= 8 => {
+            assert!(states.get(first.unwrap()).unwrap().is_top());
+            assert!(!states.get(second.unwrap()).unwrap().is_top());
+            commands
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk("target/fairygui-demo-window-show.png"));
+            assert!(edit.p1().get_mut(first.unwrap()).unwrap().toggle_window());
+            next = true;
+        }
+        18 if elapsed >= 8 => {
+            assert!(!states.get(first.unwrap()).unwrap().is_showing());
+            assert!(edit.p1().get_mut(state.views[0]).unwrap().toggle_window());
+            next = true;
+        }
+        19 if elapsed >= 8 => {
+            assert!(states.get(first.unwrap()).unwrap().is_showing());
+            assert!(states.get(first.unwrap()).unwrap().is_top());
+            assert_eq!(states.get(first.unwrap()).unwrap().view(), state.views[0]);
             for &owner in &state.owners {
                 commands.entity(owner).despawn();
             }
             next = true;
         }
-        15 if elapsed >= 8 => {
+        20 if elapsed >= 8 => {
             assert!(state.views.iter().all(|&view| !existing.contains(view)));
             println!(
-                "demo smoke PASSED: ECS window ownership, actual close button, retained reopen, actual drag, modality, recenter after resize and disposal"
+                "demo smoke PASSED: ECS window ownership, actual close button, retained reopen, actual drag, modality, recenter after resize, offscreen correction, show/toggle/top state and disposal"
             );
             exit.write(AppExit::Success);
             next = true;

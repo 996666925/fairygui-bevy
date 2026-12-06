@@ -112,8 +112,12 @@ impl Root {
     }
 
     pub(crate) fn show_window(&mut self, store: &mut ObjectStore, id: GObjectId, modal: bool) {
+        // GRoot.showWindow uses addChild even for an already parented window.
+        // Keep one stack entry while moving it above other popups as well.
+        self.popups.retain(|(object, _)| *object != id);
         self.show_popup(store, id, modal);
         self.windows.insert(id);
+        self.resync_order(store);
     }
 
     /// Raise only among windows. Menus/dropdowns above the last window remain

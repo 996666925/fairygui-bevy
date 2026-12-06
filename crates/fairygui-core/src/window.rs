@@ -8,6 +8,10 @@ use crate::geom::Point;
 use crate::object::{GObjectId, ObjectStore};
 use crate::root::Root;
 
+#[cfg(test)]
+#[path = "window_show_tests.rs"]
+mod show_tests;
+
 /// 窗框组件在窗口里的名字。
 pub const FRAME_NAME: &str = "frame";
 /// 内容组件在窗口里的名字。
@@ -200,13 +204,37 @@ impl Window {
         self.showing
     }
 
-    /// 显示窗口。已经显示时不做任何事。
+    /// Whether this is the last logical child of its current parent. A menu or
+    /// dropdown above the window makes it false, just as native Window.isTop.
+    pub fn is_top(&self, store: &ObjectStore) -> bool {
+        store
+            .object(self.owner)
+            .and_then(|object| object.parent())
+            .and_then(|parent| store.object(parent))
+            .is_some_and(|parent| parent.children().last() == Some(&self.owner))
+    }
+
+    /// Show or raise to the end of the root's child list, without duplicating
+    /// the window. Only fully offscreen bounds are adjusted; partial overlap
+    /// and exact boundary positions retain their native coordinates.
     pub fn show(&mut self, store: &mut ObjectStore, root: &mut Root, modal: bool) {
-        if self.showing {
-            return;
-        }
         self.modal = modal;
         root.show_window(store, self.owner, modal);
+        if let Some((bounds, viewport)) = store.object(self.owner).zip(store.object(root.owner())) {
+            let mut x = bounds.x();
+            let mut y = bounds.y();
+            if x > viewport.width() {
+                x = viewport.width() - bounds.width();
+            } else if x + bounds.width() < 0. {
+                x = 0.;
+            }
+            if y > viewport.height() {
+                y = viewport.height() - bounds.height();
+            } else if y + bounds.height() < 0. {
+                y = 0.;
+            }
+            store.set_xy(self.owner, x, y);
+        }
         store.set_visible(self.owner, true);
         self.showing = true;
     }
@@ -221,9 +249,9 @@ impl Window {
         self.dragging = false;
     }
 
-    /// 切换显示状态。已显示则隐藏，否则显示。
+    /// Native toggleStatus: hide only when topmost; otherwise show/raise.
     pub fn toggle(&mut self, store: &mut ObjectStore, root: &mut Root, modal: bool) {
-        if self.showing {
+        if self.is_top(store) {
             self.hide(store, root);
         } else {
             self.show(store, root, modal);
@@ -472,7 +500,7 @@ mod tests {
     }
 
     #[test]
-    fn showing_twice_is_a_no_op() {
+    fn showing_twice_keeps_one_stack_entry() {
         let (mut store, mut root, mut window) = setup();
         window.show(&mut store, &mut root, false);
         window.show(&mut store, &mut root, false);

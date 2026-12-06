@@ -1748,12 +1748,29 @@ window.bring_to_front_on_click = Some(true); // 单个 FairyGuiWindow 覆盖
 窗口置顶只调整窗口间的顺序，保留上方的菜单和下拉弹层；普通窗口不会越过上方的模态窗口。
 `GuiWindowState::bring_to_front_on_click()` 返回当前生效值。
 
+对已就绪窗口，`show_window()` 按原版 `Window.show()` 显示或重新置顶，
+`toggle_window()` 按 `toggleStatus()` 在最上方时隐藏，否则显示或置顶：
+
+```rust,ignore
+fn toggle_inventory(_: On<GuiClick>, mut gui: GuiMut, inventory: Single<Entity, With<InventoryWindow>>) {
+    if let Some(mut window) = gui.get_mut(*inventory) {
+        window.toggle_window();
+    }
+}
+```
+
+这两个操作同时接受窗口拥有者和根视图。未加载的目标返回 `None`，非窗口对象返回 `false`。
+`GuiWindowState::is_top()` 判断窗口是否为当前父容器的最后一个子对象；菜单或下拉弹层在上方时为 `false`。
+与 `bring_window_to_front()` 只调整窗口之间的顺序不同，显式 `show_window()` 可以移到普通弹层上方。
+显示时只修正完全移出舞台的坐标，部分露出及刚好位于边界的窗口保留位置；判断使用未缩放宽高。
+重复显示保持对象、视图和模态等待状态，仅隐藏后重新显示时触发新的 `GuiWindowShown`。
+
 `GuiWindowState` 在拥有者和根视图上提供显示、模态、拖动状态及窗框/内容/关闭按钮
 实体，也可通过 `gui.window(entity)` 查询。窗口拥有者支持 `GuiQuery` 的层级和属性
 查询。原生关闭按钮会隐藏 ECS 窗口，并把组件的 `visible` 更新为 false；再次显示
 复用同一对象和实体。移除组件或销毁拥有者才会回收整个窗口，模态切换保留窗口层级。
 可将拥有者作为其他业务实体的子实体，让其销毁时一起回收。Basics/Window 的两个
-按钮使用这一套 API；`--smoke-windows` 验证真实关闭按钮、复用、拖动、居中和销毁。
+按钮使用这一套 API；`--smoke-windows` 验证真实关闭按钮、复用、拖动、居中、越界修正、显示/切换/最上层状态和销毁。
 
 Bag 示例也通过子实体拥有 `BagWin` 窗口，每次打开生成 45 条物品数据，由
 `GuiVirtualList` 渲染当前分页。点击行的 `GuiListItemClick` observer 直接读取该行图标，
