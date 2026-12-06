@@ -2667,3 +2667,9 @@ fn move_pointer(
         ));
     }
 }
+
+#[path = "smoke_translations.rs"]
+mod translations;
+pub(super) fn install_translations(app: &mut App) {
+    translations::install(app);
+}

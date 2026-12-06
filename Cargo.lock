@@ -2688,6 +2688,7 @@ dependencies = [
  "earcutr",
  "flate2",
  "regress",
+ "roxmltree",
  "slotmap",
  "thiserror 2.0.20",
  "tracing",

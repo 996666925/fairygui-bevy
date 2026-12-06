@@ -26,6 +26,7 @@ pub struct PackageRegistry {
     content_scale_level: i32,
     /// Global UIConfig fallbacks for scroll panes.
     scroll_defaults: ScrollDefaults,
+    translations: Arc<crate::translation::TranslationTable>,
 }
 
 impl PackageRegistry {
@@ -154,6 +155,15 @@ impl PackageRegistry {
         self.vars.insert(key.into(), value.into());
     }
 
+    /// Default editor translations for future component constructions.
+    pub fn translations(&self) -> &crate::translation::TranslationTable {
+        &self.translations
+    }
+
+    pub fn set_translations(&mut self, translations: crate::translation::TranslationTable) {
+        self.translations = Arc::new(translations);
+    }
+
     /// 为某个包生成加载上下文。
     ///
     /// 分支序号直接由分支名在包的分支列表中的位置得出。
@@ -163,6 +173,7 @@ impl PackageRegistry {
             branch_name: Some(self.branch.clone()),
             content_scale_level: self.content_scale_level,
             scroll_defaults: self.scroll_defaults.clone(),
+            translations: Some(self.translations.clone()),
         }
     }
 

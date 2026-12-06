@@ -52,6 +52,8 @@ pub struct LoadContext {
     pub content_scale_level: i32,
     /// FairyGUI global fallbacks used by scroll panes with no exported override.
     pub scroll_defaults: ScrollDefaults,
+    /// Editor translations captured for this construction, shared with children.
+    pub translations: Option<Arc<crate::translation::TranslationTable>>,
 }
 
 impl LoadContext {
@@ -62,6 +64,7 @@ impl LoadContext {
             branch_name: None,
             content_scale_level: 0,
             scroll_defaults: ScrollDefaults::new(),
+            translations: None,
         }
     }
 

@@ -120,6 +120,8 @@ mod ecs_package_variables_tests;
 #[cfg(test)]
 mod ecs_pull_tests;
 #[cfg(test)]
+mod ecs_translation_tests;
+#[cfg(test)]
 mod group_edit_tests;
 #[cfg(test)]
 mod relation_edit_tests;
@@ -183,6 +185,7 @@ pub use tree::{
 
 pub use fairygui_core as core;
 pub use fairygui_core::package::ObjectType;
+pub use fairygui_core::translation::TranslationTable;
 pub use fairygui_core::widget::{
     ButtonDefaults, ButtonMode, ChildrenRenderOrder, FillMethod, FlipType, GraphType,
     ListLayoutType, ListNavigationDirection, ListSelectionMode,
@@ -253,7 +256,7 @@ pub mod prelude {
         GuiTreeState, GuiTweenComplete, GuiTweenProperty, GuiTweenTarget, GuiViewSize,
         GuiVirtualList, GuiVirtualListState, GuiWindowState, GuiWorldExt, ListInteractionSettings,
         ListLayoutSettings, ListLayoutType, ListNavigationDirection, ListSelectionMode,
-        PopupMenuTemplates, RelationType, TreeSettings,
+        PopupMenuTemplates, RelationType, TranslationTable, TreeSettings,
     };
     pub use crate::{FairyGuiAppExt, GuiExtension, GuiExtensionError, GuiExtensionState};
     pub use crate::{

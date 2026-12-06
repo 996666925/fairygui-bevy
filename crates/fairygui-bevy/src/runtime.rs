@@ -109,6 +109,9 @@ pub struct GuiConfig {
     /// Existing controllers keep their selection; each pending component reads
     /// the latest table when it is actually constructed.
     pub package_variables: HashMap<String, String>,
+    /// Editor-exported XML translations. Applied to future constructions before
+    /// controllers, layout and view creation; existing objects keep their text.
+    pub translations: fairygui_core::translation::TranslationTable,
     /// UIPackage.branch for subsequent resource requests. Existing views keep
     /// their selected content; changing a Loader URL/font captures new defaults.
     pub package_branch: String,
@@ -980,11 +983,10 @@ impl GuiRuntime {
         self.roots.len()
     }
 
-    /// 设置多语言翻译表。
-    ///
-    /// 表在**创建界面时**生效：编辑器里写成 `!key!` 的文本会被替换成译文。
-    /// 对已经创建好的界面，需要重建才会应用新表。
+    /// Set translations for future component constructions. Application-authored
+    /// placeholders are expanded separately during presentation.
     pub fn set_translations(&mut self, table: fairygui_core::translation::TranslationTable) {
+        self.registry.set_translations(table.clone());
         self.translations = table;
     }
 
@@ -4077,6 +4079,7 @@ pub fn sync_ui_config(
         runtime.window_defaults = config.window;
         runtime.root_defaults = config.root;
         runtime.registry.set_vars(config.package_variables.clone());
+        runtime.set_translations(config.translations.clone());
         runtime.registry.set_branch(config.package_branch.clone());
     }
     runtime.registry.set_content_scale_level(level);

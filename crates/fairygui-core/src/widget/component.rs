@@ -265,6 +265,23 @@ fn build_component(
         .raw_data(item)
         .ok_or_else(|| Error::invalid_data(0, "component item has no raw data"))?;
 
+    // Localize a private table so shared immutable package assets and existing
+    // objects retain their language. Nested components resolve their own keys.
+    let translations = ctx.translations.as_deref().or_else(|| {
+        construction
+            .registry
+            .map(|registry| registry.translations())
+    });
+    let translated = translations
+        .and_then(|translations| translations.component(package.id(), &item.id))
+        .map(|translations| {
+            crate::translation::localized_strings(buffer, package.string_table(), translations)
+        })
+        .transpose()?;
+    let table = translated
+        .as_ref()
+        .unwrap_or_else(|| package.string_table());
+
     let mut component = ComponentData::default();
 
     // ---- 块 0：容器自身的属性 ----
@@ -313,11 +330,7 @@ fn build_component(
         let saved = buffer.position();
         if buffer.seek(0, 7)? {
             let mut pane = crate::scroll::ScrollPane::default();
-            pane.setup_with_defaults(
-                &mut buffer,
-                package.string_table(),
-                ctx.scroll_defaults.clone(),
-            )?;
+            pane.setup_with_defaults(&mut buffer, table, ctx.scroll_defaults.clone())?;
             pane.set_view_size(crate::geom::Size::new(source_width, source_height));
             component.scroll_pane = Some(pane);
         }
@@ -350,7 +363,7 @@ fn build_component(
             let end = buffer.resolve_relative(next_pos)?;
 
             let mut controller = super::controller::Controller::default();
-            controller.setup(&mut buffer, package.string_table(), &env)?;
+            controller.setup(&mut buffer, table, &env)?;
             component.controllers.push(controller);
 
             buffer.set_position(end);
@@ -383,8 +396,8 @@ fn build_component(
             return Err(Error::MissingBlock { block: 0 });
         }
         let kind_code = buffer.read_i8()?;
-        let source_id = buffer.read_s(package.string_table())?;
-        let source_package_id = buffer.read_s(package.string_table())?;
+        let source_id = buffer.read_s(table)?;
+        let source_package_id = buffer.read_s(table)?;
         let registry = construction.registry;
         let source_package = match source_package_id.as_deref() {
             None => Some(package),
@@ -437,7 +450,6 @@ fn build_component(
         let built_grayed = store.object(child).unwrap().grayed();
         // 先读与父节点无关的通用属性。
         {
-            let table = package.string_table();
             let child_object = store
                 .object_mut(child)
                 .ok_or_else(|| Error::invalid_data(child_pos, "child object vanished"))?;
@@ -475,7 +487,6 @@ fn build_component(
 
         // 再读依赖父节点的部分：齿轮要访问父容器的控制器，按钮要绑定上级控制器。
         {
-            let table = package.string_table();
             let child_object = store
                 .object_mut(child)
                 .ok_or_else(|| Error::invalid_data(child_pos, "child object vanished"))?;
@@ -484,9 +495,8 @@ fn build_component(
         }
         // Native GearBase.init snapshots the pre-extension values before a
         // text/button/label instance applies its block-6 properties.
-        super::gear::setup_gears(store, child, &mut buffer, package.string_table(), child_pos)?;
+        super::gear::setup_gears(store, child, &mut buffer, table, child_pos)?;
         {
-            let table = package.string_table();
             let child_object = store.object_mut(child).unwrap();
             leaf::setup_after_add(child_object, &mut buffer, table, child_pos)?;
 
@@ -532,29 +542,15 @@ fn build_component(
         // parent controllers are applied. Null values retain resource defaults.
         let kind = store.object(child).unwrap().kind();
         match store.object(child).unwrap().control() {
-            ControlData::ComboBox(_) => super::combo::read_combo(
-                store,
-                child,
-                &mut buffer,
-                package.string_table(),
-                child_pos,
-            )?,
-            ControlData::Button(_) => super::extend::setup_button(
-                store,
-                child,
-                &mut buffer,
-                package.string_table(),
-                child_pos,
-                kind,
-            )?,
-            ControlData::Label(_) => super::extend::setup_label(
-                store,
-                child,
-                &mut buffer,
-                package.string_table(),
-                child_pos,
-                kind,
-            )?,
+            ControlData::ComboBox(_) => {
+                super::combo::read_combo(store, child, &mut buffer, table, child_pos)?
+            }
+            ControlData::Button(_) => {
+                super::extend::setup_button(store, child, &mut buffer, table, child_pos, kind)?
+            }
+            ControlData::Label(_) => {
+                super::extend::setup_label(store, child, &mut buffer, table, child_pos, kind)?
+            }
             _ => {}
         }
 
@@ -618,9 +614,7 @@ fn build_component(
     if buffer.seek(0, 3)?
         && let Some(target) = store.object_mut(object)
     {
-        target
-            .relations
-            .setup(&mut buffer, package.string_table(), true)?;
+        target.relations.setup(&mut buffer, table, true)?;
     }
 
     // Bind against serialized order before any controller changes display order.
@@ -638,7 +632,7 @@ fn build_component(
             let end = buffer.resolve_relative(next_pos)?;
 
             let mut transition = crate::transition::Transition::default();
-            transition.setup(&mut buffer, package.string_table())?;
+            transition.setup(&mut buffer, table)?;
             transition.bind_targets(store, object);
             component.transitions.push(transition);
 
@@ -661,7 +655,7 @@ fn build_component(
         if component.mask_child.is_some() {
             component.mask_reversed = buffer.read_bool()?;
         }
-        let hit_test_id = buffer.read_s(package.string_table())?;
+        let hit_test_id = buffer.read_s(table)?;
         let hit_offset_x = buffer.read_i32()?;
         let hit_offset_y = buffer.read_i32()?;
         component.hit_test = match hit_test_id {
@@ -738,11 +732,11 @@ fn build_component(
     };
 
     if let ControlData::Button(data) = &mut control {
-        super::extend::setup_button_extension(data, &mut buffer, package.string_table())?;
+        super::extend::setup_button_extension(data, &mut buffer, table)?;
     }
 
     if let ControlData::ComboBox(data) = &mut control {
-        super::combo::read_combo_extension(data, &mut buffer, package.string_table())?;
+        super::combo::read_combo_extension(data, &mut buffer, table)?;
     }
     if let ControlData::ProgressBar(data) = &mut control
         && buffer.seek(0, 6)?
@@ -762,8 +756,7 @@ fn build_component(
     }
 
     if let ControlData::ScrollBar(data) = &mut control {
-        data.fixed_grip_size =
-            crate::scroll::bar::read_scroll_bar_extension(&mut buffer, package.string_table())?;
+        data.fixed_grip_size = crate::scroll::bar::read_scroll_bar_extension(&mut buffer, table)?;
     }
 
     if matches!(&control, ControlData::Button(data) if data.down_effect == 2) {
