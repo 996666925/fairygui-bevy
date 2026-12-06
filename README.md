@@ -1820,6 +1820,8 @@ let body = commands.spawn(
 `closeButton`、`dragArea` 和 `contentArea`，结果在同步后反映到 `GuiWindowState`。
 已存在于窗口下、但不属于旧内容的其他子对象会保留。如果内容来自 `FairyGuiRoot`，
 会一并更新其 `parent` 和 `active` 配置，避免下一帧挂载同步把内容放回旧位置。
+同一批操作只同步最终挂载结果；调用后应用显式修改的挂载配置会保留。
+独占系统中可调用 `world.gui_set_window_content(window, Some(content))`，返回前即完成配置同步。
 
 ```rust
 fn replace_content(mut gui: GuiMut, panel: Res<PanelEntity>, content: Res<ContentEntity>) {

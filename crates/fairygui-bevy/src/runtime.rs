@@ -625,6 +625,7 @@ pub struct GuiRuntime {
     entities: HashMap<GObjectId, Entity>,
     roots: Vec<GuiRoot>,
     ecs_roots: HashMap<Entity, EcsRootBinding>,
+    content_mounts: HashMap<GObjectId, edit::ContentMount>,
     ecs_windows: HashMap<Entity, windows::Binding>,
     global_wait: global_wait::GlobalWait,
     tooltip: tooltip::Tooltip,

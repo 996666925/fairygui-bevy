@@ -4,6 +4,40 @@ use crate::ListNavigationDirection;
 use bevy::ecs::system::SystemParam;
 use fairygui_core::package::ObjectType;
 
+/// Final native mount and the ECS mount observed by the latest operation.
+#[derive(Debug)]
+pub(super) struct ContentMount {
+    owner: Entity,
+    original_parent: Option<Entity>,
+    original_active: bool,
+    parent: Option<Entity>,
+    native_parent: Option<GObjectId>,
+    active: bool,
+}
+
+fn apply_content_mounts(world: &mut World) {
+    let pending = std::mem::take(&mut world.non_send_mut::<GuiRuntime>().content_mounts);
+    for (object, pending) in pending {
+        let valid = world
+            .get::<FairyGuiRoot>(pending.owner)
+            .is_some_and(|source| {
+                let runtime = world.non_send::<GuiRuntime>();
+                runtime.ecs_root_source_matches(pending.owner, source)
+                    && runtime.ecs_root_object(pending.owner) == Some(object)
+                    && source.parent == pending.original_parent
+                    && source.active == pending.original_active
+                    && runtime
+                        .store()
+                        .object(object)
+                        .is_some_and(|object| object.parent() == pending.native_parent)
+            });
+        if valid && let Some(mut source) = world.get_mut::<FairyGuiRoot>(pending.owner) {
+            source.parent = pending.parent;
+            source.active = pending.active;
+        }
+    }
+}
+
 /// Resolve direct-service targets against the owner's current template. A view
 /// keeps its identity until disposal; an owner alias is invalid as soon as its
 /// source component is removed or points at a different template.
@@ -140,42 +174,46 @@ impl GuiMut<'_, '_> {
             return false;
         }
         if previous != content {
-            // Keep declarative root mounts in agreement before their next sync.
-            // Only the ECS projection is deferred; the native tree changes above.
-            let roots: Vec<_> = self
-                .resolver
-                .roots
-                .iter()
-                .filter_map(|(entity, source)| {
-                    if !self.runtime.ecs_root_source_matches(entity, source) {
-                        return None;
-                    }
-                    let object = self.runtime.ecs_root_object(entity)?;
-                    if Some(object) == content {
-                        Some((entity, object, Some(window), true))
-                    } else if Some(object) == detached_previous {
-                        Some((entity, object, None, false))
-                    } else {
-                        None
-                    }
-                })
-                .collect();
-            if !roots.is_empty() {
-                self.commands.queue(move |world: &mut World| {
-                    for (entity, object, parent, active) in roots {
-                        // A source replaced after the call owns a different view.
-                        let valid = world.get::<FairyGuiRoot>(entity).is_some_and(|source| {
-                            let runtime = world.non_send::<GuiRuntime>();
-                            runtime.ecs_root_source_matches(entity, source)
-                                && runtime.ecs_root_object(entity) == Some(object)
-                        });
-                        if valid && let Some(mut source) = world.get_mut::<FairyGuiRoot>(entity) {
-                            source.parent = parent;
-                            source.active = active;
-                        }
-                    }
-                });
+            for (entity, source) in &self.resolver.roots {
+                if !self.runtime.ecs_root_source_matches(entity, source) {
+                    continue;
+                }
+                let Some(object) = self.runtime.ecs_root_object(entity) else {
+                    continue;
+                };
+                let (parent, active) = if Some(object) == content {
+                    (Some(window), true)
+                } else if Some(object) == detached_previous {
+                    (None, false)
+                } else {
+                    continue;
+                };
+                let native_parent = self
+                    .runtime
+                    .store()
+                    .object(object)
+                    .and_then(|object| object.parent());
+                let pending = self
+                    .runtime
+                    .content_mounts
+                    .entry(object)
+                    .or_insert(ContentMount {
+                        owner: entity,
+                        original_parent: source.parent,
+                        original_active: source.active,
+                        parent,
+                        native_parent,
+                        active,
+                    });
+                pending.original_parent = source.parent;
+                pending.original_active = source.active;
+                pending.parent = parent;
+                pending.native_parent = native_parent;
+                pending.active = active;
             }
+            // Coalesce multiple immediate operations before projecting their
+            // final mount. Application edits made afterwards remain authoritative.
+            self.commands.queue(apply_content_mounts);
         }
         true
     }
@@ -1183,6 +1221,8 @@ pub trait GuiWorldExt {
     /// Immediate equivalent of GuiMut::set_mask for exclusive systems.
     fn gui_set_mask(&mut self, owner: Entity, source: Option<Entity>, reversed: bool) -> bool;
     fn gui_mut(&mut self, entity: Entity) -> Option<GuiObjectMut<'_>>;
+    /// Immediate equivalent of GuiMut::set_window_content, including ECS mounts.
+    fn gui_set_window_content(&mut self, window: Entity, content: Option<Entity>) -> bool;
     /// Equivalent of GuiMut::scroll_object_to_view for exclusive systems.
     fn gui_scroll_object_to_view(
         &mut self,
@@ -1269,6 +1309,14 @@ fn world_object(world: &World, entity: Entity) -> Option<GObjectId> {
     )
 }
 impl GuiWorldExt for World {
+    fn gui_set_window_content(&mut self, window: Entity, content: Option<Entity>) -> bool {
+        let mut state = bevy::ecs::system::SystemState::<GuiMut>::new(self);
+        let result = state
+            .get_mut(self)
+            .is_ok_and(|mut gui| gui.set_window_content(window, content));
+        state.apply(self);
+        result
+    }
     fn gui_sync_animation_status(&mut self, target: Entity, source: Entity) -> bool {
         crate::animation_sync::sync_world(self, target, source)
     }
