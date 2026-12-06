@@ -25,6 +25,7 @@ mod modal_wait_demo;
 mod pull_refresh_demo;
 mod scroll_pane_demo;
 mod smoke;
+mod transition_demo;
 mod tree_demo;
 mod window_demo;
 mod ui {
@@ -168,12 +169,12 @@ fn main() -> AppExit {
         (
             demos::handle_links,
             advance_demo_behaviors,
-            demos::advance_transition_demo,
             keep_close_button_on_top,
         )
             .chain()
             .in_set(GuiSystems::Respond),
     );
+    transition_demo::install(&mut app);
     // Initialize sees fresh root geometry before list preparation. Position
     // pages and bind their content before the first PostLayout/Bevy layout.
     app.add_systems(

@@ -6,7 +6,7 @@
 use bevy::prelude::*;
 use fairygui_bevy::{
     FairyGuiRoot, GuiListSelection, GuiMenuAction, GuiMut, GuiObjectMut, GuiPopup, GuiPopupMenu,
-    GuiQuery, GuiRootInstance, GuiTransitionComplete, GuiTransitionHook,
+    GuiQuery, GuiRootInstance,
 };
 use fairygui_core::object::GObjectId;
 
@@ -47,12 +47,8 @@ pub struct DemoController {
     pub basics_page: Option<usize>,
     pub transition_sample: Option<usize>,
     pub(super) basics_page_owner: Option<Entity>,
-    transition_sample_owner: Option<Entity>,
+    pub(super) transition_sample_owner: Option<Entity>,
     pub last_menu_action: Option<GuiMenuAction>,
-    numeric_elapsed: Option<f32>,
-    transition_paused: bool,
-    transition_time_scale: f32,
-    transition_start_pending: bool,
 }
 
 /// Identifies dynamically loaded demo roots that need one-time setup.
@@ -74,12 +70,10 @@ pub fn dispose_dynamic_roots(commands: &mut Commands, controller: &mut DemoContr
     }
     controller.basics_page = None;
     controller.transition_sample = None;
-    controller.numeric_elapsed = None;
-    controller.transition_start_pending = false;
 }
 
 /// Resolve roots created by FairyGuiRoot and issue their one-time setup through
-/// entity-addressed commands. This keeps temporary pages in ECS ownership too.
+/// direct entity edits. This keeps temporary pages in ECS ownership too.
 pub fn initialize_demo_roots(
     mut commands: Commands,
     mut objects: GuiMut,
@@ -123,16 +117,15 @@ pub fn initialize_demo_roots(
                 objects.edit(entity, |object: &mut GuiObjectMut| {
                     object.set_position(position)
                 });
-                objects.edit(entity, |object: &mut GuiObjectMut| {
-                    object.play_transition("t0", if index == 3 { 3 } else { 1 })
-                });
-                if index == 4 {
-                    for (name, value) in [("value", "10000"), ("add_value", "+2000")] {
-                        if let Some(target) = gui.find_by_name(entity, name) {
-                            objects
-                                .edit(target, |object: &mut GuiObjectMut| object.set_text(value));
-                        }
-                    }
+                if !crate::transition_demo::initialize(
+                    &mut commands,
+                    &mut objects,
+                    &gui,
+                    entity,
+                    gui.child_by_name(root, "g0"),
+                    index,
+                ) {
+                    continue;
                 }
                 if let Some(target) = gui.child_by_name(root, "g0") {
                     objects.edit(target, |object: &mut GuiObjectMut| {
@@ -141,10 +134,6 @@ pub fn initialize_demo_roots(
                 }
                 controller.transition_sample = Some(instance.handle);
                 controller.transition_sample_owner = Some(entity);
-                controller.transition_paused = false;
-                controller.transition_time_scale = 1.0;
-                controller.transition_start_pending = true;
-                controller.numeric_elapsed = None;
             }
         }
         commands.entity(entity).insert(DemoRootInitialized);
@@ -230,13 +219,14 @@ pub fn navigate_transition(
     if controller.transition_sample_owner.is_some() {
         return true;
     }
+    use crate::ui::transition::{Boss, BossSkill, GoodHit, PathDemo, PowerUp, Trap};
     let samples = [
-        "BOSS",
-        "BOSS_SKILL",
-        "TRAP",
-        "GoodHit",
-        "PowerUp",
-        "PathDemo",
+        Boss::ITEM_NAME,
+        BossSkill::ITEM_NAME,
+        Trap::ITEM_NAME,
+        GoodHit::ITEM_NAME,
+        PowerUp::ITEM_NAME,
+        PathDemo::ITEM_NAME,
     ];
     let owner = commands
         .spawn((
@@ -248,94 +238,6 @@ pub fn navigate_transition(
         .id();
     controller.transition_sample_owner = Some(owner);
     true
-}
-
-/// 处理 PowerUp 的数字钩子，并在有限过渡结束后恢复按钮组。
-pub fn advance_transition_demo(
-    mut commands: Commands,
-    gui: GuiQuery,
-    mut controller: ResMut<DemoController>,
-    time: Res<Time>,
-    notifications: (
-        MessageReader<GuiTransitionHook>,
-        MessageReader<GuiTransitionComplete>,
-    ),
-    mut objects: GuiMut,
-    keys: Res<ButtonInput<KeyCode>>,
-) {
-    let (mut hooks, mut completions) = notifications;
-    let sample = controller.transition_sample_owner;
-    let view = sample.and_then(|owner| gui.view(owner));
-    for notification in hooks.read() {
-        let hook = &notification.hook;
-        if Some(notification.entity) == view && hook.label == "play_num_now" && !hook.at_end {
-            controller.numeric_elapsed = Some(0.0);
-        }
-    }
-    let completed = completions.read().any(|completion| {
-        Some(completion.entity) == view
-            && completion.transition == "t0"
-            && gui
-                .transition(completion.entity, "t0")
-                .is_some_and(|state| {
-                    !state.is_playing() && state.play_generation() == completion.play_generation
-                })
-    });
-    let Some(target) = sample.filter(|_| view.is_some()) else {
-        return;
-    };
-    let stopped = !controller.transition_start_pending
-        && gui
-            .transition(target, "t0")
-            .is_some_and(|state| state.play_generation() > 0 && !state.is_playing());
-    if completed || stopped {
-        controller.transition_sample = None;
-        controller.transition_sample_owner = None;
-        commands.entity(target).despawn();
-        controller.numeric_elapsed = None;
-        if let Some(group) = controller
-            .root_owner
-            .and_then(|root| gui.child_by_name(root, "g0"))
-        {
-            objects.edit(group, |object: &mut GuiObjectMut| object.set_visible(true));
-        }
-        return;
-    }
-    if controller.transition_start_pending {
-        controller.transition_start_pending = false;
-        return;
-    }
-    if keys.just_pressed(KeyCode::Space) {
-        controller.transition_paused = !controller.transition_paused;
-        objects.edit(target, |object: &mut GuiObjectMut| {
-            object.set_transition_paused("t0", controller.transition_paused)
-        });
-    }
-    if keys.just_pressed(KeyCode::ArrowUp) || keys.just_pressed(KeyCode::ArrowDown) {
-        controller.transition_time_scale = if keys.just_pressed(KeyCode::ArrowUp) {
-            controller.transition_time_scale * 2.0
-        } else {
-            controller.transition_time_scale * 0.5
-        };
-        controller.transition_time_scale = controller.transition_time_scale.clamp(0.25, 4.0);
-        objects.edit(target, |object: &mut GuiObjectMut| {
-            object.set_transition_time_scale("t0", controller.transition_time_scale)
-        });
-    }
-    if keys.just_pressed(KeyCode::KeyR) {
-        objects.edit(target, |object: &mut GuiObjectMut| {
-            object.play_transition_reverse("t0", 0.0)
-        });
-    }
-    if let Some(elapsed) = &mut controller.numeric_elapsed {
-        *elapsed = (*elapsed + time.delta_secs()).min(0.3);
-        let value = (10000.0 + 2000.0 * *elapsed / 0.3).floor() as i32;
-        if let Some(target) = gui.child_by_name(target, "value") {
-            objects.edit(target, |object: &mut GuiObjectMut| {
-                object.set_text(value.to_string())
-            });
-        }
-    }
 }
 
 /// The Basics package contains a menu and separate Demo_* components.
