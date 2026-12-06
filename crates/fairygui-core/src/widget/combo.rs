@@ -11,8 +11,26 @@ use crate::object::GObjectId;
 use crate::widget::ComponentData;
 
 #[cfg(test)]
+#[path = "combo_defaults_tests.rs"]
+mod defaults_tests;
+#[cfg(test)]
 #[path = "combo_instance_tests.rs"]
 mod instance_tests;
+
+/// Global defaults captured when a combo box is created.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ComboBoxDefaults {
+    /// Native UIConfig.defaultComboBoxVisibleItemCount. Instance records only
+    /// override it when their exported count is positive.
+    pub visible_item_count: i32,
+}
+impl Default for ComboBoxDefaults {
+    fn default() -> Self {
+        Self {
+            visible_item_count: 10,
+        }
+    }
+}
 
 /// 展开中的下拉弹层。
 #[derive(Debug, Clone, PartialEq, Eq)]

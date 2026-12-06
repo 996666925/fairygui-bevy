@@ -7,6 +7,16 @@ use crate::widget::ControlData;
 mod tests;
 
 impl ObjectStore {
+    /// Defaults affect subsequently created combos, including package and
+    /// asynchronous construction. Existing controls keep their current count.
+    pub fn set_combo_box_defaults(&mut self, defaults: crate::widget::ComboBoxDefaults) {
+        self.combo_box_defaults = defaults;
+    }
+
+    pub fn combo_box_defaults(&self) -> &crate::widget::ComboBoxDefaults {
+        &self.combo_box_defaults
+    }
+
     /// Instance records bind by index before the parent's controllers are installed.
     /// A negative index retains the template's existing reference.
     pub(crate) fn set_combo_instance_controller(&mut self, id: GObjectId, index: i16) {

@@ -724,6 +724,10 @@ fn build_component(
         })),
         ObjectType::ComboBox => ControlData::ComboBox(Box::new(super::combo::ComboBoxData {
             component,
+            visible_item_count: match store.object(object).unwrap().control() {
+                ControlData::ComboBox(data) => data.visible_item_count,
+                _ => super::combo::ComboBoxDefaults::default().visible_item_count,
+            },
             ..Default::default()
         })),
         ObjectType::ScrollBar => ControlData::ScrollBar(Box::new(crate::scroll::ScrollBarData {

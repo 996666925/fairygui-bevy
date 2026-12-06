@@ -91,6 +91,9 @@ pub struct GuiConfig {
     /// Default click sound captured by newly constructed buttons. An exported
     /// resource sound takes priority; an empty instance sound explicitly mutes.
     pub button: fairygui_core::widget::ButtonDefaults,
+    /// Default visible row count captured by each new combo. A positive count
+    /// in the exported instance takes priority; existing controls stay unchanged.
+    pub combo_box: fairygui_core::widget::ComboBoxDefaults,
     /// UIPackage variables used by exported controller homepage type 3. Values
     /// are page names. Removing a key restores the missing-variable fallback.
     /// Existing controllers keep their selection; each pending component reads
@@ -4043,6 +4046,7 @@ pub fn sync_ui_config(
         runtime
             .store_mut()
             .set_button_defaults(config.button.clone());
+        runtime.store_mut().set_combo_box_defaults(config.combo_box);
         runtime.registry.set_vars(config.package_variables.clone());
         runtime.registry.set_branch(config.package_branch.clone());
     }

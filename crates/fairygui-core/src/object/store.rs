@@ -219,6 +219,7 @@ pub struct GearTween {
 pub struct ObjectStore {
     resource_defaults: crate::package::ResourceContext,
     button_defaults: crate::widget::ButtonDefaults,
+    combo_box_defaults: crate::widget::ComboBoxDefaults,
     objects: slotmap::SlotMap<GObjectId, GObject>,
     dirty_ids: HashSet<GObjectId>,
     list_bounds: std::collections::HashMap<GObjectId, Size>,
@@ -365,6 +366,9 @@ impl ObjectStore {
         if let crate::widget::ControlData::Button(data) = &mut object.control {
             data.sound.clone_from(&self.button_defaults.sound);
             data.sound_volume_scale = self.button_defaults.sound_volume_scale;
+        }
+        if let crate::widget::ControlData::ComboBox(data) = &mut object.control {
+            data.visible_item_count = self.combo_box_defaults.visible_item_count;
         }
 
         let id = self.objects.insert(object);

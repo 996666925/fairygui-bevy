@@ -5,6 +5,8 @@ use fairygui_core::{object::EventKind, package::FuiPackage};
 
 #[path = "ecs_combo_click_tests.rs"]
 mod clicks;
+#[path = "ecs_combo_defaults_tests.rs"]
+mod defaults;
 
 #[test]
 fn exported_combo_instance_colors_and_parent_selection_are_correct_on_the_first_frame() {

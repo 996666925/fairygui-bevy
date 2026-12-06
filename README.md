@@ -1900,6 +1900,19 @@ fn configure_audio(mut config: ResMut<GuiConfig>) {
 处理；一次性播放实体在结束后自动回收。`--smoke-audio` 验证真实解码、音频 sink、
 音量、回收及静音；不进行音频波形的原版逐样本对比。
 
+下拉框的默认可见行数对应原版 `UIConfig.defaultComboBoxVisibleItemCount`：
+
+```rust,ignore
+fn configure_combo_boxes(mut config: ResMut<GuiConfig>) {
+    config.combo_box.visible_item_count = 6;
+}
+```
+
+默认值为 10。普通控件、包资源和分帧构建都在各个下拉框实际创建时读取配置；
+之后更改全局值不会改动已创建的下拉框。FUI 实例导出的正数行数优先，零和负数
+保留构造时的默认值。单个控件仍可通过 `GuiComboBoxState.visible_item_count` 直接修改，
+下次展开时按该行数计算弹层高度。
+
 全局滚动默认值通过 `GuiConfig` Bevy 资源配置；scroll pane 导出项若保留默认值，
 会使用 `GuiConfig.scroll` 中的滚动条显示、触摸滚动、回弹、滚轮步长、减速率、
 分页阈值和虚拟列表项吸附阈值；减速率默认 `0.967`，虚拟列表吸附阈值默认 `0.1`。
