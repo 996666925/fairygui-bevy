@@ -1262,6 +1262,7 @@ fn drive(
                 let button = runtime.store().child_by_name(root, "n1").unwrap();
                 match smoke.popup_stage {
                     0 => {
+                        runtime.store_mut().set_sorting_order(root, 9);
                         let handle = runtime.asset_handle_for(root).unwrap();
                         let mut source = FairyGuiRoot::new(handle, "Component12");
                         source.active = false;
@@ -1291,6 +1292,7 @@ fn drive(
                             smoke.cursor,
                             runtime.root_container()
                         );
+                        assert_eq!(runtime.store().object(popup).unwrap().sorting_order(), 9);
                         let entity = runtime.entity_of(popup).unwrap();
                         assert!(visibility.get(entity).unwrap().1.get());
                         if smoke.popup_stage == 2 {
@@ -1321,6 +1323,7 @@ fn drive(
                     }
                     9 if smoke.frames - smoke.button_since >= 8 => {
                         assert!(runtime.popup_stack().is_empty());
+                        runtime.store_mut().set_sorting_order(root, 0);
                         mouse.release(MouseButton::Left);
                         commands
                             .entity(runtime.entity_of(button).unwrap())
@@ -1328,7 +1331,7 @@ fn drive(
                         commands.entity(smoke.popup_owner.take().unwrap()).despawn();
                         smoke.popup_stage = 10;
                         println!(
-                            "demo smoke: ECS linked popup opened on press, closed without reopening, reused its view and closed on outside press"
+                            "demo smoke: ECS linked popup inherited stage sorting, opened on press, closed without reopening, reused its view and closed on outside press"
                         );
                     }
                     _ => {}

@@ -190,7 +190,7 @@ impl GuiRuntime {
             self.despawn_subtree(commands, old.popup.dropdown);
         }
         self.retained_combos.insert(combo, cached);
-        self.show_popup(popup.dropdown, Point::new(x, y));
+        self.show_popup_from(popup.dropdown, Point::new(x, y), Some(combo));
         self.store
             .open_combo_popup(combo, popup.dropdown, popup.list, popup.item_url);
         Some(popup.dropdown)

@@ -584,3 +584,61 @@ fn post_layout_menu_calls_materialize_and_project_in_the_same_frame() {
     assert!(!app.world().non_send::<GuiRuntime>().store().contains(id));
     assert!(app.world().get_entity(menu).is_err());
 }
+
+#[test]
+fn anchored_popup_inherits_sorting_order_and_retains_higher_order_on_reopen() {
+    let (mut app, asset) = fixture();
+    load(&mut app, &asset, false);
+    let anchor = app
+        .world_mut()
+        .spawn(FairyGuiRoot::new(asset.clone(), "CloseButton"))
+        .id();
+    let mut source = FairyGuiRoot::new(asset, "CloseButton");
+    source.active = false;
+    let popup = app.world_mut().spawn(source).id();
+    app.update();
+    app.world_mut()
+        .gui_mut(anchor)
+        .unwrap()
+        .set_sorting_order(7);
+    with_popup(&mut app, |popups| {
+        assert!(popups.show_anchored(popup, anchor, GuiPopupDirection::Down));
+    });
+    app.update();
+    let view = app.world().get::<GuiRootView>(popup).unwrap().0;
+    assert_eq!(
+        app.world().get::<crate::GuiSortingOrder>(view).unwrap().0,
+        7
+    );
+    with_popup(&mut app, |popups| {
+        assert!(popups.hide(popup));
+    });
+    app.world_mut()
+        .gui_mut(anchor)
+        .unwrap()
+        .set_sorting_order(2);
+    with_popup(&mut app, |popups| {
+        assert!(popups.show_anchored(popup, anchor, GuiPopupDirection::Down));
+    });
+    app.update();
+    assert_eq!(
+        app.world().get::<crate::GuiSortingOrder>(view).unwrap().0,
+        7
+    );
+    with_popup(&mut app, |popups| {
+        assert!(popups.hide(popup));
+    });
+    app.world_mut()
+        .gui_mut(anchor)
+        .unwrap()
+        .set_sorting_order(11);
+    with_popup(&mut app, |popups| {
+        assert!(popups.show_anchored(popup, anchor, GuiPopupDirection::Down));
+    });
+    app.update();
+    assert_eq!(
+        app.world().get::<crate::GuiSortingOrder>(view).unwrap().0,
+        11
+    );
+    assert_eq!(app.world().get::<GuiRootView>(popup).unwrap().0, view);
+}

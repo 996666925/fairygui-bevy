@@ -1469,6 +1469,18 @@ impl GuiRuntime {
         true
     }
 
+    /// Native toggleStatus: hide only when the window is the last logical child.
+    pub(crate) fn toggle_existing_window(&mut self, index: usize) -> bool {
+        let Some(window) = self.windows.get(index) else {
+            return false;
+        };
+        if window.is_top(&self.store) {
+            self.hide_window(index)
+        } else {
+            self.show_existing_window(index)
+        }
+    }
+
     /// 关闭窗口：从根节点移除、销毁对象，并回收它的实体。
     pub fn close_window(&mut self, commands: &mut Commands, index: usize) -> bool {
         let Some(window) = self.windows.get(index).cloned() else {

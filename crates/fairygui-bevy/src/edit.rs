@@ -300,14 +300,9 @@ impl GuiObjectMut<'_> {
     /// Hide only if this window is topmost; otherwise show/raise it. A menu
     /// above the window makes it non-topmost, matching Window.toggleStatus.
     pub fn toggle_window(&mut self) -> bool {
-        let Some(index) = self.runtime.window_index(self.object) else {
-            return false;
-        };
-        if self.runtime.windows[index].is_top(self.runtime.store()) {
-            self.runtime.hide_window(index)
-        } else {
-            self.runtime.show_existing_window(index)
-        }
+        self.runtime
+            .window_index(self.object)
+            .is_some_and(|index| self.runtime.toggle_existing_window(index))
     }
 
     /// Center a ready window in the current FairyGUI viewport. Viewport size is

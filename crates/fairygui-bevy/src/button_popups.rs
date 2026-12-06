@@ -10,6 +10,15 @@ impl GuiRuntime {
     /// Show an existing object at a root-local position. The root must exist;
     /// `ensure_root` supplies its viewport. Hiding retains the object and view.
     pub fn show_popup(&mut self, popup: GObjectId, at: Point) -> bool {
+        self.show_popup_from(popup, at, None)
+    }
+
+    pub(crate) fn show_popup_from(
+        &mut self,
+        popup: GObjectId,
+        at: Point,
+        target: Option<GObjectId>,
+    ) -> bool {
         let Some(root_id) = self.root_container() else {
             return false;
         };
@@ -22,6 +31,25 @@ impl GuiRuntime {
         self.store.detach_from_stage(popup);
         if let Some(record) = self.roots.iter_mut().find(|root| root.object == popup) {
             record.attached = false;
+        }
+        // GRoot.showPopup inherits only from the target's top-level stage
+        // child. ECS pages can also be independent stage roots rather than
+        // logical GRoot children. Keep the inherited order across reopens.
+        let mut ancestor = target;
+        while let Some(id) = ancestor {
+            let Some(object) = self.store.object(id) else {
+                break;
+            };
+            if object.parent() == Some(root_id)
+                || (object.parent().is_none() && id != root_id && self.store.is_on_stage(id))
+            {
+                let order = object.sorting_order();
+                if self.store.object(popup).unwrap().sorting_order() < order {
+                    self.store.set_sorting_order(popup, order);
+                }
+                break;
+            }
+            ancestor = object.parent();
         }
         self.root
             .as_mut()
@@ -113,11 +141,7 @@ impl GuiRuntime {
             .iter()
             .position(|window| window.owner() == popup)
         {
-            return if self.windows[index].is_showing() {
-                self.hide_window(index)
-            } else {
-                self.show_existing_window(index)
-            };
+            return self.toggle_existing_window(index);
         }
         if self.just_closed_popups.contains(&popup) {
             return true;
@@ -138,7 +162,7 @@ impl GuiRuntime {
                 x += anchor.width * 0.5;
             }
         }
-        self.show_popup(popup, Point::new(x, y))
+        self.show_popup_from(popup, Point::new(x, y), Some(button))
     }
 }
 
@@ -246,5 +270,42 @@ mod tests {
         );
         assert_eq!(gui.store().object(popup).unwrap().parent(), Some(root));
         assert_eq!(gui.popup_stack(), &[popup]);
+    }
+    #[test]
+    fn anchored_popup_inherits_only_the_stage_child_order_and_never_lowers_it() {
+        use fairygui_core::package::ObjectType;
+        let mut gui = GuiRuntime::default();
+        let root = gui.ensure_root(Size::new(800., 600.));
+        let owner = gui.store.create(ObjectType::Component);
+        let anchor = gui.store.create(ObjectType::Button);
+        let popup = gui.store.create(ObjectType::Component);
+        gui.store.set_parent(owner, Some(root));
+        gui.store.set_parent(anchor, Some(owner));
+        gui.store.set_sorting_order(owner, 8);
+        gui.store.set_sorting_order(anchor, 90);
+        gui.store.set_button_linked_popup(anchor, Some(popup));
+        assert!(gui.toggle_button_popup(anchor, GuiRect::ZERO, Size::ZERO));
+        assert_eq!(gui.store.object(popup).unwrap().sorting_order(), 8);
+        assert_eq!(
+            gui.store.object(root).unwrap().children().last(),
+            Some(&popup)
+        );
+        gui.hide_popup(Some(popup));
+        gui.store.set_sorting_order(owner, 2);
+        assert!(gui.toggle_button_popup(anchor, GuiRect::ZERO, Size::ZERO));
+        assert_eq!(gui.store.object(popup).unwrap().sorting_order(), 8);
+        gui.hide_popup(Some(popup));
+        gui.store.set_sorting_order(owner, 12);
+        assert!(gui.toggle_button_popup(anchor, GuiRect::ZERO, Size::ZERO));
+        assert_eq!(gui.store.object(popup).unwrap().sorting_order(), 12);
+        gui.hide_popup(Some(popup));
+        gui.store.detach_from_parent(owner);
+        gui.store.set_sorting_order(owner, 20);
+        assert!(gui.toggle_button_popup(anchor, GuiRect::ZERO, Size::ZERO));
+        assert_eq!(gui.store.object(popup).unwrap().sorting_order(), 12);
+        gui.hide_popup(Some(popup));
+        gui.store.attach_to_stage(owner);
+        assert!(gui.toggle_button_popup(anchor, GuiRect::ZERO, Size::ZERO));
+        assert_eq!(gui.store.object(popup).unwrap().sorting_order(), 20);
     }
 }

@@ -522,3 +522,24 @@ fn combo_popup_reuses_views_refreshes_options_on_reopen_and_is_disposed_with_own
     assert!(app.world().get_entity(dropdown).is_err());
     assert!(app.world().get_entity(list).is_err());
 }
+
+#[test]
+fn combo_dropdown_inherits_stage_owner_sorting_order_and_keeps_it_on_reopen() {
+    let (mut app, owner, _) = fixture(true);
+    send(&mut app, owner, |object| {
+        object.set_sorting_order(13);
+    });
+    open(&mut app, owner);
+    let pane = snapshot(&mut app, owner).dropdown().unwrap();
+    assert_eq!(app.world().get::<GuiSortingOrder>(pane).unwrap().0, 13);
+    app.world_mut()
+        .run_system_once(|mut popup: crate::GuiPopup| popup.hide_all())
+        .unwrap();
+    app.update();
+    send(&mut app, owner, |object| {
+        object.set_sorting_order(3);
+    });
+    open(&mut app, owner);
+    assert_eq!(snapshot(&mut app, owner).dropdown(), Some(pane));
+    assert_eq!(app.world().get::<GuiSortingOrder>(pane).unwrap().0, 13);
+}

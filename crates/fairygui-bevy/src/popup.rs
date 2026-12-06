@@ -298,7 +298,8 @@ impl GuiPopup<'_, '_> {
                         x += target_size.width * 0.5;
                     }
                 }
-                self.runtime.show_popup(object, Point::new(x, y))
+                self.runtime
+                    .show_popup_from(object, Point::new(x, y), Some(anchor))
             }
             PopupRequest::Menu { menu, position } => {
                 let package = self

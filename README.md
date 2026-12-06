@@ -168,6 +168,8 @@ observer。与 `GuiMut` 同时使用时，通过 `ParamSet<(GuiMut, GuiPopup)>` 
 `show_anchored(popup, anchor, direction)` 根据锚点控件当前的原生逻辑坐标放置已有
 弹出层。`GuiPopupDirection::Auto` 在下方空间不足时翻到上方，`Up` / `Down`
 指定方向；保留原版的横向溢出调整和向上放置时的 1 像素间隔。
+锚定弹层、按钮绑定弹层和下拉框会继承锚点所在顶层界面或窗口的 `sortingOrder`，
+弹层已有更高值时保留；隐藏再打开也不会降低该值。
 锚点在显示请求执行时必须已创建；弹出根本身等待资产的规则与 `show` 一致。
 属性组件的修改在 Sync 应用，依赖新布局的显示可放在 `GuiSystems::PostLayout`。
 `--smoke-popup` 验证真实菜单导航、弹层开关、无效菜单项、勾选状态和视图复用；
@@ -420,7 +422,9 @@ commands.entity(button).insert(GuiButtonPopup(Some(popup)));
 窗口拥有者，未加载时等待，模板替换后自动重绑。自引用、舞台或无效目标不生效。
 `GuiButtonPopup(None)` 禁用绑定；移除组件解除该组件管理的绑定，移除视图配置后
 恢复拥有者配置。绑定在当前指针输入前应用；打开后保留原版定位、弹层栈和窗口
-切换规则，隐藏及再次打开复用同一视图。`--smoke-popup` 验证实际点击和实体绑定。
+切换规则，隐藏及再次打开复用同一视图。关联窗口被其他窗口盖住时先显示并置顶，
+处于最上层时才隐藏，与直接调用 `toggle_window()` 使用同一逻辑。
+`--smoke-popup` 验证实际点击、实体绑定及弹层排序继承。
 
 程序触发按钮的内部点击行为使用 `gui.get_mut(button).unwrap().fire_click(true)`。
 它按当前模型配置切换 Check/Radio 选择，并在改变选择时发布 `GuiStateChanged`，

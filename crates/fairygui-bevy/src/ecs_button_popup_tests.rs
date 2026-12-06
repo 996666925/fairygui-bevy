@@ -272,3 +272,38 @@ fn entity_button_popup_cannot_reuse_a_removed_owner_after_identical_reinsertion(
         assert!(app.world_mut().gui_mut(target).is_some());
     }
 }
+
+#[test]
+fn linked_window_raises_when_covered_and_hides_only_when_topmost() {
+    let (mut app, asset, button) = fixture();
+    let first = app
+        .world_mut()
+        .spawn(FairyGuiWindow::new(asset.clone(), "WindowA"))
+        .id();
+    app.update();
+    let second = app
+        .world_mut()
+        .spawn(FairyGuiWindow::new(asset, "WindowB"))
+        .id();
+    app.update();
+    let retained = view(&app, first);
+    assert!(!app.world().get::<GuiWindowState>(first).unwrap().is_top());
+    app.world_mut()
+        .entity_mut(button)
+        .insert(GuiButtonPopup(Some(first)));
+    press(&mut app, button);
+    let first_state = app.world().get::<GuiWindowState>(first).unwrap();
+    assert!(first_state.is_showing() && first_state.is_top());
+    assert!(!app.world().get::<GuiWindowState>(second).unwrap().is_top());
+    press(&mut app, button);
+    assert!(
+        !app.world()
+            .get::<GuiWindowState>(first)
+            .unwrap()
+            .is_showing()
+    );
+    press(&mut app, button);
+    let first_state = app.world().get::<GuiWindowState>(first).unwrap();
+    assert!(first_state.is_showing() && first_state.is_top());
+    assert_eq!(view(&app, first), retained);
+}
