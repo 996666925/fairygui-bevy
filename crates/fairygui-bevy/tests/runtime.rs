@@ -995,17 +995,51 @@ fn window_parts_can_be_specified() {
         "内容应当挂到窗口下"
     );
 
-    assert!(runtime.set_window_drag_area(index, content));
+    assert!(runtime.set_window_drag_area(index, Some(content)));
     assert_eq!(
         runtime.window(index).expect("窗口").drag_area(),
         Some(content)
     );
 
-    assert!(runtime.set_window_close_button(index, content));
+    assert!(runtime.set_window_close_button(index, Some(content)));
     assert_eq!(
         runtime.window(index).expect("窗口").close_button(),
         Some(content)
     );
+
+    assert!(runtime.set_window_content_area(index, Some(content)));
+    let missing = runtime
+        .store_mut()
+        .create(fairygui_core::package::ObjectType::Graph);
+    runtime.store_mut().remove(missing);
+    assert!(!runtime.set_window_close_button(index, Some(missing)));
+    assert!(!runtime.set_window_drag_area(index, Some(missing)));
+    assert!(!runtime.set_window_content_area(index, Some(missing)));
+    let window = runtime.window(index).unwrap();
+    assert_eq!(
+        (
+            window.close_button(),
+            window.drag_area(),
+            window.content_area()
+        ),
+        (Some(content), Some(content), Some(content))
+    );
+    assert!(!runtime.set_window_close_button(usize::MAX, None));
+    assert!(!runtime.set_window_drag_area(usize::MAX, None));
+    assert!(!runtime.set_window_content_area(usize::MAX, None));
+    assert!(runtime.set_window_close_button(index, None));
+    assert!(runtime.set_window_drag_area(index, None));
+    assert!(runtime.set_window_content_area(index, None));
+    let window = runtime.window(index).unwrap();
+    assert_eq!(
+        (
+            window.close_button(),
+            window.drag_area(),
+            window.content_area()
+        ),
+        (None, None, None)
+    );
+    assert!(runtime.store().contains(content));
 
     // 禁止拖动后窗口自己知道这件事。
     assert!(runtime.set_window_draggable(index, false));

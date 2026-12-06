@@ -417,7 +417,7 @@ fn window_release_queues_click_without_disposal_and_hidden_pane_rejects_later_wh
         let close = gui.store_mut().create(ObjectType::Button);
         gui.store_mut().set_component_opaque(close, true);
         gui.store_mut().set_parent(close, Some(pane));
-        gui.window_mut(index).unwrap().set_close_button(close);
+        gui.window_mut(index).unwrap().set_close_button(Some(close));
         (index, close)
     };
     let (entity, _) = target(&mut app, 100);

@@ -104,7 +104,17 @@ fn drive(
             assert!(window.is_showing() && window.is_modal());
             assert_eq!(window.view(), state.view.unwrap());
             assert_eq!(window.content(), state.pane_view);
-            assert!(window.close_button().is_some());
+            let close = window.close_button().unwrap();
+            let title = window.drag_area().unwrap();
+            let area = window.content_area();
+            // Exercise the entity APIs on a live retained window before the
+            // physical drag/close sequence below.
+            assert!(edit.p1().set_window_close_button(owner, None));
+            assert!(edit.p1().set_window_close_button(owner, Some(close)));
+            assert!(edit.p1().set_window_drag_area(owner, None));
+            assert!(edit.p1().set_window_drag_area(owner, Some(title)));
+            assert!(edit.p1().set_window_content_area(owner, None));
+            assert!(edit.p1().set_window_content_area(owner, area));
             state.initial = gui.transform(owner).unwrap().position();
             state.cursor = Some(point(window.drag_area().unwrap(), &nodes, factor, true));
             next = true;
@@ -190,7 +200,7 @@ fn drive(
             assert!(!existing.contains(state.pane_view.unwrap()));
             commands.entity(state.pane.unwrap()).despawn();
             println!(
-                "demo smoke PASSED: empty ECS window, package content adoption, actual title drag and close, resize relations, retained content reuse and disposal"
+                "demo smoke PASSED: empty ECS window, package content adoption, entity part clearing and rebinding, actual title drag and close, resize relations, retained content reuse and disposal"
             );
             exit.write(AppExit::Success);
             next = true;

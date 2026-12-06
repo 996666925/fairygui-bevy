@@ -1871,6 +1871,26 @@ window.bring_to_front_on_click = Some(true); // 单个 FairyGuiWindow 覆盖
 在关闭按钮自身停止冒泡只阻止后续祖先接收事件，仍会执行按钮上的关闭监听。
 关闭按钮按当前绑定识别，可以位于窗口之外，也可以由多个窗口共用。
 
+自定义窗口部件可直接通过 ECS 实体绑定或清空，不需要取窗口索引或原生对象 ID：
+
+```rust,ignore
+// window、close、title 和 body 都是已就绪的拥有者或视图实体。
+gui.set_window_close_button(window, Some(close));
+gui.set_window_drag_area(window, Some(title));
+gui.set_window_content_area(window, Some(body));
+
+// 解除绑定，不销毁控件。
+gui.set_window_close_button(window, None);
+gui.set_window_drag_area(window, None);
+```
+
+三个方法立即修改绑定，`GuiWindowState` 在下一次同步反映结果。目标未就绪、拥有者已更换资源、
+实体不存在或目标不是窗口时返回 `false`，保留原绑定。独占系统可调用对应的
+`world.gui_set_window_close_button`、`world.gui_set_window_drag_area` 和 `world.gui_set_window_content_area`。
+更换拖动区域会取消旧区域捕获的拖动；Graph 拖动区域会初始化为透明命中矩形。
+更换内容区域在下一次等待请求时应用到等待面板，清空后使用整个窗口尺寸。
+底层 `GuiRuntime` 的关闭按钮和拖动区域设置接口也改为接收 `Option<GObjectId>`。
+
 对已就绪窗口，`show_window()` 按原版 `Window.show()` 显示或重新置顶，
 `toggle_window()` 按 `toggleStatus()` 在最上方时隐藏，否则显示或置顶：
 

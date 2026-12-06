@@ -357,3 +357,51 @@ fn window_component_position_edit_updates_the_active_title_drag_origin() {
         release(&mut app, window, touch);
     }
 }
+
+#[test]
+fn entity_drag_area_replacement_and_clear_cancel_captured_mouse_and_touch_gestures() {
+    for touch in [false, true] {
+        let (mut app, host, owner, _, old_area) = setup();
+        let (new_owner, new_area) = super::parts::part(&mut app, Some(owner), ObjectType::Graph);
+        press(&mut app, host, old_area, touch, false);
+        move_pointer(&mut app, host, touch, Vec2::splat(40.));
+        assert!(
+            app.world()
+                .get::<GuiWindowState>(owner)
+                .unwrap()
+                .is_dragging()
+        );
+        let before = position(&app, owner);
+        assert!(
+            app.world_mut()
+                .gui_set_window_drag_area(owner, Some(new_owner))
+        );
+        move_pointer(&mut app, host, touch, Vec2::splat(60.));
+        assert_eq!(position(&app, owner), before);
+        assert!(
+            !app.world()
+                .get::<GuiWindowState>(owner)
+                .unwrap()
+                .is_dragging()
+        );
+        release(&mut app, host, touch);
+        press(&mut app, host, new_area, touch, false);
+        move_pointer(&mut app, host, touch, Vec2::splat(90.));
+        assert!(
+            app.world()
+                .get::<GuiWindowState>(owner)
+                .unwrap()
+                .is_dragging()
+        );
+        assert!(app.world_mut().gui_set_window_drag_area(owner, None));
+        move_pointer(&mut app, host, touch, Vec2::splat(120.));
+        assert_eq!(position(&app, owner), before);
+        assert!(
+            !app.world()
+                .get::<GuiWindowState>(owner)
+                .unwrap()
+                .is_dragging()
+        );
+        release(&mut app, host, touch);
+    }
+}

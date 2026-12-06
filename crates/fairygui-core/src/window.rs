@@ -168,8 +168,14 @@ impl Window {
     }
 
     /// 记录关闭按钮，便于上层把它与关闭行为关联起来。
-    pub fn set_close_button(&mut self, button: GObjectId) {
-        self.close_button = Some(button);
+    pub fn set_close_button(&mut self, button: Option<GObjectId>) {
+        self.close_button = button;
+    }
+
+    /// Replace the area used when showing modal wait. Existing wait geometry
+    /// is retained until the next show request, matching native contentArea.
+    pub fn set_content_area(&mut self, area: Option<GObjectId>) {
+        self.content_area = area;
     }
 
     /// 按约定名识别窗口的各个部分。

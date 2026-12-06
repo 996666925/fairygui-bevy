@@ -218,6 +218,49 @@ impl GuiMut<'_, '_> {
         true
     }
 
+    /// Replace or clear the close-button binding. Accepts current window/root
+    /// owners or views, including a button outside the window. Invalid targets
+    /// return false without changing the previous binding.
+    pub fn set_window_close_button(&mut self, window: Entity, button: Option<Entity>) -> bool {
+        self.set_window_part(window, button, GuiRuntime::set_window_close_button)
+    }
+
+    /// Replace or clear the title drag area. Graphs become transparent hit
+    /// rectangles; changing the area cancels a gesture captured on the old area.
+    pub fn set_window_drag_area(&mut self, window: Entity, area: Option<Entity>) -> bool {
+        self.set_window_part(window, area, GuiRuntime::set_window_drag_area)
+    }
+
+    /// Replace or clear the modal-wait content area. Like native contentArea,
+    /// this changes the next wait show request, not an already visible pane.
+    pub fn set_window_content_area(&mut self, window: Entity, area: Option<Entity>) -> bool {
+        self.set_window_part(window, area, GuiRuntime::set_window_content_area)
+    }
+
+    fn set_window_part(
+        &mut self,
+        window: Entity,
+        part: Option<Entity>,
+        set: WindowPartSetter,
+    ) -> bool {
+        let Some(index) = self
+            .object_for_entity(window)
+            .and_then(|object| self.runtime.window_index(object))
+        else {
+            return false;
+        };
+        let part = match part {
+            Some(entity) => {
+                let Some(object) = self.object_for_entity(entity) else {
+                    return false;
+                };
+                Some(object)
+            }
+            None => None,
+        };
+        set(&mut self.runtime, index, part)
+    }
+
     fn object_for_entity(&self, entity: Entity) -> Option<GObjectId> {
         self.resolver.object(&self.runtime, entity)
     }
@@ -1214,6 +1257,35 @@ impl GuiObjectMut<'_> {
         runtime.store_mut().stop_transition(object, name);
     }
 }
+type WindowPartSetter = fn(&mut GuiRuntime, usize, Option<GObjectId>) -> bool;
+
+fn set_world_window_part(
+    world: &mut World,
+    window: Entity,
+    part: Option<Entity>,
+    set: WindowPartSetter,
+) -> bool {
+    let Some(object) = world_object(world, window) else {
+        return false;
+    };
+    let part = match part {
+        Some(entity) => {
+            let Some(object) = world_object(world, entity) else {
+                return false;
+            };
+            Some(object)
+        }
+        None => None,
+    };
+    let Some(mut runtime) = world.get_non_send_mut::<GuiRuntime>() else {
+        return false;
+    };
+    let Some(index) = runtime.window_index(object) else {
+        return false;
+    };
+    set(&mut runtime, index, part)
+}
+
 /// Direct object access for exclusive systems and tests.
 pub trait GuiWorldExt {
     /// Equivalent of GuiAnimations::sync_status for exclusive systems.
@@ -1223,6 +1295,12 @@ pub trait GuiWorldExt {
     fn gui_mut(&mut self, entity: Entity) -> Option<GuiObjectMut<'_>>;
     /// Immediate equivalent of GuiMut::set_window_content, including ECS mounts.
     fn gui_set_window_content(&mut self, window: Entity, content: Option<Entity>) -> bool;
+    /// Immediate equivalent of GuiMut::set_window_close_button.
+    fn gui_set_window_close_button(&mut self, window: Entity, button: Option<Entity>) -> bool;
+    /// Immediate equivalent of GuiMut::set_window_drag_area.
+    fn gui_set_window_drag_area(&mut self, window: Entity, area: Option<Entity>) -> bool;
+    /// Immediate equivalent of GuiMut::set_window_content_area.
+    fn gui_set_window_content_area(&mut self, window: Entity, area: Option<Entity>) -> bool;
     /// Equivalent of GuiMut::scroll_object_to_view for exclusive systems.
     fn gui_scroll_object_to_view(
         &mut self,
@@ -1309,6 +1387,15 @@ fn world_object(world: &World, entity: Entity) -> Option<GObjectId> {
     )
 }
 impl GuiWorldExt for World {
+    fn gui_set_window_close_button(&mut self, window: Entity, button: Option<Entity>) -> bool {
+        set_world_window_part(self, window, button, GuiRuntime::set_window_close_button)
+    }
+    fn gui_set_window_drag_area(&mut self, window: Entity, area: Option<Entity>) -> bool {
+        set_world_window_part(self, window, area, GuiRuntime::set_window_drag_area)
+    }
+    fn gui_set_window_content_area(&mut self, window: Entity, area: Option<Entity>) -> bool {
+        set_world_window_part(self, window, area, GuiRuntime::set_window_content_area)
+    }
     fn gui_set_window_content(&mut self, window: Entity, content: Option<Entity>) -> bool {
         let mut state = bevy::ecs::system::SystemState::<GuiMut>::new(self);
         let result = state

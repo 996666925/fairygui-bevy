@@ -405,6 +405,8 @@ fn modal_window_blocks_background_mouse_and_touch_promotion() {
 
 #[path = "ecs_window_drag_tests.rs"]
 mod drag;
+#[path = "ecs_window_parts_tests.rs"]
+mod parts;
 
 #[test]
 fn replacing_window_content_cancels_old_title_drag_and_binds_new_close_button() {
@@ -622,7 +624,7 @@ fn window_close_click_uses_the_current_binding_and_can_close_multiple_windows_fr
             runtime.store_mut().set_parent(outside_id, Some(root));
             for id in [first_id, second_id] {
                 let index = runtime.window_index(id).unwrap();
-                assert!(runtime.set_window_close_button(index, outside_id));
+                assert!(runtime.set_window_close_button(index, Some(outside_id)));
             }
         }
         app.update();

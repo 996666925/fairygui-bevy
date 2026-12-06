@@ -1626,20 +1626,38 @@ impl GuiRuntime {
     }
 
     /// 指定窗口的拖拽区域，通常是窗框里的标题栏。
-    pub fn set_window_drag_area(&mut self, index: usize, area: GObjectId) -> bool {
+    pub fn set_window_drag_area(&mut self, index: usize, area: Option<GObjectId>) -> bool {
+        if area.is_some_and(|area| !self.store.contains(area)) {
+            return false;
+        }
         let Some(window) = self.windows.get_mut(index) else {
             return false;
         };
-        window.set_drag_area(&mut self.store, Some(area));
+        window.set_drag_area(&mut self.store, area);
         true
     }
 
     /// 指定窗口的关闭按钮。点它会关掉这个窗口。
-    pub fn set_window_close_button(&mut self, index: usize, button: GObjectId) -> bool {
+    pub fn set_window_close_button(&mut self, index: usize, button: Option<GObjectId>) -> bool {
+        if button.is_some_and(|button| !self.store.contains(button)) {
+            return false;
+        }
         let Some(window) = self.windows.get_mut(index) else {
             return false;
         };
         window.set_close_button(button);
+        true
+    }
+
+    /// Set or clear the area used by the next modal-wait show request.
+    pub fn set_window_content_area(&mut self, index: usize, area: Option<GObjectId>) -> bool {
+        if area.is_some_and(|area| !self.store.contains(area)) {
+            return false;
+        }
+        let Some(window) = self.windows.get_mut(index) else {
+            return false;
+        };
+        window.set_content_area(area);
         true
     }
 

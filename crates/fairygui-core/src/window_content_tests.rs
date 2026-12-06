@@ -153,3 +153,39 @@ fn modal_wait_relayouts_on_request_and_preserves_position_without_content_area()
     assert_eq!(store.position_of(wait), Some(Point::new(35., 46.)));
     assert_eq!(store.size_of(wait), Some(Size::new(400., 300.)));
 }
+
+#[test]
+fn clearing_part_bindings_retains_objects_and_wait_area_changes_apply_on_next_request() {
+    let mut store = ObjectStore::new();
+    let owner = store.create(ObjectType::Component);
+    let mut window = Window::new(owner);
+    let (content, frame, close, drag, area) = pane(&mut store);
+    assert!(window.set_content(&mut store, Some(content)));
+    let wait = store.create(ObjectType::Component);
+    window.set_modal_wait_pane(wait);
+    store.set_xy(frame, 11., 13.);
+    store.set_xy(area, 17., 19.);
+    store.set_size(area, 140., 90.);
+    window.show_modal_wait(&mut store, 1);
+    let original_position = store.position_of(wait);
+    window.set_close_button(None);
+    window.set_drag_area(&mut store, None);
+    window.set_content_area(None);
+    assert!(store.contains(close) && store.contains(drag) && store.contains(area));
+    assert_eq!(window.close_button(), None);
+    assert_eq!(window.drag_area(), None);
+    assert_eq!(window.content_area(), None);
+    assert_eq!(store.size_of(wait), Some(Size::new(140., 90.)));
+    window.show_modal_wait(&mut store, 2);
+    assert_eq!(store.size_of(wait), store.size_of(owner));
+    assert_eq!(store.position_of(wait), original_position);
+    let alternate = child(&mut store, frame, ObjectType::Graph, "alternate");
+    store.set_xy(alternate, 7., 9.);
+    store.set_size(alternate, 120., 80.);
+    window.set_close_button(Some(alternate));
+    window.set_content_area(Some(alternate));
+    assert_eq!(store.size_of(wait), store.size_of(owner));
+    window.show_modal_wait(&mut store, 3);
+    assert_eq!(store.size_of(wait), Some(Size::new(120., 80.)));
+    assert_eq!(store.position_of(wait), Some(Point::new(18., 22.)));
+}
