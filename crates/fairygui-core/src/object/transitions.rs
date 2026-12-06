@@ -615,7 +615,8 @@ impl ObjectStore {
         })
     }
 
-    pub(super) fn change_transition_play_times(
+    /// Change the native repetition count of an existing playback without restarting it.
+    pub fn change_transition_play_times(
         &mut self,
         owner: GObjectId,
         name: &str,

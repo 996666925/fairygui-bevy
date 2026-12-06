@@ -350,6 +350,8 @@ fn main() -> AppExit {
         smoke::install_list_bars(&mut app);
     } else if std::env::args().any(|arg| arg == "--smoke-scroll-view") {
         smoke::install_scroll_view(&mut app);
+    } else if std::env::args().any(|arg| arg == "--smoke-transition-edit") {
+        smoke::install_transition_edit(&mut app);
     } else if std::env::args().any(|arg| arg == "--smoke-transition") {
         smoke::install_transition(&mut app);
     } else if std::env::args().any(|arg| arg == "--smoke-test") {

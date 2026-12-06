@@ -53,7 +53,7 @@ pub enum TransitionEditError {
     IncompatibleValue { label: String, action: ActionType },
     #[error("transition value must be finite and durations must be nonnegative")]
     InvalidValue,
-    #[error("transition target no longer exists")]
+    #[error("transition target is unavailable or outside the owning component")]
     InvalidTarget,
 }
 

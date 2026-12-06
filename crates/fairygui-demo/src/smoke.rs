@@ -1,5 +1,10 @@
 //! Optional end-to-end demo check using actual Bevy layout and focus handling.
 use super::*;
+#[path = "smoke_transition_edit.rs"]
+mod transition_edit;
+pub(super) fn install_transition_edit(app: &mut App) {
+    transition_edit::install(app);
+}
 use bevy::input::InputSystems;
 use bevy::picking::{
     PickingSystems,

@@ -34,6 +34,9 @@ pub struct GuiTransitionState {
     duration: f32,
     time_scale: f32,
     play_generation: u64,
+    auto_play: bool,
+    auto_play_times: i32,
+    auto_play_delay: f32,
 }
 
 impl GuiTransitionState {
@@ -63,6 +66,16 @@ impl GuiTransitionState {
         self.play_generation
     }
 
+    pub fn auto_play(&self) -> bool {
+        self.auto_play
+    }
+    pub fn auto_play_times(&self) -> i32 {
+        self.auto_play_times
+    }
+    pub fn auto_play_delay(&self) -> f32 {
+        self.auto_play_delay
+    }
+
     fn matches(&self, source: &fairygui_core::transition::Transition) -> bool {
         self.name == source.name
             && self.playing == source.is_playing()
@@ -72,6 +85,9 @@ impl GuiTransitionState {
             && self.duration == source.total_duration
             && self.time_scale == source.time_scale()
             && self.play_generation == source.play_generation()
+            && self.auto_play == source.auto_play
+            && self.auto_play_times == source.auto_play_times
+            && self.auto_play_delay == source.auto_play_delay
     }
 
     fn from_transition(source: &fairygui_core::transition::Transition) -> Self {
@@ -84,12 +100,15 @@ impl GuiTransitionState {
             duration: source.total_duration,
             time_scale: source.time_scale(),
             play_generation: source.play_generation(),
+            auto_play: source.auto_play,
+            auto_play_times: source.auto_play_times,
+            auto_play_delay: source.auto_play_delay,
         }
     }
 }
 
 /// Exported transitions in package order. Refreshed before Publish and after
-/// Sync; absent on objects without transitions. Mutate through GUI commands.
+/// Sync; absent on objects without transitions. Edit through GuiMut::transition_mut.
 #[derive(Component, Debug, Clone, PartialEq)]
 pub struct GuiTransitions(Vec<GuiTransitionState>);
 

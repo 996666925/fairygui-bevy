@@ -2147,13 +2147,16 @@ Transition 演示播放期间可用 **Space** 暂停/恢复，**↑/↓** 在 0.
 应用可指定过渡的播放区间，时间单位为秒：
 
 ```rust,ignore
-use fairygui_core::transition::TransitionPlayOptions;
+use fairygui_bevy::prelude::*;
 
-runtime.store_mut().play_transition_with_options(owner, "t0", TransitionPlayOptions {
-    start_time: 0.5,
-    end_time: Some(1.5),
-    ..Default::default()
-});
+// gui: GuiMut，owner: 已就绪的根拥有者或组件视图 Entity。
+if let Some(mut transition) = gui.transition_mut(owner, "t0") {
+    transition.play(TransitionPlayOptions {
+        start_time: 0.5,
+        end_time: Some(1.5),
+        ..Default::default()
+    });
+}
 ```
 
 起点之前的属性会直接还原，历史音效与起始标签会跳过；已完成补间的结束标签仍可触发。
@@ -2212,19 +2215,40 @@ commands.entity(movie).observe(|event: On<GuiAnimationComplete>, gui: GuiQuery| 
 `advance_animation(seconds)` 按原版 DeltaTime 补偿帧数，不受 Playing 和速度影响。
 负数或非有限时长/速度、非法播放区间会忽略，帧号按资源范围夹取。
 
-过渡支持运行中按标签编辑：`set_transition_value` 使用类型化的
-`TransitionEditValue`，`set_transition_target` 修改同名起点的目标，
-`set_transition_duration` 修改同名起点的补间时长，`transition_label_time` 查询标签时间。
-取值更新所有匹配项，时长不重算导出的总时长；已创建的补间数值留到下一轮生效，
-未触发的离散动作读取新值。`set_transition_hook(..., Some(42))` 只绑定第一个匹配项，
-通过 `GuiTransitionCallback` 返回编号；`clear_transition_hooks` 清除这些用户绑定，
-原有 `GuiTransitionHook` 标签消息继续发布。过渡的 `times=0` 只播一轮，负数无限循环，
-与序列帧的循环计数规则不同。
+过渡通过 `GuiMut::transition_mut(owner, "t0")` 按名称直接编辑，拥有者和目标均使用
+ECS 实体，无需提取原生对象 ID。等待资产、模板已更换的根拥有者或不存在的动画
+返回 `None`；编辑立即修改播放器，`GuiTransitions` 和渲染属性在同步阶段刷新。
 
-`set_transition_auto_play(owner, "t0", true)` 配置进入舞台时自动播放（默认无限循环、
-无延迟），`set_transition_auto_play_with_options` 可指定次数和延迟。同一开关值不会
-覆盖原配置；在舞台上关闭自动播放不会中断当前播放。`set_root_attached(index, false)`
-撤下并隐藏界面，保留对象与实体；重新挂载时按自动播放规则启动。
+```rust,ignore
+if let Some(mut transition) = gui.transition_mut(owner, "t0") {
+    transition.set_value("move", TransitionEditValue::Pair { x: 120., y: 40. })?;
+    transition.set_duration("move", 0.5)?;
+    transition.set_target("move", Some(child))?;
+    transition.set_hook("move", Some(42))?;
+    let start_time = transition.label_time("move").unwrap();
+    transition.play(TransitionPlayOptions { start_time, ..Default::default() });
+    transition.set_paused(true);
+    transition.set_time_scale(2.);
+    transition.set_paused(false); // 继续当前播放，不会重新开始。
+}
+```
+
+`set_target` 只接受所属组件及其直接子对象，`None` 恢复为组件自身；未就绪、
+已失效或位于其他层级的目标返回 `TransitionEditError::InvalidTarget`，保留原绑定。
+`set_value` 更新所有匹配起点/终点，`set_duration` 修改同名起点的补间时长，
+不重算导出的总时长；已创建的补间数值留到下一轮生效，未触发的离散动作读取新值。
+`set_hook` 只绑定第一个匹配项，通过视图实体的 `GuiTransitionCallback` 返回编号；
+`clear_hooks` 清除这些用户绑定，原有 `GuiTransitionHook` 标签消息继续发布。
+`stop(complete, process_callback)` 可选择应用终值和发布完成回调；
+`change_play_times` 可修改当前剩余轮数而不重新播放。过渡的 `times=0` 只播一轮，
+负数无限循环，与序列帧的循环计数规则不同。
+
+`set_auto_play(true)` 配置进入舞台时自动播放（默认无限循环、无延迟），
+`set_auto_play_with_options(true, times, delay)` 可指定次数和延迟。同一开关值不会
+覆盖原配置；在舞台上关闭自动播放不会中断当前播放。
+`gui.transition(owner, "t0")` 返回的只读快照提供 `auto_play()`、`auto_play_times()`
+和 `auto_play_delay()`。`--smoke-transition-edit` 在实际窗口验证标签编辑、实体目标、
+渲染位置、暂停恢复和自动播放配置。
 
 仓库内已放了一份取自官方示例工程的资源，开箱即可运行：示例默认加载
 **`MainMenu.fui`**，从主菜单点击条目切换演示界面。仓库随附的 `Chat` 演示带一条

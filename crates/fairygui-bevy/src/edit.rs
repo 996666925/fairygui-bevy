@@ -104,7 +104,24 @@ impl std::fmt::Debug for GuiMut<'_, '_> {
         f.debug_struct("GuiMut").finish_non_exhaustive()
     }
 }
-impl GuiMut<'_, '_> {
+impl<'w, 's> GuiMut<'w, 's> {
+    /// Edit a ready named transition through ECS identities. Missing transitions,
+    /// pending assets and owners whose current template changed return None.
+    pub fn transition_mut(
+        &mut self,
+        owner: Entity,
+        name: &str,
+    ) -> Option<crate::GuiTransitionMut<'_, 'w, 's>> {
+        let object = self.object_for_entity(owner)?;
+        self.runtime.store().transition_state(object, name)?;
+        Some(crate::GuiTransitionMut {
+            runtime: &mut self.runtime,
+            resolver: &self.resolver,
+            owner: object,
+            name: name.into(),
+        })
+    }
+
     /// Live top window view, skipping menus, tooltips and modal backdrops.
     pub fn top_window(&self) -> Option<Entity> {
         self.runtime

@@ -147,6 +147,11 @@ mod text_stroke;
 pub mod tree;
 mod tree_settings;
 pub use tree_settings::GuiTreeSettings;
+mod transition_edit;
+pub use transition_edit::{
+    GuiTransitionMut, TransitionEditError, TransitionEditValue, TransitionListenerId,
+    TransitionPlayOptions,
+};
 pub mod tween;
 pub use tween::{GuiTweenComplete, GuiTweenProperty, GuiTweenTarget};
 
@@ -252,12 +257,13 @@ pub mod prelude {
         GuiSortingOrder, GuiSpace, GuiSystems, GuiText, GuiTextFormat, GuiTextInput,
         GuiTextInputSettings, GuiTextSelection, GuiTextVars, GuiTooltip, GuiTooltipError,
         GuiTooltipSettings, GuiTooltipState, GuiTooltips, GuiTransform, GuiTransitionCallback,
-        GuiTransitionComplete, GuiTransitionHook, GuiTransitionState, GuiTransitions,
-        GuiTreeContent, GuiTreeContentError, GuiTreeContentState, GuiTreeItem, GuiTreeNode,
-        GuiTreeNodeState, GuiTreeSettings, GuiTreeState, GuiTweenComplete, GuiTweenProperty,
-        GuiTweenTarget, GuiViewSize, GuiVirtualList, GuiVirtualListState, GuiWindowState,
-        GuiWorldExt, ListInteractionSettings, ListLayoutSettings, ListLayoutType,
+        GuiTransitionComplete, GuiTransitionHook, GuiTransitionMut, GuiTransitionState,
+        GuiTransitions, GuiTreeContent, GuiTreeContentError, GuiTreeContentState, GuiTreeItem,
+        GuiTreeNode, GuiTreeNodeState, GuiTreeSettings, GuiTreeState, GuiTweenComplete,
+        GuiTweenProperty, GuiTweenTarget, GuiViewSize, GuiVirtualList, GuiVirtualListState,
+        GuiWindowState, GuiWorldExt, ListInteractionSettings, ListLayoutSettings, ListLayoutType,
         ListNavigationDirection, ListSelectionMode, PopupMenuTemplates, RelationType,
+        TransitionEditError, TransitionEditValue, TransitionListenerId, TransitionPlayOptions,
         TranslationTable, TreeSettings,
     };
     pub use crate::{FairyGuiAppExt, GuiExtension, GuiExtensionError, GuiExtensionState};
