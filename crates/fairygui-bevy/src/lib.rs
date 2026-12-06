@@ -57,7 +57,8 @@ pub use animation::{GuiAnimationPlaySettings, GuiAnimationState};
 mod animation_sync;
 pub use animation_sync::GuiAnimations;
 pub use binding::{
-    GuiBinding, GuiBindingError, GuiController, GuiHandle, GuiPage, GuiTransition, GuiType,
+    GuiBinding, GuiBindingError, GuiController, GuiHandle, GuiPage, GuiTransition,
+    GuiTransitionLabel, GuiType,
 };
 pub mod backend;
 pub mod combo;
@@ -147,6 +148,8 @@ mod text_stroke;
 pub mod tree;
 mod tree_settings;
 pub use tree_settings::GuiTreeSettings;
+mod typed_transition;
+pub use typed_transition::GuiTypedTransitionMut;
 mod transition_edit;
 pub use transition_edit::{
     GuiTransitionMut, TransitionEditError, TransitionEditValue, TransitionListenerId,
@@ -260,15 +263,16 @@ pub mod prelude {
         GuiTransitionComplete, GuiTransitionHook, GuiTransitionMut, GuiTransitionState,
         GuiTransitions, GuiTreeContent, GuiTreeContentError, GuiTreeContentState, GuiTreeItem,
         GuiTreeNode, GuiTreeNodeState, GuiTreeSettings, GuiTreeState, GuiTweenComplete,
-        GuiTweenProperty, GuiTweenTarget, GuiViewSize, GuiVirtualList, GuiVirtualListState,
-        GuiWindowState, GuiWorldExt, ListInteractionSettings, ListLayoutSettings, ListLayoutType,
-        ListNavigationDirection, ListSelectionMode, PopupMenuTemplates, RelationType,
-        TransitionEditError, TransitionEditValue, TransitionListenerId, TransitionPlayOptions,
-        TranslationTable, TreeSettings,
+        GuiTweenProperty, GuiTweenTarget, GuiTypedTransitionMut, GuiViewSize, GuiVirtualList,
+        GuiVirtualListState, GuiWindowState, GuiWorldExt, ListInteractionSettings,
+        ListLayoutSettings, ListLayoutType, ListNavigationDirection, ListSelectionMode,
+        PopupMenuTemplates, RelationType, TransitionEditError, TransitionEditValue,
+        TransitionListenerId, TransitionPlayOptions, TranslationTable, TreeSettings,
     };
     pub use crate::{FairyGuiAppExt, GuiExtension, GuiExtensionError, GuiExtensionState};
     pub use crate::{
-        GuiBinding, GuiBindingError, GuiController, GuiHandle, GuiPage, GuiTransition, GuiType,
+        GuiBinding, GuiBindingError, GuiController, GuiHandle, GuiPage, GuiTransition,
+        GuiTransitionLabel, GuiType,
     };
 }
 

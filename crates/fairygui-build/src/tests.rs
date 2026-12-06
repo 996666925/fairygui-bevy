@@ -130,3 +130,40 @@ fn invalid_inputs_are_errors_and_never_replace_existing_output() {
     fs::remove_file(output).unwrap();
     fs::remove_dir(directory).unwrap();
 }
+
+#[test]
+fn exported_transition_labels_generate_distinct_enums_without_duplicate_variants() {
+    let source = Bindings::new()
+        .package(asset("Transition"))
+        .generate()
+        .unwrap();
+    syn::parse_file(&source).unwrap();
+    assert!(source.contains("pub t_t0: ::fairygui_bevy::GuiTransition<PowerUpT0Label>"));
+    assert!(source.contains("impl ::fairygui_bevy::GuiTransitionLabel for PowerUpT0Label"));
+    assert!(source.contains("Self::PlayNumNow => \"play_num_now\""));
+    let file = syn::parse_file(&source).unwrap();
+    let module = file
+        .items
+        .iter()
+        .find_map(|item| match item {
+            syn::Item::Mod(module) if module.ident == "transition" => module.content.as_ref(),
+            _ => None,
+        })
+        .unwrap();
+    let labels = module
+        .1
+        .iter()
+        .find_map(|item| match item {
+            syn::Item::Enum(labels) if labels.ident == "PowerUpT0Label" => Some(labels),
+            _ => None,
+        })
+        .unwrap();
+    let names: Vec<_> = labels
+        .variants
+        .iter()
+        .map(|variant| variant.ident.to_string())
+        .collect();
+    assert_eq!(names.iter().filter(|name| *name == "PlayNumNow").count(), 1);
+    assert!(names.iter().any(|name| name == "End"));
+    assert!(source.contains("pub enum BossT0Label"));
+}

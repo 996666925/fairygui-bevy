@@ -1,5 +1,6 @@
 //! Named transition edits through ECS entities with real rendered text.
 use super::*;
+use crate::ui::transition::{PowerUp, PowerUpT0Label as Label};
 use fairygui_bevy::{TransitionEditValue as Edit, TransitionPlayOptions};
 
 #[derive(Resource, Default)]
@@ -9,6 +10,7 @@ struct State {
     step: u8,
     owner: Option<Entity>,
     value: Option<Entity>,
+    binding: Option<PowerUp>,
     generation: u64,
 }
 pub(super) fn install(app: &mut App) {
@@ -42,7 +44,7 @@ fn drive(
             state.owner = Some(
                 commands
                     .spawn(
-                        FairyGuiRoot::new(assets.load("ui/Transition.fui"), "PowerUp")
+                        FairyGuiRoot::new(assets.load("ui/Transition.fui"), PowerUp::ITEM_NAME)
                             .with_position(Vec2::new(420., 400.)),
                     )
                     .id(),
@@ -51,21 +53,31 @@ fn drive(
         }
         1 if elapsed >= 12 && state.owner.and_then(|owner| gui.view(owner)).is_some() => {
             let owner = state.owner.unwrap();
-            let value = gui.find_by_name(owner, "value").unwrap();
+            let binding = PowerUp::bind(&gui, owner).unwrap();
+            let value = binding.value.entity();
+            state.binding = Some(binding.clone());
             state.value = Some(value);
             edit.get_mut(value).unwrap().set_text("ECS 10000");
-            let mut transition = edit.transition_mut(owner, "t0").unwrap();
+            let mut transition = state
+                .binding
+                .as_ref()
+                .unwrap()
+                .t_t0
+                .edit(&mut edit)
+                .unwrap();
             assert_eq!(
-                transition.set_value("play_num_now", Edit::Pair { x: 10., y: 20. }),
+                transition.set_value(Label::PlayNumNow, Edit::Pair { x: 10., y: 20. }),
                 Ok(2)
             );
             transition
-                .set_value("end", Edit::Pair { x: 60., y: -100. })
+                .set_value(Label::End, Edit::Pair { x: 60., y: -100. })
                 .unwrap();
-            transition.set_duration("play_num_now", 0.5).unwrap();
-            transition.set_target("play_num_now", Some(value)).unwrap();
-            transition.set_hook("play_num_now", Some(77)).unwrap();
-            let start = transition.label_time("play_num_now").unwrap() + 0.25;
+            transition.set_duration(Label::PlayNumNow, 0.5).unwrap();
+            transition
+                .set_target(Label::PlayNumNow, Some(value))
+                .unwrap();
+            transition.set_hook(Label::PlayNumNow, Some(77)).unwrap();
+            let start = transition.label_time(Label::PlayNumNow).unwrap() + 0.25;
             assert!(transition.play(TransitionPlayOptions {
                 start_time: start,
                 ..default()
@@ -100,7 +112,13 @@ fn drive(
             let snapshot = gui.transition(state.owner.unwrap(), "t0").unwrap();
             assert_eq!(snapshot.play_generation(), state.generation);
             assert_eq!(snapshot.time_scale(), 2.);
-            let mut transition = edit.transition_mut(state.owner.unwrap(), "t0").unwrap();
+            let mut transition = state
+                .binding
+                .as_ref()
+                .unwrap()
+                .t_t0
+                .edit(&mut edit)
+                .unwrap();
             assert!(transition.stop(false, false));
             assert_eq!(
                 transition.set_auto_play_with_options(true, 1, 0.2),
@@ -118,7 +136,7 @@ fn drive(
             assert_eq!(transition.set_auto_play(false), Ok(true));
             assert!(transition.stop(false, false));
             println!(
-                "demo smoke PASSED: ECS named transition edits, rendered values and duration, entity target, pause and resume without replay, autoplay configuration snapshots"
+                "demo smoke PASSED: generated typed transition label edits, rendered values and duration, entity target, pause and resume without replay, autoplay configuration snapshots"
             );
             exit.write(AppExit::Success);
             next = true;

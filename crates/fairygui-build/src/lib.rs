@@ -321,11 +321,46 @@ fn emit_component(
         .unwrap();
     }
     for transition in &component.transitions {
-        let field = field_names.take(&format!("t_{}", snake(transition)));
-        writeln!(fields, "pub {field}: ::fairygui_bevy::GuiTransition,").unwrap();
+        let field = field_names.take(&format!("t_{}", snake(&transition.name)));
+        let label_type = extra_types.take(&format!("{name}{}Label", pascal(&transition.name)));
+        let mut variant_names = Names::default();
+        let variants: Vec<_> = transition
+            .labels
+            .iter()
+            .map(|label| variant_names.take(&pascal(label)))
+            .collect();
+        writeln!(
+            out,
+            "#[derive(Debug, Clone, Copy, PartialEq, Eq)]\npub enum {label_type} {{ {} }}",
+            variants.join(",")
+        )
+        .unwrap();
+        writeln!(out, "impl ::fairygui_bevy::GuiTransitionLabel for {label_type} {{\nfn name(self) -> &'static str {{ match self {{").unwrap();
+        for (variant, label) in variants.iter().zip(&transition.labels) {
+            writeln!(out, "Self::{variant} => {label:?},").unwrap();
+        }
+        writeln!(
+            out,
+            "}} }}\nfn from_name(name: &str) -> ::core::option::Option<Self> {{ match name {{"
+        )
+        .unwrap();
+        for (variant, label) in variants.iter().zip(&transition.labels) {
+            writeln!(
+                out,
+                "{label:?} => ::core::option::Option::Some(Self::{variant}),"
+            )
+            .unwrap();
+        }
+        writeln!(out, "_ => ::core::option::Option::None, }} }} }}").unwrap();
+        writeln!(
+            fields,
+            "pub {field}: ::fairygui_bevy::GuiTransition<{label_type}>,"
+        )
+        .unwrap();
         writeln!(
             values,
-            "{field}: ::fairygui_bevy::GuiTransition::new(gui, root.entity(), {transition:?})?,"
+            "{field}: ::fairygui_bevy::GuiTransition::new(gui, root.entity(), {:?})?,",
+            transition.name
         )
         .unwrap();
     }

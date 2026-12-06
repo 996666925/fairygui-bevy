@@ -227,12 +227,20 @@ impl<P: GuiPage> GuiController<P> {
     }
 }
 
+/// Labels exported by one transition. Generated enums are specific to their
+/// component and transition, so another transition's labels cannot be passed.
+pub trait GuiTransitionLabel: Copy + std::fmt::Debug + Send + Sync + 'static {
+    fn name(self) -> &'static str;
+    fn from_name(name: &str) -> Option<Self>;
+}
+
 #[derive(Debug, Clone, Copy)]
-pub struct GuiTransition {
+pub struct GuiTransition<L: GuiTransitionLabel> {
     entity: Entity,
     name: &'static str,
+    marker: PhantomData<fn() -> L>,
 }
-impl GuiTransition {
+impl<L: GuiTransitionLabel> GuiTransition<L> {
     pub fn new(
         gui: &GuiQuery,
         entity: Entity,
@@ -241,7 +249,11 @@ impl GuiTransition {
         let entity = gui.view(entity).ok_or(GuiBindingError::NotReady(entity))?;
         gui.transition(entity, name)
             .ok_or(GuiBindingError::MissingTransition { entity, name })?;
-        Ok(Self { entity, name })
+        Ok(Self {
+            entity,
+            name,
+            marker: PhantomData,
+        })
     }
     pub fn entity(self) -> Entity {
         self.entity
@@ -252,12 +264,29 @@ impl GuiTransition {
     pub fn state<'a>(&self, gui: &'a GuiQuery) -> Option<&'a GuiTransitionState> {
         gui.transition(self.entity, self.name)
     }
+    /// Borrow the bound transition for immediate edits using its generated labels.
+    pub fn edit<'a, 'w, 's>(
+        self,
+        gui: &'a mut GuiMut<'w, 's>,
+    ) -> Option<crate::GuiTypedTransitionMut<'a, 'w, 's, L>> {
+        Some(crate::GuiTypedTransitionMut::new(
+            gui.transition_mut(self.entity, self.name)?,
+        ))
+    }
     pub fn play(self, gui: &mut GuiMut, times: i32) -> bool {
-        let Some(mut object) = gui.get_mut(self.entity) else {
-            return false;
-        };
-        object.play_transition(self.name, times);
-        true
+        self.edit(gui).is_some_and(|mut transition| {
+            transition.play(crate::TransitionPlayOptions {
+                times,
+                ..Default::default()
+            })
+        })
+    }
+    /// Decode only notifications from this bound view and named transition.
+    /// The event's at_end field still distinguishes shared start/end labels.
+    pub fn label(self, event: &crate::GuiTransitionHook) -> Option<L> {
+        (event.entity == self.entity && event.hook.transition == self.name)
+            .then(|| L::from_name(&event.hook.label))
+            .flatten()
     }
 }
 

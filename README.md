@@ -78,8 +78,30 @@ let template = ui::basics::WindowA::ITEM_NAME;
 子控件使用 `GuiHandle<T>`，字段名来自编辑器；导出子组件的 `T` 是对应生成类型，
 内联控件使用 `binding::kind` 中的控件标记。控制器字段以 `c_` 开头，
 页面生成为每个控制器独立的枚举，通过 `GuiController::select` 修改
-`Query<&mut GuiControllers>`；过渡字段以 `t_` 开头，可通过句柄 `play` 播放。
+`Query<&mut GuiControllers>`；过渡字段以 `t_` 开头，可通过句柄 `play` 播放，
+或通过 `edit` 按生成的标签枚举修改。每个组件的每个过渡拥有独立的标签类型，
+包含非空起点与终点标签；重复标签合并为一个枚举值，保留原版批量编辑语义。
 也可以用 `register_gui_extension::<ui::basics::DemoWindow>()` 自动把绑定挂在控件视图上。
+
+将 `Transition.fui` 加入生成列表后，可以完全通过生成的符号编辑过渡：
+
+```rust,ignore
+use ui::transition::{PowerUp, PowerUpT0Label as Label};
+
+let power = PowerUp::bind(&gui, owner)?;
+if let Some(mut transition) = power.t_t0.edit(&mut edit) {
+    transition.set_value(Label::PlayNumNow, TransitionEditValue::Pair { x: 10., y: 20. })?;
+    transition.set_duration(Label::PlayNumNow, 0.5)?;
+    transition.set_target(Label::PlayNumNow, Some(power.value.entity()))?;
+    transition.set_hook(Label::PlayNumNow, Some(42))?;
+    transition.play(TransitionPlayOptions::default());
+}
+```
+
+其他动画的标签类型无法传给这个编辑器。标签通知也可通过 `power.t_t0.label(&event)`
+转换为同一个枚举；只接受该视图和该动画的事件，其他通知返回 `None`。
+例如比较 `Some(Label::PlayNumNow)` 并结合 `event.hook.at_end` 区分起点和终点。
+界面销毁、替换或动画被移除后，旧句柄的 `edit` 返回 `None`，`play` 返回 `false`。
 
 生成器处理关键字、数字、符号、Unicode 和归一化后的重名，保留原始资源名用于绑定。
 重复的原始子控件/控制器名会明确报错。跨包子组件需要一起配置 `.package(...)`。

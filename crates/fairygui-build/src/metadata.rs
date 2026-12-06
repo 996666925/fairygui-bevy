@@ -16,11 +16,16 @@ pub(crate) struct Controller {
     pub name: String,
     pub pages: Vec<(String, String)>,
 }
+#[derive(Debug)]
+pub(crate) struct Transition {
+    pub name: String,
+    pub labels: Vec<String>,
+}
 #[derive(Debug, Default)]
 pub(crate) struct Component {
     pub children: Vec<Child>,
     pub controllers: Vec<Controller>,
-    pub transitions: Vec<String>,
+    pub transitions: Vec<Transition>,
 }
 
 fn record<'a>(buffer: &mut ByteBuffer<'a>) -> Result<ByteBuffer<'a>> {
@@ -101,18 +106,67 @@ pub(crate) fn parse(package: &FuiPackage, item: &PackageItem) -> Result<Componen
     names.clear();
     if buffer.seek(0, 5)? {
         for _ in 0..count(&mut buffer)? {
-            let mut transition = record(&mut buffer)?;
-            let name = transition.read_s(table)?.unwrap_or_default();
-            unique(&mut names, &name, "transition")?;
-            component.transitions.push(name);
+            let mut data = record(&mut buffer)?;
+            let mut transition = fairygui_core::transition::Transition::default();
+            transition.setup(&mut data, table)?;
+            unique(&mut names, &transition.name, "transition")?;
+            component.transitions.push(transition_metadata(&transition));
         }
     }
     Ok(component)
 }
 
+fn transition_metadata(source: &fairygui_core::transition::Transition) -> Transition {
+    let mut labels = Vec::new();
+    let mut seen = BTreeSet::new();
+    for item in &source.items {
+        for label in item.label.iter().chain(
+            item.tween
+                .iter()
+                .filter_map(|tween| tween.end_label.as_ref()),
+        ) {
+            // Empty labels are not dispatched by FairyGUI. Repeated labels are
+            // intentional: edits apply to every matching action, so emit one variant.
+            if !label.is_empty() && seen.insert(label.clone()) {
+                labels.push(label.clone());
+            }
+        }
+    }
+    Transition {
+        name: source.name.clone(),
+        labels,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn transition_labels_include_endpoints_and_preserve_first_seen_order() {
+        use fairygui_core::transition::{ActionType, TransitionItem, TransitionValue, TweenConfig};
+        let item = |start: &str, end: &str| TransitionItem {
+            action: ActionType::Xy,
+            time: 0.,
+            target_index: -1,
+            label: Some(start.into()),
+            value: TransitionValue::None,
+            tween: Some(TweenConfig {
+                duration: 1.,
+                ease_type: 0,
+                repeat: 0,
+                yoyo: false,
+                end_label: Some(end.into()),
+                path: None,
+                start_value: TransitionValue::None,
+                end_value: TransitionValue::None,
+            }),
+        };
+        let mut source = fairygui_core::transition::Transition::default();
+        source.name = "t0".into();
+        source.items = vec![item("move", "end"), item("move", "other"), item("", "end")];
+        let metadata = transition_metadata(&source);
+        assert_eq!(metadata.labels, ["move", "end", "other"]);
+    }
     #[test]
     fn malformed_record_lengths_cannot_read_into_the_next_exported_record() {
         for bytes in [&[255, 255][..], &[0, 5, 0][..]] {

@@ -222,3 +222,178 @@ fn generated_controller_pages_edit_ecs_and_transitions_play_without_string_looku
             .play(&mut edit.get_mut(app.world_mut()).unwrap(), 1)
     );
 }
+
+#[test]
+fn generated_transition_labels_edit_live_playback_and_decode_only_their_events() {
+    use crate::ui::transition::{PowerUp, PowerUpT0Label as Label};
+    let (mut app, _) = fixture();
+    app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+        std::time::Duration::from_millis(100),
+    ));
+    let package = fairygui_bevy::core::FuiPackage::parse(
+        "Transition",
+        include_bytes!("../assets/ui/Transition.fui"),
+    )
+    .unwrap();
+    let asset = app
+        .world_mut()
+        .resource_mut::<Assets<FuiAsset>>()
+        .add(FuiAsset {
+            package,
+            res_key: "ui/Transition".into(),
+        });
+    let owner = app
+        .world_mut()
+        .spawn(FairyGuiRoot::new(asset, PowerUp::ITEM_NAME))
+        .id();
+    app.update();
+    let mut query = SystemState::<GuiQuery>::new(app.world_mut());
+    let binding = PowerUp::bind(&query.get(app.world()).unwrap(), owner).unwrap();
+    let mut edit = SystemState::<GuiMut>::new(app.world_mut());
+    {
+        let mut gui = edit.get_mut(app.world_mut()).unwrap();
+        let mut transition = binding.t_t0.edit(&mut gui).unwrap();
+        assert_eq!(
+            transition.set_value(
+                Label::PlayNumNow,
+                TransitionEditValue::Pair { x: 10., y: 20. }
+            ),
+            Ok(2)
+        );
+        transition
+            .set_value(Label::End, TransitionEditValue::Pair { x: 60., y: -100. })
+            .unwrap();
+        transition.set_duration(Label::PlayNumNow, 0.5).unwrap();
+        transition
+            .set_target(Label::PlayNumNow, Some(binding.value.entity()))
+            .unwrap();
+        let start_time = transition.label_time(Label::PlayNumNow).unwrap() + 0.25;
+        assert!(transition.play(TransitionPlayOptions {
+            start_time,
+            ..default()
+        }));
+        assert!(transition.set_paused(true));
+    }
+    edit.apply(app.world_mut());
+    app.update();
+    assert_eq!(
+        app.world()
+            .get::<GuiTransform>(binding.value.entity())
+            .unwrap()
+            .position(),
+        Vec2::new(38., 20.)
+    );
+    assert!(
+        binding
+            .t_t0
+            .state(&query.get(app.world()).unwrap())
+            .unwrap()
+            .is_paused()
+    );
+    {
+        let mut gui = edit.get_mut(app.world_mut()).unwrap();
+        let mut transition = binding.t_t0.edit(&mut gui).unwrap();
+        transition.set_hook(Label::PlayNumNow, Some(42)).unwrap();
+        assert!(transition.play(default()));
+    }
+    edit.apply(app.world_mut());
+    let mut hooks = Vec::new();
+    let mut callbacks = Vec::new();
+    for _ in 0..80 {
+        app.update();
+        hooks.extend(
+            app.world_mut()
+                .resource_mut::<Messages<GuiTransitionHook>>()
+                .drain(),
+        );
+        callbacks.extend(
+            app.world_mut()
+                .resource_mut::<Messages<GuiTransitionCallback>>()
+                .drain(),
+        );
+    }
+    assert_eq!(
+        callbacks
+            .iter()
+            .filter(|event| event.callback.listener == 42)
+            .count(),
+        1
+    );
+    let start = hooks
+        .iter()
+        .find(|event| binding.t_t0.label(event) == Some(Label::PlayNumNow) && !event.hook.at_end)
+        .unwrap();
+    assert!(
+        hooks
+            .iter()
+            .any(|event| binding.t_t0.label(event) == Some(Label::End) && event.hook.at_end)
+    );
+    assert_eq!(Label::from_name("play_num_now"), Some(Label::PlayNumNow));
+    assert_eq!(Label::End.name(), "end");
+    let mut wrong = start.clone();
+    wrong.entity = Entity::PLACEHOLDER;
+    assert_eq!(binding.t_t0.label(&wrong), None);
+    wrong = start.clone();
+    wrong.hook.transition = "other".into();
+    assert_eq!(binding.t_t0.label(&wrong), None);
+    wrong = start.clone();
+    wrong.hook.label = "missing".into();
+    assert_eq!(binding.t_t0.label(&wrong), None);
+    app.world_mut().despawn(owner);
+    app.update();
+    let mut gui = edit.get_mut(app.world_mut()).unwrap();
+    assert!(binding.t_t0.edit(&mut gui).is_none());
+    assert!(!binding.t_t0.play(&mut gui, 1));
+}
+
+#[test]
+fn generated_transition_play_checks_live_animation_instead_of_a_stale_ecs_snapshot() {
+    let (mut app, _) = fixture();
+    let package = fairygui_bevy::core::FuiPackage::parse(
+        "PullToRefresh",
+        include_bytes!("../assets/ui/PullToRefresh.fui"),
+    )
+    .unwrap();
+    let asset = app
+        .world_mut()
+        .resource_mut::<Assets<FuiAsset>>()
+        .add(FuiAsset {
+            package,
+            res_key: "ui/PullToRefresh".into(),
+        });
+    let owner = app
+        .world_mut()
+        .spawn(FairyGuiRoot::new(asset, pull_to_refresh::Header::ITEM_NAME))
+        .id();
+    app.update();
+    let mut query = SystemState::<GuiQuery>::new(app.world_mut());
+    let binding = pull_to_refresh::Header::bind(&query.get(app.world()).unwrap(), owner).unwrap();
+    let snapshot = app
+        .world()
+        .get::<GuiTransitions>(binding.root.entity())
+        .unwrap()
+        .clone();
+    let blank = app
+        .world_mut()
+        .spawn(FairyGuiRoot::from_type(
+            fairygui_bevy::core::package::ObjectType::Component,
+        ))
+        .id();
+    app.update();
+    let blank_view = app.world().get::<GuiRootView>(blank).unwrap().0;
+    // A published snapshot is not authoritative for immediate edits: even if
+    // it still advertises t0, the native component must own that transition.
+    app.world_mut().entity_mut(blank_view).insert(snapshot);
+    let stale = GuiTransition::<pull_to_refresh::HeaderT0Label>::new(
+        &query.get(app.world()).unwrap(),
+        blank_view,
+        binding.t_t0.name(),
+    )
+    .unwrap();
+    assert!(stale.state(&query.get(app.world()).unwrap()).is_some());
+    let mut edit = SystemState::<GuiMut>::new(app.world_mut());
+    let mut gui = edit.get_mut(app.world_mut()).unwrap();
+    assert!(gui.get_mut(blank_view).is_some());
+    assert!(stale.edit(&mut gui).is_none());
+    assert!(!stale.play(&mut gui, 1));
+}
