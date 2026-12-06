@@ -68,7 +68,7 @@ impl GuiObjectDrag<'_, '_> {
             return false;
         };
         let Some(motion) = ObjectDrag::begin(
-            self.runtime.store(),
+            self.runtime.store_mut(),
             owner,
             Point::new(position.x, position.y),
         ) else {

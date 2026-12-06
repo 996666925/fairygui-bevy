@@ -187,13 +187,54 @@ fn drive(
             assert!(seen.moves >= 2);
             assert_eq!(seen.ends, 1);
             assert!(!access.p1().is_dragging(state.control.unwrap()));
-            commands.entity(state.owner.unwrap()).despawn();
+            let control = state.control.unwrap();
+            state.origin = gui.transform(control).unwrap().position;
+            state.rendered_origin = nodes.get(control).unwrap().1.transform_point2(Vec2::ZERO);
+            assert!(access.p1().start(control, None));
             next = true;
         }
         9 if elapsed > 4 => {
+            let edited = state.origin + Vec2::new(40., 20.);
+            access
+                .p0()
+                .get_mut(state.control.unwrap())
+                .unwrap()
+                .set_position(edited);
+            next = true;
+        }
+        10 if elapsed > 4 => {
+            assert_eq!(
+                gui.transform(state.control.unwrap()).unwrap().position,
+                state.origin + Vec2::new(40., 20.)
+            );
+            *state.cursor.as_mut().unwrap() += Vec2::splat(10.);
+            next = true;
+        }
+        11 if elapsed > 6 => {
+            let control = state.control.unwrap();
+            assert_eq!(
+                gui.transform(control).unwrap().position,
+                state.origin + Vec2::new(50., 30.)
+            );
+            let scale = access.p2().single().unwrap().1.scale_factor();
+            let rendered = nodes.get(control).unwrap().1.transform_point2(Vec2::ZERO);
+            assert!((rendered - state.rendered_origin - Vec2::new(50., 30.) * scale).length() < 1.);
+            commands
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk("target/fairygui-object-drag-edited.png"));
+            assert!(access.p1().stop(control));
+            next = true;
+        }
+        12 if elapsed > 4 => {
+            assert_eq!(seen.starts, 0);
+            assert_eq!(seen.ends, 1);
+            commands.entity(state.owner.unwrap()).despawn();
+            next = true;
+        }
+        13 if elapsed > 4 => {
             assert!(gui.view(state.owner.unwrap()).is_none());
             println!(
-                "demo smoke PASSED: explicit object drag without GuiDraggable, Bevy layout movement, input ownership, silent stop, mouse release and cleanup"
+                "demo smoke PASSED: explicit object drag without GuiDraggable, Bevy layout movement, live position edits, input ownership, silent stop, mouse release and cleanup"
             );
             exit.write(AppExit::Success);
             next = true;

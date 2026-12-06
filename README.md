@@ -753,6 +753,8 @@ commands.entity(bounded).insert(GuiDraggable {
 标题区域的 `GuiDragStart` 中调用 `GuiObjectDrag::stop(window)` 取消。窗口视图发出
 `GuiDragMove` / `GuiDragEnd`；`GuiWindowState` 和 `GuiObjectDragState` 同步反映拖动状态。
 `GuiObjectDrag::stop(window)` 可以停止等待阈值或正在进行的标题栏拖动。
+拖动期间通过 `GuiTransform.position` 或 `GuiMut` 修改位置，会立即更新拖动参考矩形；
+后续移动使用新矩形和自起拖以来的指针位移。拖动本身写入的位置不会重复累加到参考矩形。
 
 主动拖动控件本体使用 `GuiObjectDrag`，接受控件视图、根拥有者和窗口拥有者，
 无需预先挂载 `GuiDraggable`，也不要求先按住该控件：

@@ -15,10 +15,10 @@ pub struct ObjectDrag {
     owner: GObjectId,
     parent: Option<GObjectId>,
     pointer_start: Point,
-    global_rect: Rect,
+    global_rect: std::sync::Arc<std::sync::Mutex<Rect>>,
 }
 impl ObjectDrag {
-    pub fn begin(store: &ObjectStore, owner: GObjectId, pointer: Point) -> Option<Self> {
+    pub fn begin(store: &mut ObjectStore, owner: GObjectId, pointer: Point) -> Option<Self> {
         if !pointer.x.is_finite() || !pointer.y.is_finite() {
             return None;
         }
@@ -27,12 +27,14 @@ impl ObjectDrag {
         if let Some(parent) = parent {
             store.global_to_local(parent, pointer)?;
         }
+        let rect = store
+            .local_to_global_rect(owner, Rect::new(0., 0., object.width(), object.height()))?;
+        let global_rect = store.track_object_drag(owner, rect);
         Some(Self {
             owner,
             parent,
             pointer_start: pointer,
-            global_rect: store
-                .local_to_global_rect(owner, Rect::new(0., 0., object.width(), object.height()))?,
+            global_rect,
         })
     }
     pub fn parent(&self) -> Option<GObjectId> {
@@ -56,8 +58,12 @@ impl ObjectDrag {
         {
             return false;
         }
-        let mut x = pointer.x - self.pointer_start.x + self.global_rect.x;
-        let mut y = pointer.y - self.pointer_start.y + self.global_rect.y;
+        let rect = *self
+            .global_rect
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut x = pointer.x - self.pointer_start.x + rect.x;
+        let mut y = pointer.y - self.pointer_start.y + rect.y;
         if let Some(bounds) = bounds {
             let bounds = if let Some(stage) = stage {
                 let Some(bounds) = store.local_to_global_rect(stage, bounds) else {
@@ -75,13 +81,13 @@ impl ObjectDrag {
             }
             if x < bounds.x {
                 x = bounds.x;
-            } else if x + self.global_rect.width > bounds.right() {
-                x = (bounds.right() - self.global_rect.width).max(bounds.x);
+            } else if x + rect.width > bounds.right() {
+                x = (bounds.right() - rect.width).max(bounds.x);
             }
             if y < bounds.y {
                 y = bounds.y;
-            } else if y + self.global_rect.height > bounds.bottom() {
-                y = (bounds.bottom() - self.global_rect.height).max(bounds.y);
+            } else if y + rect.height > bounds.bottom() {
+                y = (bounds.bottom() - rect.height).max(bounds.y);
             }
         }
         let local = match self.parent {
@@ -94,7 +100,7 @@ impl ObjectDrag {
             None => Point::new(x, y),
         };
         // Math.round(-0.5) is zero, unlike Rust's round-away-from-zero.
-        store.set_xy(self.owner, (local.x + 0.5).floor(), (local.y + 0.5).floor());
+        store.set_xy_in_object_drag(self.owner, (local.x + 0.5).floor(), (local.y + 0.5).floor());
         true
     }
 }
@@ -243,7 +249,7 @@ mod tests {
         let owner = store.create(ObjectType::Component);
         store.set_xy(owner, 30., 40.);
         store.set_size(owner, 20., 30.);
-        let drag = ObjectDrag::begin(&store, owner, Point::new(100., 100.)).unwrap();
+        let drag = ObjectDrag::begin(&mut store, owner, Point::new(100., 100.)).unwrap();
         assert_eq!(drag.parent(), None);
         assert!(drag.update(&mut store, Point::new(120.4, 129.5), None, None));
         assert_eq!(
@@ -278,7 +284,7 @@ mod tests {
         store.set_parent(owner, Some(parent));
         store.set_size(owner, 20., 30.);
         store.set_xy(owner, 10., 20.);
-        let drag = ObjectDrag::begin(&store, owner, Point::new(120., 130.)).unwrap();
+        let drag = ObjectDrag::begin(&mut store, owner, Point::new(120., 130.)).unwrap();
         assert!(drag.update(&mut store, Point::new(120., 130.), None, None));
         assert_eq!(
             store.object(owner).unwrap().position(),
@@ -327,7 +333,7 @@ mod tests {
         );
         let origin = store.local_to_global(owner, Point::ZERO).unwrap();
         assert_eq!(rect.position(), origin);
-        let drag = ObjectDrag::begin(&store, owner, global).unwrap();
+        let drag = ObjectDrag::begin(&mut store, owner, global).unwrap();
         let desired = store.local_to_global(parent, Point::new(30., 45.)).unwrap();
         assert!(drag.update(
             &mut store,
@@ -345,6 +351,66 @@ mod tests {
         store.set_scale(parent, 0., 1.);
         assert!(store.global_to_local(parent, global).is_none());
         assert!(!drag.update(&mut store, global, None, None));
+    }
+
+    #[test]
+    fn external_position_writes_refresh_drag_origin_without_accumulating_pointer_motion() {
+        let mut store = ObjectStore::new();
+        let owner = store.create(ObjectType::Component);
+        store.set_size(owner, 20., 30.);
+        let drag = ObjectDrag::begin(&mut store, owner, Point::new(10., 10.)).unwrap();
+        assert!(drag.update(&mut store, Point::new(20., 20.), None, None));
+        assert_eq!(store.position_of(owner), Some(Point::new(10., 10.)));
+        store.set_xy(owner, 100., 200.);
+        assert!(drag.update(&mut store, Point::new(30., 35.), None, None));
+        assert_eq!(store.position_of(owner), Some(Point::new(120., 225.)));
+        assert!(drag.update(&mut store, Point::new(40., 45.), None, None));
+        assert_eq!(store.position_of(owner), Some(Point::new(130., 235.)));
+    }
+
+    #[test]
+    fn position_write_captures_parent_transform_before_a_later_parent_edit() {
+        let mut store = ObjectStore::new();
+        let parent = store.create(ObjectType::Component);
+        let owner = store.create(ObjectType::Component);
+        store.set_parent(owner, Some(parent));
+        store.set_xy(owner, 10., 10.);
+        let drag = ObjectDrag::begin(&mut store, owner, Point::ZERO).unwrap();
+        assert!(drag.update(&mut store, Point::new(10., 10.), None, None));
+        store.set_scale(parent, 2., 2.);
+        store.set_xy(owner, 30., 30.); // Capture global (60, 60) now.
+        store.set_scale(parent, 4., 4.);
+        assert!(drag.update(&mut store, Point::new(20., 20.), None, None));
+        assert_eq!(store.position_of(owner), Some(Point::new(20., 20.)));
+    }
+
+    #[test]
+    fn unchanged_position_write_does_not_refresh_the_drag_snapshot() {
+        let mut store = ObjectStore::new();
+        let parent = store.create(ObjectType::Component);
+        let owner = store.create(ObjectType::Component);
+        store.set_parent(owner, Some(parent));
+        store.set_xy(owner, 10., 10.);
+        let drag = ObjectDrag::begin(&mut store, owner, Point::ZERO).unwrap();
+        store.set_scale(parent, 2., 2.);
+        store.set_xy(owner, 10., 10.);
+        assert!(drag.update(&mut store, Point::new(20., 20.), None, None));
+        assert_eq!(store.position_of(owner), Some(Point::new(15., 15.)));
+    }
+
+    #[test]
+    fn size_changes_refresh_drag_bounds_only_when_position_changes() {
+        let mut store = ObjectStore::new();
+        let owner = store.create(ObjectType::Component);
+        store.set_size(owner, 10., 10.);
+        let drag = ObjectDrag::begin(&mut store, owner, Point::ZERO).unwrap();
+        let bounds = Some(Rect::new(0., 0., 100., 100.));
+        store.set_size(owner, 30., 30.);
+        assert!(drag.update(&mut store, Point::new(100., 100.), bounds, None));
+        assert_eq!(store.position_of(owner), Some(Point::new(90., 90.)));
+        store.set_xy(owner, 50., 50.);
+        assert!(drag.update(&mut store, Point::new(100., 100.), bounds, None));
+        assert_eq!(store.position_of(owner), Some(Point::new(70., 70.)));
     }
 
     fn setup() -> (ObjectStore, GObjectId, DragDrop) {

@@ -382,7 +382,7 @@ impl Gesture {
                 let newly_started = motion.is_none();
                 if newly_started {
                     *motion = fairygui_core::drag_drop::ObjectDrag::begin(
-                        runtime.store(),
+                        runtime.store_mut(),
                         *owner,
                         Point::new(cursor.x, cursor.y),
                     );
@@ -509,7 +509,7 @@ impl Gesture {
                 let newly_started = motion.is_none();
                 if newly_started {
                     *motion = fairygui_core::drag_drop::ObjectDrag::begin(
-                        runtime.store(),
+                        runtime.store_mut(),
                         *owner,
                         Point::new(cursor.x, cursor.y),
                     );

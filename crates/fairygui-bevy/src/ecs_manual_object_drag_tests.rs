@@ -1,4 +1,7 @@
 use super::*;
+
+#[path = "ecs_drag_position_tests.rs"]
+mod position;
 use crate::{GuiInputState, GuiObjectDrag, GuiPointerId};
 use bevy::ecs::system::RunSystemOnce;
 

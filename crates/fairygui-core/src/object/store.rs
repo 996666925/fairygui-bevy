@@ -17,6 +17,8 @@ use crate::package::ObjectType;
 
 #[path = "display.rs"]
 mod display;
+#[path = "object_drag.rs"]
+mod object_drag;
 pub use display::DisplayLockToken;
 #[path = "child_order.rs"]
 mod child_order;
@@ -222,6 +224,9 @@ pub struct ObjectStore {
     combo_box_defaults: crate::widget::ComboBoxDefaults,
     objects: slotmap::SlotMap<GObjectId, GObject>,
     dirty_ids: HashSet<GObjectId>,
+    object_drag_rects:
+        std::collections::HashMap<GObjectId, std::sync::Weak<std::sync::Mutex<crate::geom::Rect>>>,
+    updating_object_drag: bool,
     list_bounds: std::collections::HashMap<GObjectId, Size>,
     list_alignments: std::collections::HashMap<GObjectId, Point>,
     visible_content_origins: std::collections::HashMap<GObjectId, Point>,
@@ -459,6 +464,7 @@ impl ObjectStore {
         }
 
         for &child in &removed {
+            self.object_drag_rects.remove(&child);
             self.progress_bars.remove(&child);
             self.slider_bars.remove(&child);
             self.animation_commands.remove(&child);
@@ -786,6 +792,7 @@ impl ObjectStore {
             self.move_group_members(id, delta);
             self.update_gear_state(id, crate::widget::GearKind::Xy);
             self.apply_sibling_position_relations(id, delta.x, delta.y);
+            self.refresh_object_drag_rect(id);
         }
     }
 

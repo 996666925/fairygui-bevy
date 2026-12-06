@@ -328,3 +328,32 @@ fn drag_start_observer_can_cancel_window_before_any_drag_move() {
         assert!(app.world().get::<GuiObjectDragState>(owner).is_none());
     }
 }
+
+#[test]
+fn window_component_position_edit_updates_the_active_title_drag_origin() {
+    for touch in [false, true] {
+        let (mut app, window, owner, _, area) = setup();
+        press(&mut app, window, area, touch, false);
+        move_pointer(&mut app, window, touch, Vec2::splat(40.));
+        move_pointer(&mut app, window, touch, Vec2::splat(50.));
+        let edited = position(&app, owner) + Vec2::new(100., 200.);
+        let view = app.world().get::<GuiWindowState>(owner).unwrap().view();
+        app.world_mut()
+            .get_mut::<GuiTransform>(view)
+            .unwrap()
+            .position = edited;
+        app.update();
+        assert_eq!(position(&app, owner), edited);
+        move_pointer(&mut app, window, touch, Vec2::splat(60.));
+        assert_eq!(position(&app, owner), edited + Vec2::splat(20.));
+        move_pointer(&mut app, window, touch, Vec2::splat(70.));
+        assert_eq!(position(&app, owner), edited + Vec2::splat(30.));
+        assert!(
+            app.world()
+                .get::<GuiWindowState>(owner)
+                .unwrap()
+                .is_dragging()
+        );
+        release(&mut app, window, touch);
+    }
+}
