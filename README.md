@@ -1769,6 +1769,20 @@ fn toggle_inventory(_: On<GuiClick>, mut gui: GuiMut, inventory: Single<Entity, 
 显示时只修正完全移出舞台的坐标，部分露出及刚好位于边界的窗口保留位置；判断使用未缩放宽高。
 重复显示保持对象、视图和模态等待状态，仅隐藏后重新显示时触发新的 `GuiWindowShown`。
 
+模态窗口会在其下方显示一个覆盖舞台的半透明遮罩；多个模态窗口共用同一遮罩，
+它随最上层模态窗口调整位置，最后一个模态窗口隐藏后撤下并保留供下次复用。
+舞台尺寸变化时遮罩同步伸缩，菜单和下拉框不把遮罩计入自己的弹层栈。
+创建舞台前可通过 `GuiConfig.root.modal_layer_color` 设置默认色；默认值为
+`rgba(33, 33, 33, 0.2)`。已有遮罩的颜色可以直接通过 ECS 修改：
+
+```rust,ignore
+fn tint_modal_layer(mut layers: Query<&mut GuiGraph, With<GuiModalLayer>>) {
+    for mut layer in &mut layers {
+        layer.fill_color = Color::srgba(0.1, 0.15, 0.25, 0.4);
+    }
+}
+```
+
 `GuiWindowState` 在拥有者和根视图上提供显示、模态、拖动状态及窗框/内容/关闭按钮
 实体，也可通过 `gui.window(entity)` 查询。窗口拥有者支持 `GuiQuery` 的层级和属性
 查询。原生关闭按钮会隐藏 ECS 窗口，并把组件的 `visible` 更新为 false；再次显示

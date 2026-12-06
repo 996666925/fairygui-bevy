@@ -61,6 +61,11 @@ impl FairyGuiWindow {
     }
 }
 
+/// The retained native backdrop beneath modal windows. Query GuiGraph with
+/// this marker to edit its fill color without replacing the layer or windows.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GuiModalLayer;
+
 /// Snapshot on the owner and window view, refreshed before Publish and at Sync end.
 #[derive(Component, Debug, Clone, PartialEq, Eq)]
 pub struct GuiWindowState {
@@ -344,7 +349,7 @@ pub(crate) fn sync_ecs_windows(
                 if binding.source.modal != source.modal {
                     let runtime = &mut *runtime;
                     if let Some(root) = runtime.root.as_mut() {
-                        runtime.windows[index].set_modal(root, source.modal);
+                        runtime.windows[index].set_modal(&mut runtime.store, root, source.modal);
                     }
                 }
                 runtime.windows[index].set_draggable(source.draggable);
@@ -478,5 +483,20 @@ pub(crate) fn raise_on_mouse_down(
             .is_some_and(|window| window.bring_to_front_on_click())
     {
         runtime.bring_window_to_front(index);
+    }
+}
+
+/// Synchronize after model edits and before pending views are materialized, so
+/// a newly shown modal window and its backdrop appear in the same frame.
+pub(crate) fn sync_modal_layer(mut runtime: NonSendMut<GuiRuntime>) {
+    let runtime = &mut *runtime;
+    if let Some(root) = runtime.root.as_mut() {
+        root.sync_modal_layer(&mut runtime.store);
+        if let Some(layer) = root.modal_layer()
+            && runtime.store.contains(layer)
+            && !runtime.entities.contains_key(&layer)
+        {
+            runtime.queue_spawn(layer);
+        }
     }
 }

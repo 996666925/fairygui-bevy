@@ -11,6 +11,7 @@ struct State {
     views: Vec<Entity>,
     cursor: Option<Vec2>,
     initial: Vec2,
+    backdrop: Option<Entity>,
 }
 pub(super) fn install(app: &mut App) {
     app.init_resource::<State>().add_systems(
@@ -42,6 +43,7 @@ fn drive(
     gui: GuiQuery,
     states: Query<&GuiWindowState>,
     existing: Query<()>,
+    backdrops: Query<(Entity, &Visibility), With<GuiModalLayer>>,
     nodes: Query<(&ComputedNode, &UiGlobalTransform)>,
     assets: Res<AssetServer>,
     mut windows: Query<(Entity, &mut Window)>,
@@ -187,11 +189,21 @@ fn drive(
         11 if elapsed >= 12 => {
             let state2 = states.get(second.unwrap()).unwrap();
             assert!(state2.is_showing() && state2.is_modal());
+            let (backdrop, visibility) = backdrops.single().unwrap();
+            assert_eq!(*visibility, Visibility::Inherited);
+            assert_eq!(
+                gui.transform(backdrop).unwrap().size(),
+                Vec2::new(window.width(), window.height())
+            );
+            state.backdrop = Some(backdrop);
             window.resolution.set(1100., 650.);
             next = true;
         }
         12 if elapsed >= 8 => {
             edit.p1().get_mut(second.unwrap()).unwrap().center_window();
+            commands
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk("target/fairygui-demo-modal-layer.png"));
             next = true;
         }
         13 if elapsed >= 8 => {
@@ -202,12 +214,23 @@ fn drive(
                     .length()
                     < 0.01
             );
+            let (backdrop, visibility) = backdrops.single().unwrap();
+            assert_eq!(Some(backdrop), state.backdrop);
+            assert_eq!(*visibility, Visibility::Inherited);
+            assert_eq!(
+                gui.transform(backdrop).unwrap().size(),
+                Vec2::new(window.width(), window.height())
+            );
             edit.p0().get_mut(second.unwrap()).unwrap().visible = false;
             next = true;
         }
         14 if elapsed >= 8 => {
             assert!(!states.get(second.unwrap()).unwrap().is_showing());
             assert!(states.get(first.unwrap()).unwrap().is_showing());
+            assert_eq!(
+                *backdrops.get(state.backdrop.unwrap()).unwrap().1,
+                Visibility::Hidden
+            );
             let size = gui.transform(first.unwrap()).unwrap().size();
             let mut access = edit.p1();
             let mut first = access.get_mut(first.unwrap()).unwrap();
@@ -227,6 +250,10 @@ fn drive(
         16 if elapsed >= 8 => {
             assert!(states.get(second.unwrap()).unwrap().is_showing());
             assert!(states.get(second.unwrap()).unwrap().is_top());
+            assert_eq!(
+                *backdrops.get(state.backdrop.unwrap()).unwrap().1,
+                Visibility::Inherited
+            );
             assert!(!states.get(first.unwrap()).unwrap().is_top());
             assert!(edit.p1().get_mut(first.unwrap()).unwrap().toggle_window());
             next = true;
@@ -257,7 +284,7 @@ fn drive(
         20 if elapsed >= 8 => {
             assert!(state.views.iter().all(|&view| !existing.contains(view)));
             println!(
-                "demo smoke PASSED: ECS window ownership, actual close button, retained reopen, actual drag, modality, recenter after resize, offscreen correction, show/toggle/top state and disposal"
+                "demo smoke PASSED: ECS window ownership, actual close button, retained reopen, actual drag, retained modal backdrop, modality, recenter after resize, offscreen correction, show/toggle/top state and disposal"
             );
             exit.write(AppExit::Success);
             next = true;

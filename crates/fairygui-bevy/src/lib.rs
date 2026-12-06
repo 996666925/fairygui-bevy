@@ -168,7 +168,7 @@ pub use runtime::ecs_drag_drop::{GuiDrag, GuiDragSource, GuiDragState, GuiDrop, 
 pub use runtime::global_wait::{GuiGlobalWaitError, GuiGlobalWaitSettings, GuiGlobalWaitState};
 pub use runtime::object_drag::{GuiDragBounds, GuiDraggable, GuiObjectDragState};
 pub use runtime::tooltip::{GuiTooltip, GuiTooltipError, GuiTooltipSettings, GuiTooltipState};
-pub use runtime::windows::{FairyGuiWindow, GuiWindowState};
+pub use runtime::windows::{FairyGuiWindow, GuiModalLayer, GuiWindowState};
 pub use runtime::{
     FairyGuiRoot, GObjectRef, GuiAnimationComplete, GuiButtonSelected, GuiConfig, GuiEvent,
     GuiFont, GuiLink, GuiListItemClick, GuiListSelection, GuiLoaderFailure, GuiLoaderState,
@@ -238,8 +238,8 @@ pub mod prelude {
         GuiInputSettings, GuiInputState, GuiLink, GuiListContent, GuiListContentError,
         GuiListContentState, GuiListItem, GuiListItemClick, GuiListLayout, GuiListRow,
         GuiListSelection, GuiListSettings, GuiListState, GuiLoaderFailure, GuiLoaderSettings,
-        GuiLoaderState, GuiMargin, GuiMask, GuiMaskState, GuiMenuAction, GuiMut, GuiName,
-        GuiObjectDragState, GuiObjectInfo, GuiObjectMut, GuiOpaque, GuiPixelSnapping,
+        GuiLoaderState, GuiMargin, GuiMask, GuiMaskState, GuiMenuAction, GuiModalLayer, GuiMut,
+        GuiName, GuiObjectDragState, GuiObjectInfo, GuiObjectMut, GuiOpaque, GuiPixelSnapping,
         GuiPointerCapture, GuiPointerId, GuiPopup, GuiPopupDirection, GuiPopupMenu, GuiPopupState,
         GuiProgressState, GuiProgressTweenComplete, GuiProgressValue, GuiPullDownRelease,
         GuiPullPart, GuiPullUpRelease, GuiQuery, GuiRenderOrder, GuiRootBuildProgress,
@@ -420,6 +420,7 @@ impl Plugin for FairyGuiPlugin {
                     runtime::sync_component_scroll_content,
                 )
                     .chain(),
+                runtime::windows::sync_modal_layer,
                 runtime::spawn_pending_objects,
                 (
                     runtime::sync_movie_sources,
@@ -458,6 +459,7 @@ impl Plugin for FairyGuiPlugin {
                     runtime::refresh_scroll_commands,
                     runtime::sync_virtual_lists,
                     runtime::tooltip::sync_tooltips,
+                    runtime::windows::sync_modal_layer,
                     runtime::spawn_pending_objects,
                     ecs::sync_gui_objects,
                     properties::sync,

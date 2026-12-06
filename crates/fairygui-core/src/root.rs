@@ -5,6 +5,24 @@
 //! 与加入顺序一致。有模态弹窗时，下层输入需要被挡住。
 
 use crate::object::{GObjectId, ObjectStore};
+use crate::{color::Color, object::RelationType, package::ObjectType, widget::GraphData};
+
+#[cfg(test)]
+#[path = "root_modal_tests.rs"]
+mod modal_tests;
+
+/// Stage defaults captured when a root is created.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RootDefaults {
+    pub modal_layer_color: Color,
+}
+impl Default for RootDefaults {
+    fn default() -> Self {
+        Self {
+            modal_layer_color: Color::new(33. / 255., 33. / 255., 33. / 255., 0.2),
+        }
+    }
+}
 
 /// 根节点管理的层。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,6 +45,9 @@ pub struct Root {
     /// 弹窗层的项，附带是否为模态。
     popups: Vec<(GObjectId, bool)>,
     windows: std::collections::HashSet<GObjectId>,
+    defaults: RootDefaults,
+    modal_layer: Option<GObjectId>,
+    top_modal: Option<GObjectId>,
     /// 整体缩放系数。
     scale: f32,
 }
@@ -34,11 +55,18 @@ pub struct Root {
 impl Root {
     /// 以指定对象为根容器创建。
     pub fn new(owner: GObjectId) -> Self {
+        Self::with_defaults(owner, RootDefaults::default())
+    }
+
+    pub fn with_defaults(owner: GObjectId, defaults: RootDefaults) -> Self {
         Self {
             owner,
             content: Vec::new(),
             popups: Vec::new(),
             windows: Default::default(),
+            defaults,
+            modal_layer: None,
+            top_modal: None,
             scale: 1.0,
         }
     }
@@ -80,11 +108,66 @@ impl Root {
 
     /// 最上方的模态弹窗。若有它，输入只应交给它。
     pub fn top_modal(&self) -> Option<GObjectId> {
-        self.popups
-            .iter()
-            .rev()
-            .find(|(_, modal)| *modal)
-            .map(|(id, _)| *id)
+        self.top_modal
+    }
+
+    /// Retained native graph behind the topmost modal popup. It is detached
+    /// while no modal popup is visible and is not part of the popup stack.
+    pub fn modal_layer(&self) -> Option<GObjectId> {
+        self.modal_layer
+    }
+
+    /// Keep the backdrop beneath the highest modal child in actual paint order.
+    /// This also handles sorting-order edits performed directly on the store.
+    pub fn sync_modal_layer(&mut self, store: &mut ObjectStore) {
+        self.top_modal = store.object(self.owner).and_then(|root| {
+            root.children().iter().rev().copied().find(|id| {
+                self.popups
+                    .iter()
+                    .any(|(popup, modal)| popup == id && *modal)
+            })
+        });
+        let Some(modal) = self.top_modal else {
+            if let Some(layer) = self.modal_layer {
+                store.detach_from_parent(layer);
+            }
+            return;
+        };
+        let layer = match self.modal_layer.filter(|&id| store.contains(id)) {
+            Some(layer) => layer,
+            None => {
+                let layer = store.create(ObjectType::Graph);
+                store.set_name(layer, "modalLayer");
+                store.set_graph(
+                    layer,
+                    GraphData {
+                        graph_type: 1,
+                        fill_color: self.defaults.modal_layer_color,
+                        ..Default::default()
+                    },
+                );
+                if let Some(size) = store.object(self.owner).map(|root| root.size()) {
+                    store.set_size(layer, size.width, size.height);
+                }
+                store.add_relation(layer, self.owner, RelationType::Size, false);
+                self.modal_layer = Some(layer);
+                layer
+            }
+        };
+        let Some(target) = store.child_index(modal) else {
+            return;
+        };
+        let current = store.child_index(layer);
+        let index = if current.is_some_and(|index| index < target) {
+            target.saturating_sub(1)
+        } else {
+            target
+        };
+        if current != Some(index)
+            || store.object(layer).and_then(|layer| layer.parent()) != Some(self.owner)
+        {
+            store.add_child_at(self.owner, layer, index);
+        }
     }
 
     /// 整体缩放系数。
@@ -109,6 +192,7 @@ impl Root {
     pub fn show_popup(&mut self, store: &mut ObjectStore, id: GObjectId, modal: bool) {
         store.set_parent(id, Some(self.owner));
         self.popups.push((id, modal));
+        self.sync_modal_layer(store);
     }
 
     pub(crate) fn show_window(&mut self, store: &mut ObjectStore, id: GObjectId, modal: bool) {
@@ -150,11 +234,12 @@ impl Root {
     }
 
     /// Change modality without detaching or reordering an existing popup.
-    pub fn set_popup_modal(&mut self, id: GObjectId, modal: bool) -> bool {
+    pub fn set_popup_modal(&mut self, store: &mut ObjectStore, id: GObjectId, modal: bool) -> bool {
         let Some(entry) = self.popups.iter_mut().find(|(object, _)| *object == id) else {
             return false;
         };
         entry.1 = modal;
+        self.sync_modal_layer(store);
         true
     }
 
@@ -173,6 +258,7 @@ impl Root {
         if let Some(index) = self.content.iter().position(|item| *item == id) {
             self.content.remove(index);
             store.detach_from_parent(id);
+            self.sync_modal_layer(store);
             return true;
         }
 
@@ -180,6 +266,7 @@ impl Root {
             self.popups.remove(index);
             self.windows.remove(&id);
             store.detach_from_parent(id);
+            self.sync_modal_layer(store);
             return true;
         }
 
@@ -223,6 +310,7 @@ impl Root {
         for (index, child) in extra.into_iter().chain(ordered).enumerate() {
             store.add_child_at(self.owner, child, index);
         }
+        self.sync_modal_layer(store);
     }
 }
 

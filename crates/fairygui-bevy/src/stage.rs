@@ -51,6 +51,7 @@ type StageView = (
     &'static mut Visibility,
     Option<&'static GlobalZIndex>,
     Has<ScrollBarOverlay>,
+    Has<windows::GuiModalLayer>,
 );
 
 pub(crate) fn sync_stage_hierarchy(
@@ -59,7 +60,9 @@ pub(crate) fn sync_stage_hierarchy(
     mut query: Query<StageView>,
 ) {
     let mut removed = Vec::new();
-    for (entity, object, parent, mut visibility, global_z, was_overlay) in &mut query {
+    for (entity, object, parent, mut visibility, global_z, was_overlay, was_modal_layer) in
+        &mut query
+    {
         if runtime.entity_of(object.0) != Some(entity) {
             continue;
         }
@@ -70,6 +73,13 @@ pub(crate) fn sync_stage_hierarchy(
             removed.push((object.0, entity));
             continue;
         };
+        let modal_layer =
+            runtime.root.as_ref().and_then(|root| root.modal_layer()) == Some(object.0);
+        if modal_layer && !was_modal_layer {
+            commands.entity(entity).insert(windows::GuiModalLayer);
+        } else if !modal_layer && was_modal_layer {
+            commands.entity(entity).remove::<windows::GuiModalLayer>();
+        }
         let overlay = runtime.store().is_scroll_overlay(object.0);
         if overlay && !was_overlay {
             commands.entity(entity).insert((

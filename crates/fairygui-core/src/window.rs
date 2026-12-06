@@ -192,10 +192,10 @@ impl Window {
     pub fn is_modal(&self) -> bool {
         self.modal
     }
-    pub fn set_modal(&mut self, root: &mut Root, modal: bool) {
+    pub fn set_modal(&mut self, store: &mut ObjectStore, root: &mut Root, modal: bool) {
         self.modal = modal;
         if self.showing {
-            root.set_popup_modal(self.owner, modal);
+            root.set_popup_modal(store, self.owner, modal);
         }
     }
 
@@ -581,7 +581,7 @@ mod tests {
             root.popups().collect::<Vec<_>>(),
             [second_owner, first.owner(), popup]
         );
-        second.set_modal(&mut root, true);
+        second.set_modal(&mut store, &mut root, true);
         assert!(first.bring_to_front(&mut store, &mut root));
         assert_eq!(
             root.popups().collect::<Vec<_>>(),
@@ -602,7 +602,7 @@ mod tests {
         first.hide(&mut store, &mut root);
         assert!(!first.bring_to_front(&mut store, &mut root));
         first.show(&mut store, &mut root, false);
-        second.set_modal(&mut root, false);
+        second.set_modal(&mut store, &mut root, false);
         second.bring_to_front(&mut store, &mut root);
         assert_eq!(
             root.popups().collect::<Vec<_>>(),

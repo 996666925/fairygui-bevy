@@ -97,6 +97,9 @@ pub struct GuiConfig {
     pub combo_box: fairygui_core::widget::ComboBoxDefaults,
     /// Interaction defaults captured by newly created native windows.
     pub window: fairygui_core::window::WindowDefaults,
+    /// Stage defaults, including the backdrop color, captured by the first
+    /// native root construction. Edit GuiGraph on GuiModalLayer for live color.
+    pub root: fairygui_core::root::RootDefaults,
     /// Default wait-pane template for windows without a local override. A local
     /// name resolves in each window's package; registered ui:// URLs may cross
     /// packages. Read lazily until a pane is created, then that pane is reused.
@@ -641,6 +644,7 @@ pub struct GuiRuntime {
     pool: fairygui_core::pool::ObjectPool,
     /// 根节点。界面与窗口都是它的子对象，因此共享同一套层级顺序。
     root: Option<fairygui_core::root::Root>,
+    root_defaults: fairygui_core::root::RootDefaults,
     /// External input-stage identity. It has no GUI view or hit surface and is
     /// distinct from FairyGUI's GRoot, which can receive saved press releases.
     pointer_stage: Option<GObjectId>,
@@ -1264,7 +1268,10 @@ impl GuiRuntime {
             .create(fairygui_core::package::ObjectType::Component);
         self.store.set_size(owner, size.width, size.height);
         self.store.attach_to_stage(owner);
-        self.root = Some(fairygui_core::root::Root::new(owner));
+        self.root = Some(fairygui_core::root::Root::with_defaults(
+            owner,
+            self.root_defaults,
+        ));
         self.queue_spawn(owner);
         owner
     }
@@ -1408,7 +1415,7 @@ impl GuiRuntime {
         let mut window = fairygui_core::window::Window::new(owner);
         window.set_bring_to_front_on_click(self.window_defaults.bring_to_front_on_click);
         window.attach_parts(&mut self.store);
-        window.set_modal(self.root.as_mut()?, modal);
+        window.set_modal(&mut self.store, self.root.as_mut()?, modal);
         if center {
             window.center_on(&mut self.store, self.root.as_ref()?);
         }
@@ -1558,10 +1565,14 @@ impl GuiRuntime {
         };
         self.is_descendant_of_or_self(object, modal)
             || self.root.as_ref().is_some_and(|root| {
-                root.popups()
-                    .skip_while(|popup| *popup != modal)
-                    .skip(1)
-                    .any(|popup| self.is_descendant_of_or_self(object, popup))
+                self.store.object(root.owner()).is_some_and(|root| {
+                    root.children()
+                        .iter()
+                        .copied()
+                        .skip_while(|child| *child != modal)
+                        .skip(1)
+                        .any(|child| self.is_descendant_of_or_self(object, child))
+                })
             })
     }
 
@@ -1630,7 +1641,7 @@ impl GuiRuntime {
         let Some(root) = self.root.as_mut() else {
             return false;
         };
-        window.set_modal(root, modal);
+        window.set_modal(&mut self.store, root, modal);
         self.show_existing_window(index)
     }
 
@@ -4064,6 +4075,7 @@ pub fn sync_ui_config(
             .set_button_defaults(config.button.clone());
         runtime.store_mut().set_combo_box_defaults(config.combo_box);
         runtime.window_defaults = config.window;
+        runtime.root_defaults = config.root;
         runtime.registry.set_vars(config.package_variables.clone());
         runtime.registry.set_branch(config.package_branch.clone());
     }
