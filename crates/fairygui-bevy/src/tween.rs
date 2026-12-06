@@ -95,6 +95,9 @@ mod control_tests;
 #[path = "ecs_tween_options_tests.rs"]
 mod options_tests;
 #[cfg(test)]
+#[path = "ecs_tween_shake_tests.rs"]
+mod shake_tests;
+#[cfg(test)]
 #[path = "ecs_tween_tests.rs"]
 mod tests;
 #[cfg(test)]
@@ -160,6 +163,11 @@ pub enum GuiTweenTarget {
     /// Absolute local positions sampled from a native FairyGUI path.
     /// Shares the XY property with Position, so either replaces the other.
     Path(crate::core::transition::GPath),
+    /// Shake around the current local position, sharing XY with Position/Path.
+    /// Finite completion restores this starting position.
+    Shake {
+        amplitude: f32,
+    },
 }
 impl GuiTweenTarget {
     pub(crate) fn apply(
@@ -182,6 +190,7 @@ impl GuiTweenTarget {
         };
         let value = |x, y| TweenValue { x, y, ..default() };
         let mut path = None;
+        let mut shake = None;
         let (property, start, end) = match self {
             Self::Position(end) if end.is_finite() => (
                 GuiTweenProperty::Xy,
@@ -231,6 +240,11 @@ impl GuiTweenTarget {
                 end_value.set_color(end.to_argb());
                 (GuiTweenProperty::Color, start_value, end_value)
             }
+            Self::Shake { amplitude } if amplitude.is_finite() => {
+                let start = value(source.x(), source.y());
+                shake = Some(amplitude);
+                (GuiTweenProperty::Xy, start, start)
+            }
             Self::Path(curve) if curve.is_finite() => {
                 let start = value(source.x(), source.y());
                 path = Some(curve);
@@ -249,6 +263,9 @@ impl GuiTweenTarget {
             .with_time_scale(options.time_scale);
         if let Some(path) = path {
             tween = tween.along_path(path);
+        }
+        if let Some(amplitude) = shake {
+            tween = tween.with_shake(amplitude);
         }
         if options.duration == 0. && options.delay == 0. && options.time_scale > 0. {
             tween.advance(store, f32::EPSILON);

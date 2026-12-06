@@ -169,6 +169,9 @@ pub struct Tween {
     value_size: u8,
     /// 运动路径。设置了它就不再走线性插值。
     path: Option<GPath>,
+    /// Native shake envelope, sampled around start_value on each update.
+    shake_amplitude: Option<f32>,
+    random: u64,
 
     elapsed: f32,
     started: bool,
@@ -194,6 +197,8 @@ impl Default for Tween {
             time_scale: 1.0,
             value_size: 0,
             path: None,
+            shake_amplitude: None,
+            random: 0,
             elapsed: 0.0,
             started: false,
             ended: 0,
@@ -262,6 +267,17 @@ impl Tween {
     pub fn along_path(mut self, path: GPath) -> Self {
         self.value_size = 2;
         self.path = Some(path);
+        self.shake_amplitude = None;
+        self
+    }
+
+    /// Shake around the start position with independently sampled axis signs.
+    /// The easing controls amplitude decay; natural completion restores start.
+    /// Like native GTween.shake, snapping does not affect these samples.
+    pub fn with_shake(mut self, amplitude: f32) -> Self {
+        self.value_size = 2;
+        self.path = None;
+        self.shake_amplitude = Some(amplitude);
         self
     }
 
@@ -408,6 +424,23 @@ impl Tween {
         let previous = self.value;
         self.value = TweenValue::default();
 
+        if let Some(amplitude) = self.shake_amplitude {
+            let radius = if self.ended == 0 {
+                amplitude * (1.0 - progress)
+            } else {
+                0.0
+            };
+            let (x, y) = if self.ended == 0 {
+                (radius * self.random_sign(), radius * self.random_sign())
+            } else {
+                (0.0, 0.0)
+            };
+            self.value.x = self.start_value.x + x;
+            self.value.y = self.start_value.y + y;
+            self.apply(store);
+            return;
+        }
+
         if let Some(path) = &self.path {
             let point = path.point_at(progress);
             let (x, y) = if self.snapping {
@@ -434,6 +467,21 @@ impl Tween {
         }
 
         self.apply(store);
+    }
+
+    fn random_sign(&mut self) -> f32 {
+        if self.random == 0 {
+            static SEED: std::sync::atomic::AtomicU64 =
+                std::sync::atomic::AtomicU64::new(0x9e3779b97f4a7c15);
+            self.random = SEED.fetch_add(0x9e3779b97f4a7c15, std::sync::atomic::Ordering::Relaxed);
+            if self.random == 0 {
+                self.random = 0x9e3779b97f4a7c15;
+            }
+        }
+        self.random ^= self.random << 13;
+        self.random ^= self.random >> 7;
+        self.random ^= self.random << 17;
+        if self.random & 1 == 0 { -1.0 } else { 1.0 }
     }
 
     fn apply(&self, store: &mut ObjectStore) {
@@ -647,6 +695,10 @@ impl TweenManager {
             .retain(|tween| tween.target != Some((owner, property)));
     }
 }
+
+#[cfg(test)]
+#[path = "tween_shake_tests.rs"]
+mod shake_tests;
 
 #[cfg(test)]
 #[path = "tween_control_tests.rs"]

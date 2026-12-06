@@ -12,6 +12,7 @@ struct State {
     panel: Option<Entity>,
     actors: Vec<Entity>,
     views: Vec<Entity>,
+    shake_samples: Vec<Vec2>,
 }
 #[derive(Resource, Default)]
 struct Done(Vec<(Entity, GuiTweenProperty)>);
@@ -203,18 +204,88 @@ fn drive(
                 gui.transform(state.actors[0]).unwrap().position(),
                 Vec2::new(620., 200.)
             );
+            let graph = state.actors[0];
+            let mut object = edit.get_mut(graph).unwrap();
+            object.set_position(Vec2::new(400., 200.));
+            assert!(object.tween_with_options(
+                GuiTweenTarget::Shake { amplitude: 40. },
+                GuiTweenOptions {
+                    duration: 4.,
+                    repeat: 1,
+                    yoyo: true,
+                    ..default()
+                },
+            ));
+            next = true;
+        }
+        5 => {
+            let graph = state.actors[0];
+            let position = gui.transform(graph).unwrap().position();
+            assert!((position - Vec2::new(400., 200.)).abs().max_element() <= 40.001);
+            state.shake_samples.push(position);
+            if elapsed >= 8 {
+                assert!(
+                    state
+                        .shake_samples
+                        .windows(2)
+                        .any(|pair| pair[0] != pair[1])
+                );
+                let mut tween = edit.tween_mut(graph, GuiTweenProperty::Xy).unwrap();
+                tween.set_paused(true);
+                tween.seek(1.5);
+                next = true;
+            }
+        }
+        6 if elapsed >= 8 => {
+            let graph = state.actors[0];
+            let position = gui.transform(graph).unwrap().position();
+            let offset = (position - Vec2::new(400., 200.)).abs();
+            assert!((offset - Vec2::splat(15.625)).length() < 0.001);
+            let node = nodes.get(gui.view(graph).unwrap()).unwrap();
+            assert!(matches!(node.left, Val::Px(x) if (x - position.x).abs() < 0.001));
+            assert!(matches!(node.top, Val::Px(y) if (y - position.y).abs() < 0.001));
+            assert_eq!(done.0.len(), 5);
+            commands
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk("target/fairygui-demo-tween-shake.png"));
+            next = true;
+        }
+        7 if elapsed >= 8 => {
+            edit.tween_mut(state.actors[0], GuiTweenProperty::Xy)
+                .unwrap()
+                .finish();
+            next = true;
+        }
+        8 if elapsed >= 8 => {
+            let graph = state.actors[0];
+            assert_eq!(
+                gui.transform(graph).unwrap().position(),
+                Vec2::new(400., 200.)
+            );
+            assert!(gui.tweens(graph).is_none());
+            assert_eq!(done.0.len(), 6);
+            // Active shake is disposed with its hierarchy without another completion.
+            edit.get_mut(graph).unwrap().tween_with_options(
+                GuiTweenTarget::Shake { amplitude: 40. },
+                GuiTweenOptions {
+                    duration: 4.,
+                    repeat: -1,
+                    ..default()
+                },
+            );
             commands.entity(state.panel.unwrap()).despawn();
             next = true;
         }
-        5 if elapsed >= 8 => {
+        9 if elapsed >= 8 => {
             assert!(
                 state
                     .views
                     .iter()
                     .all(|&entity| existing.get(entity).is_err())
             );
+            assert_eq!(done.0.len(), 6);
             println!(
-                "demo smoke PASSED: native quadratic/cubic path samples, image/graph/text color tweens, rendered positions, paused seek, final values and one-shot completions"
+                "demo smoke PASSED: native quadratic/cubic path samples, image/graph/text color tweens, rendered positions, paused seek, final values, native shake motion/paused seek/return/disposal and one-shot completions"
             );
             exit.write(AppExit::Success);
             next = true;
