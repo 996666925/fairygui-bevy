@@ -26,6 +26,7 @@ pub struct Root {
     content: Vec<GObjectId>,
     /// 弹窗层的项，附带是否为模态。
     popups: Vec<(GObjectId, bool)>,
+    windows: std::collections::HashSet<GObjectId>,
     /// 整体缩放系数。
     scale: f32,
 }
@@ -37,6 +38,7 @@ impl Root {
             owner,
             content: Vec::new(),
             popups: Vec::new(),
+            windows: Default::default(),
             scale: 1.0,
         }
     }
@@ -109,6 +111,40 @@ impl Root {
         self.popups.push((id, modal));
     }
 
+    pub(crate) fn show_window(&mut self, store: &mut ObjectStore, id: GObjectId, modal: bool) {
+        self.show_popup(store, id, modal);
+        self.windows.insert(id);
+    }
+
+    /// Raise only among windows. Menus/dropdowns above the last window remain
+    /// above it; a nonmodal window cannot cross the top modal window's layer.
+    pub(crate) fn bring_window_to_front(&mut self, store: &mut ObjectStore, id: GObjectId) -> bool {
+        let Some(index) = self.popups.iter().position(|(item, _)| *item == id) else {
+            return false;
+        };
+        if !self.windows.contains(&id) {
+            return false;
+        }
+        let end = if self.popups[index].1 {
+            self.popups.len()
+        } else {
+            self.popups
+                .iter()
+                .rposition(|(_, modal)| *modal)
+                .unwrap_or(self.popups.len())
+        };
+        if let Some(target) = self.popups[..end]
+            .iter()
+            .rposition(|(item, _)| self.windows.contains(item))
+            && target != index
+        {
+            let window = self.popups.remove(index);
+            self.popups.insert(target, window);
+            self.resync_order(store);
+        }
+        true
+    }
+
     /// Change modality without detaching or reordering an existing popup.
     pub fn set_popup_modal(&mut self, id: GObjectId, modal: bool) -> bool {
         let Some(entry) = self.popups.iter_mut().find(|(object, _)| *object == id) else {
@@ -138,6 +174,7 @@ impl Root {
 
         if let Some(index) = self.popups.iter().position(|(item, _)| *item == id) {
             self.popups.remove(index);
+            self.windows.remove(&id);
             store.detach_from_parent(id);
             return true;
         }

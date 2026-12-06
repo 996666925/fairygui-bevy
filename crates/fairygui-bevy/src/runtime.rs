@@ -94,6 +94,8 @@ pub struct GuiConfig {
     /// Default visible row count captured by each new combo. A positive count
     /// in the exported instance takes priority; existing controls stay unchanged.
     pub combo_box: fairygui_core::widget::ComboBoxDefaults,
+    /// Interaction defaults captured by newly created native windows.
+    pub window: fairygui_core::window::WindowDefaults,
     /// UIPackage variables used by exported controller homepage type 3. Values
     /// are page names. Removing a key restores the missing-variable fallback.
     /// Existing controllers keep their selection; each pending component reads
@@ -639,6 +641,7 @@ pub struct GuiRuntime {
     pointer_stage: Option<GObjectId>,
     /// 已创建的窗口，按显示顺序排列。
     windows: Vec<fairygui_core::window::Window>,
+    window_defaults: fairygui_core::window::WindowDefaults,
     /// 运行时新加入对象树、但还没有实体的对象。
     pending_spawn: Vec<GObjectId>,
     /// 当前的弹出菜单。数据部分跨次保留，切换的只是承载对象。
@@ -1398,6 +1401,7 @@ impl GuiRuntime {
             self.object_assets.entry(root_object).or_insert(handle);
         }
         let mut window = fairygui_core::window::Window::new(owner);
+        window.set_bring_to_front_on_click(self.window_defaults.bring_to_front_on_click);
         window.attach_parts(&mut self.store);
         window.set_modal(self.root.as_mut()?, modal);
         if center {
@@ -4047,6 +4051,7 @@ pub fn sync_ui_config(
             .store_mut()
             .set_button_defaults(config.button.clone());
         runtime.store_mut().set_combo_box_defaults(config.combo_box);
+        runtime.window_defaults = config.window;
         runtime.registry.set_vars(config.package_variables.clone());
         runtime.registry.set_branch(config.package_branch.clone());
     }

@@ -15,6 +15,19 @@ pub const CONTENT_NAME: &str = "content";
 /// 关闭按钮在窗框里的名字。
 pub const CLOSE_BUTTON_NAME: &str = "closeButton";
 
+/// Native UIConfig defaults captured by newly created windows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WindowDefaults {
+    pub bring_to_front_on_click: bool,
+}
+impl Default for WindowDefaults {
+    fn default() -> Self {
+        Self {
+            bring_to_front_on_click: true,
+        }
+    }
+}
+
 /// 窗口。
 #[derive(Debug, Clone)]
 pub struct Window {
@@ -37,6 +50,7 @@ pub struct Window {
     modal: bool,
     /// 是否允许拖拽移动窗口。
     draggable: bool,
+    bring_to_front_on_click: bool,
     /// 是否正在显示。
     showing: bool,
     /// 是否正在拖拽。
@@ -61,6 +75,7 @@ impl Window {
             requesting_cmd: 0,
             modal: false,
             draggable: true,
+            bring_to_front_on_click: WindowDefaults::default().bring_to_front_on_click,
             showing: false,
             dragging: false,
             modal_waiting: false,
@@ -159,6 +174,16 @@ impl Window {
         }
     }
 
+    /// Whether a bubbling pointer press raises this window. Explicit
+    /// bring_to_front and show operations are independent of this setting.
+    pub fn bring_to_front_on_click(&self) -> bool {
+        self.bring_to_front_on_click
+    }
+
+    pub fn set_bring_to_front_on_click(&mut self, enabled: bool) {
+        self.bring_to_front_on_click = enabled;
+    }
+
     /// 是否为模态窗口。
     pub fn is_modal(&self) -> bool {
         self.modal
@@ -181,7 +206,7 @@ impl Window {
             return;
         }
         self.modal = modal;
-        root.show_popup(store, self.owner, modal);
+        root.show_window(store, self.owner, modal);
         store.set_visible(self.owner, true);
         self.showing = true;
     }
@@ -229,7 +254,7 @@ impl Window {
         if !self.showing {
             return false;
         }
-        root.bring_to_front(store, self.owner)
+        root.bring_window_to_front(store, self.owner)
     }
 
     // ---- 拖拽 ----
@@ -502,6 +527,59 @@ mod tests {
         assert_eq!(store.object(frame).unwrap().parent(), Some(owner));
         assert_eq!(window.content(), Some(content));
         assert_eq!(window.frame(), Some(frame));
+    }
+
+    #[test]
+    fn raise_keeps_dropdowns_above_windows_and_respects_modal_boundary() {
+        let (mut store, mut root, mut first) = setup_shown();
+        assert!(first.bring_to_front_on_click());
+        first.set_bring_to_front_on_click(false);
+        let second_owner = store.create(ObjectType::Component);
+        let mut second = Window::new(second_owner);
+        second.show(&mut store, &mut root, false);
+        let popup = store.create(ObjectType::Component);
+        root.show_popup(&mut store, popup, false);
+        assert!(first.bring_to_front(&mut store, &mut root));
+        assert_eq!(
+            root.popups().collect::<Vec<_>>(),
+            [second_owner, first.owner(), popup]
+        );
+        assert_eq!(
+            store.object(root.owner()).unwrap().children(),
+            [second_owner, first.owner(), popup]
+        );
+        assert!(first.bring_to_front(&mut store, &mut root));
+        assert_eq!(
+            root.popups().collect::<Vec<_>>(),
+            [second_owner, first.owner(), popup]
+        );
+        second.set_modal(&mut root, true);
+        assert!(first.bring_to_front(&mut store, &mut root));
+        assert_eq!(
+            root.popups().collect::<Vec<_>>(),
+            [second_owner, first.owner(), popup]
+        );
+        // Reestablish a normal modal stack, then ensure a background window
+        // cannot jump across it, while an explicit modal raise keeps the popup.
+        second.bring_to_front(&mut store, &mut root);
+        assert_eq!(
+            root.popups().collect::<Vec<_>>(),
+            [first.owner(), second_owner, popup]
+        );
+        first.bring_to_front(&mut store, &mut root);
+        assert_eq!(
+            root.popups().collect::<Vec<_>>(),
+            [first.owner(), second_owner, popup]
+        );
+        first.hide(&mut store, &mut root);
+        assert!(!first.bring_to_front(&mut store, &mut root));
+        first.show(&mut store, &mut root, false);
+        second.set_modal(&mut root, false);
+        second.bring_to_front(&mut store, &mut root);
+        assert_eq!(
+            root.popups().collect::<Vec<_>>(),
+            [popup, first.owner(), second_owner]
+        );
     }
 
     #[test]

@@ -18,6 +18,10 @@ pub struct FairyGuiWindow {
     pub visible: bool,
     pub modal: bool,
     pub draggable: bool,
+    /// None captures GuiConfig.window when the native window is created.
+    /// Some overrides that default; resetting to None restores the captured
+    /// value, without rebuilding or sampling later global configuration.
+    pub bring_to_front_on_click: Option<bool>,
     pub center_on_create: bool,
     /// Local template name or registered ui:// URL, created lazily on first wait.
     pub modal_wait: Option<String>,
@@ -33,6 +37,7 @@ impl FairyGuiWindow {
             visible: true,
             modal: false,
             draggable: true,
+            bring_to_front_on_click: None,
             center_on_create: true,
             modal_wait: None,
             modal_wait_request: None,
@@ -62,6 +67,7 @@ pub struct GuiWindowState {
     showing: bool,
     modal: bool,
     draggable: bool,
+    bring_to_front_on_click: bool,
     dragging: bool,
     frame: Option<Entity>,
     content: Option<Entity>,
@@ -85,6 +91,9 @@ impl GuiWindowState {
     }
     pub fn is_draggable(&self) -> bool {
         self.draggable
+    }
+    pub fn bring_to_front_on_click(&self) -> bool {
+        self.bring_to_front_on_click
     }
     pub fn is_dragging(&self) -> bool {
         self.dragging
@@ -123,6 +132,7 @@ pub(super) struct Binding {
     source: FairyGuiWindow,
     object: Option<GObjectId>,
     pub(super) failed: bool,
+    bring_to_front_default: bool,
     wait_pane: Option<GObjectId>,
     wait_error: Option<String>,
 }
@@ -278,6 +288,7 @@ pub(crate) fn sync_ecs_windows(
             source: (*source).clone(),
             object: None,
             failed: false,
+            bring_to_front_default: true,
             wait_pane: None,
             wait_error: None,
         });
@@ -324,6 +335,13 @@ pub(crate) fn sync_ecs_windows(
                     }
                 }
                 runtime.windows[index].set_draggable(source.draggable);
+                if binding.source.bring_to_front_on_click != source.bring_to_front_on_click {
+                    runtime.windows[index].set_bring_to_front_on_click(
+                        source
+                            .bring_to_front_on_click
+                            .unwrap_or(binding.bring_to_front_default),
+                    );
+                }
             }
         } else if !binding.failed
             && let Some(asset) = assets.get(&source.asset)
@@ -338,6 +356,12 @@ pub(crate) fn sync_ecs_windows(
                 source.center_on_create,
             ) {
                 runtime.windows[index].set_draggable(source.draggable);
+                binding.bring_to_front_default = runtime.windows[index].bring_to_front_on_click();
+                runtime.windows[index].set_bring_to_front_on_click(
+                    source
+                        .bring_to_front_on_click
+                        .unwrap_or(binding.bring_to_front_default),
+                );
                 binding.object = Some(runtime.windows[index].owner());
                 apply_wait = true;
             } else {
@@ -385,6 +409,7 @@ pub(crate) fn sync_window_state(
             showing: window.is_showing(),
             modal: window.is_modal(),
             draggable: window.is_draggable(),
+            bring_to_front_on_click: window.bring_to_front_on_click(),
             dragging: window.is_dragging(),
             frame: window.frame().and_then(|id| runtime.entity_of(id)),
             content: window.content().and_then(|id| runtime.entity_of(id)),
@@ -420,5 +445,24 @@ pub(crate) fn sync_window_state(
             source.modal_wait_request = request;
             binding.source.modal_wait_request = request;
         }
+    }
+}
+
+/// Run when MouseDown reaches the window itself, so descendant propagation
+/// stops and native slider/scrollbar press boundaries also stop auto-raising.
+pub(crate) fn raise_on_mouse_down(
+    event: On<crate::GuiMouseDown>,
+    mut runtime: NonSendMut<GuiRuntime>,
+) {
+    let object = event.event.current_target;
+    if runtime.entity_of(object) != Some(event.entity) {
+        return;
+    }
+    if let Some(index) = runtime.window_index(object)
+        && runtime
+            .window(index)
+            .is_some_and(|window| window.bring_to_front_on_click())
+    {
+        runtime.bring_window_to_front(index);
     }
 }

@@ -4,6 +4,9 @@ use crate::{FairyGuiPlugin, GuiQuery, GuiWorldExt};
 use bevy::ecs::system::RunSystemOnce;
 use bevy::ecs::system::SystemState;
 
+#[path = "ecs_window_input_tests.rs"]
+mod input;
+
 fn app(loaded: bool) -> (App, Handle<FuiAsset>) {
     let mut app = App::new();
     app.add_plugins((

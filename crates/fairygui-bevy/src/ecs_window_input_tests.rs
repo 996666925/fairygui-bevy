@@ -1,0 +1,380 @@
+use super::*;
+use crate::{FairyGuiRoot, GuiConfig, GuiMouseDown, GuiOpaque, GuiRootView};
+use bevy::{
+    input::touch::{TouchInput, TouchPhase},
+    picking::{
+        backend::HitData,
+        hover::{HoverMap, Hovered},
+        pointer::PointerId,
+    },
+    ui::{ComputedStackIndex, RelativeCursorPosition},
+    window::PrimaryWindow,
+};
+use fairygui_core::package::ObjectType;
+
+#[test]
+fn global_window_defaults_are_captured_and_explicit_overrides_can_be_reset() {
+    let (mut app, asset) = app(false);
+    app.world_mut()
+        .resource_mut::<GuiConfig>()
+        .window
+        .bring_to_front_on_click = false;
+    let pending = app
+        .world_mut()
+        .spawn(FairyGuiWindow::new(asset.clone(), "WindowA"))
+        .id();
+    app.update();
+    assert!(app.world().get::<GuiWindowState>(pending).is_none());
+    app.world_mut()
+        .resource_mut::<GuiConfig>()
+        .window
+        .bring_to_front_on_click = true;
+    load(&mut app, &asset);
+    app.update();
+    assert!(
+        app.world()
+            .get::<GuiWindowState>(pending)
+            .unwrap()
+            .bring_to_front_on_click()
+    );
+    app.world_mut()
+        .resource_mut::<GuiConfig>()
+        .window
+        .bring_to_front_on_click = false;
+    app.world_mut()
+        .get_mut::<FairyGuiWindow>(pending)
+        .unwrap()
+        .draggable = false;
+    let next = app
+        .world_mut()
+        .spawn(FairyGuiWindow::new(asset, "WindowA"))
+        .id();
+    app.update();
+    assert!(
+        app.world()
+            .get::<GuiWindowState>(pending)
+            .unwrap()
+            .bring_to_front_on_click()
+    );
+    assert!(
+        !app.world()
+            .get::<GuiWindowState>(next)
+            .unwrap()
+            .bring_to_front_on_click()
+    );
+    app.world_mut()
+        .get_mut::<FairyGuiWindow>(pending)
+        .unwrap()
+        .bring_to_front_on_click = Some(false);
+    app.world_mut()
+        .get_mut::<FairyGuiWindow>(next)
+        .unwrap()
+        .bring_to_front_on_click = Some(true);
+    app.update();
+    assert!(
+        !app.world()
+            .get::<GuiWindowState>(pending)
+            .unwrap()
+            .bring_to_front_on_click()
+    );
+    assert!(
+        app.world()
+            .get::<GuiWindowState>(next)
+            .unwrap()
+            .bring_to_front_on_click()
+    );
+    app.world_mut()
+        .get_mut::<FairyGuiWindow>(pending)
+        .unwrap()
+        .bring_to_front_on_click = None;
+    app.world_mut()
+        .get_mut::<FairyGuiWindow>(next)
+        .unwrap()
+        .bring_to_front_on_click = None;
+    app.update();
+    assert!(
+        app.world()
+            .get::<GuiWindowState>(pending)
+            .unwrap()
+            .bring_to_front_on_click()
+    );
+    assert!(
+        !app.world()
+            .get::<GuiWindowState>(next)
+            .unwrap()
+            .bring_to_front_on_click()
+    );
+}
+
+fn scene() -> (App, Entity, Entity, Entity, Entity) {
+    let (mut app, asset) = app(true);
+    let mut window = Window {
+        focused: true,
+        ..default()
+    };
+    window.set_cursor_position(Some(Vec2::splat(10.)));
+    let window = app.world_mut().spawn((window, PrimaryWindow)).id();
+    let first = app
+        .world_mut()
+        .spawn(FairyGuiWindow::new(asset.clone(), "WindowA"))
+        .id();
+    app.update();
+    let second = app
+        .world_mut()
+        .spawn(FairyGuiWindow::new(asset, "WindowB"))
+        .id();
+    let body = app
+        .world_mut()
+        .spawn((
+            FairyGuiRoot::from_type(ObjectType::Component)
+                .with_parent(first)
+                .with_size(Vec2::splat(80.)),
+            GuiOpaque(true),
+        ))
+        .id();
+    app.update();
+    let body = app.world().get::<GuiRootView>(body).unwrap().0;
+    (app, window, first, second, body)
+}
+fn top(app: &App) -> GObjectId {
+    app.world()
+        .non_send::<GuiRuntime>()
+        .root
+        .as_ref()
+        .unwrap()
+        .popups()
+        .last()
+        .unwrap()
+}
+fn press(app: &mut App, window: Entity, target: Entity, touch: bool, right: bool) {
+    if touch {
+        app.init_resource::<HoverMap>();
+        app.world_mut().resource_mut::<HoverMap>().insert(
+            PointerId::Touch(41),
+            [(
+                target,
+                HitData::new(Entity::PLACEHOLDER, 0., Some(Vec3::ZERO), None),
+            )]
+            .into(),
+        );
+        app.world_mut().write_message(TouchInput {
+            window,
+            id: 41,
+            phase: TouchPhase::Started,
+            position: Vec2::splat(10.),
+            force: None,
+        });
+    } else {
+        let views: Vec<_> = app
+            .world_mut()
+            .query_filtered::<Entity, With<GObjectRef>>()
+            .iter(app.world())
+            .collect();
+        for view in views {
+            app.world_mut()
+                .entity_mut(view)
+                .insert(Hovered(view == target));
+        }
+        app.world_mut().entity_mut(target).insert((
+            ComputedStackIndex(200),
+            RelativeCursorPosition {
+                cursor_over: true,
+                normalized: Some(Vec2::ZERO),
+            },
+        ));
+        app.world_mut()
+            .resource_mut::<ButtonInput<MouseButton>>()
+            .press(if right {
+                MouseButton::Right
+            } else {
+                MouseButton::Left
+            });
+    }
+    app.update();
+    app.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .clear();
+}
+
+#[test]
+fn mouse_and_touch_raise_from_content_without_dragging() {
+    for touch in [false, true] {
+        let (mut app, window, first, second, body) = scene();
+        assert_eq!(top(&app), object(&app, second));
+        press(&mut app, window, body, touch, false);
+        assert_eq!(top(&app), object(&app, first));
+        assert!(
+            !app.world()
+                .get::<GuiWindowState>(first)
+                .unwrap()
+                .is_dragging()
+        );
+        let view = app.world().get::<GuiWindowState>(first).unwrap().view();
+        let other = app.world().get::<GuiWindowState>(second).unwrap().view();
+        assert!(
+            app.world().get::<bevy::ui::ZIndex>(view).unwrap().0
+                > app.world().get::<bevy::ui::ZIndex>(other).unwrap().0
+        );
+    }
+}
+
+#[test]
+fn disabled_auto_raise_preserves_title_drag_and_manual_raise() {
+    for touch in [false, true] {
+        let (mut app, window, first, second, _) = scene();
+        app.world_mut()
+            .get_mut::<FairyGuiWindow>(first)
+            .unwrap()
+            .bring_to_front_on_click = Some(false);
+        app.update();
+        let title = app
+            .world()
+            .get::<GuiWindowState>(first)
+            .unwrap()
+            .drag_area()
+            .unwrap();
+        press(&mut app, window, title, touch, false);
+        assert_eq!(top(&app), object(&app, second));
+        let before = app
+            .world()
+            .get::<GuiTransform>(app.world().get::<GuiWindowState>(first).unwrap().view())
+            .unwrap()
+            .position;
+        if touch {
+            app.world_mut().write_message(TouchInput {
+                window,
+                id: 41,
+                phase: TouchPhase::Moved,
+                position: Vec2::new(40., 35.),
+                force: None,
+            });
+        } else {
+            app.world_mut()
+                .get_mut::<Window>(window)
+                .unwrap()
+                .set_cursor_position(Some(Vec2::new(40., 35.)));
+        }
+        app.update();
+        let state = app.world().get::<GuiWindowState>(first).unwrap();
+        assert!(state.is_dragging());
+        assert_ne!(
+            app.world()
+                .get::<GuiTransform>(state.view())
+                .unwrap()
+                .position,
+            before
+        );
+        assert_eq!(top(&app), object(&app, second));
+        app.world_mut()
+            .gui_mut(first)
+            .unwrap()
+            .bring_window_to_front();
+        app.update();
+        assert_eq!(top(&app), object(&app, first));
+    }
+}
+
+#[test]
+fn right_press_and_stopped_bubbling_do_not_raise_window() {
+    let (mut app, window, first, second, body) = scene();
+    press(&mut app, window, body, false, true);
+    assert_eq!(top(&app), object(&app, second));
+    app.world_mut()
+        .entity_mut(body)
+        .observe(|mut event: On<GuiMouseDown>| event.propagate(false));
+    press(&mut app, window, body, false, false);
+    assert_eq!(top(&app), object(&app, second));
+    assert!(
+        app.world()
+            .get::<GuiWindowState>(first)
+            .unwrap()
+            .bring_to_front_on_click()
+    );
+}
+
+#[test]
+fn native_grip_boundary_does_not_raise_its_window() {
+    let (mut app, window, first, second, _) = scene();
+    let slider = app
+        .world_mut()
+        .spawn(
+            FairyGuiRoot::from_type(ObjectType::Slider)
+                .with_parent(first)
+                .with_size(Vec2::new(100., 20.)),
+        )
+        .id();
+    app.update();
+    let grip = app
+        .world_mut()
+        .spawn((
+            FairyGuiRoot::from_type(ObjectType::Component)
+                .with_parent(slider)
+                .with_size(Vec2::splat(20.)),
+            GuiOpaque(true),
+            crate::GuiName::new("grip"),
+        ))
+        .id();
+    app.update();
+    let grip = app.world().get::<GuiRootView>(grip).unwrap().0;
+    press(&mut app, window, grip, false, false);
+    assert_eq!(top(&app), object(&app, second));
+}
+
+#[test]
+fn opening_a_combo_keeps_its_dropdown_above_the_raised_window() {
+    let (mut app, window, first, second, _) = scene();
+    let asset = app
+        .world()
+        .get::<FairyGuiWindow>(first)
+        .unwrap()
+        .asset
+        .clone();
+    let combo = app
+        .world_mut()
+        .spawn((
+            FairyGuiRoot::new(asset, "ComboBox").with_parent(first),
+            GuiOpaque(true),
+        ))
+        .id();
+    app.update();
+    let combo = app.world().get::<GuiRootView>(combo).unwrap().0;
+    press(&mut app, window, combo, false, false);
+    let popup = app
+        .world()
+        .get::<crate::GuiComboBoxState>(combo)
+        .unwrap()
+        .dropdown()
+        .unwrap();
+    let popup_object = app.world().get::<GObjectRef>(popup).unwrap().0;
+    assert_eq!(top(&app), popup_object);
+    assert_eq!(
+        app.world()
+            .non_send::<GuiRuntime>()
+            .root
+            .as_ref()
+            .unwrap()
+            .popups()
+            .collect::<Vec<_>>(),
+        [object(&app, second), object(&app, first), popup_object]
+    );
+}
+
+#[test]
+fn modal_window_blocks_background_mouse_and_touch_promotion() {
+    for touch in [false, true] {
+        let (mut app, window, first, second, body) = scene();
+        app.world_mut()
+            .get_mut::<FairyGuiWindow>(second)
+            .unwrap()
+            .modal = true;
+        app.update();
+        press(&mut app, window, body, touch, false);
+        assert_eq!(top(&app), object(&app, second));
+        app.world_mut()
+            .gui_mut(first)
+            .unwrap()
+            .bring_window_to_front();
+        app.update();
+        assert_eq!(top(&app), object(&app, second));
+    }
+}

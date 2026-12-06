@@ -228,7 +228,6 @@ impl Gesture {
                     || PointerTransform::from_model_scale(Vec2::ONE),
                     |p| pointer_transform(runtime, p, transforms),
                 );
-                runtime.bring_window_to_front(index);
                 return Self::Window {
                     owner,
                     origin,

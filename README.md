@@ -1733,6 +1733,21 @@ windows.get_mut(owner).unwrap().visible = true;
 `center_window()`，也接受窗口根视图实体。方法立即执行；居中使用当前 FairyGUI 视口，
 视口会在窗口同步时跟随 `GuiInputSettings` 选择的 Bevy 窗口尺寸。
 
+点击窗口内容会在 `GuiMouseDown` 冒泡到窗口时置顶，鼠标左键和触摸使用相同规则。
+子控件调用 `event.propagate(false)`，或滑动条滑块、滚动条截断按下事件时，不会触发置顶。
+全局默认值对应原版 `UIConfig.bringWindowToFrontOnClick`，默认为 `true`：
+
+```rust,ignore
+config.window.bring_to_front_on_click = false;
+window.bring_to_front_on_click = Some(true); // 单个 FairyGuiWindow 覆盖
+```
+
+`FairyGuiWindow.bring_to_front_on_click = None` 使用该窗口创建时捕获的全局值；
+之后修改全局配置只影响新窗口。把单个窗口从 `Some(...)` 改回 `None` 会恢复其捕获值。
+关闭点击置顶仍可拖动标题栏，显式 `bring_window_to_front()` 也继续有效。
+窗口置顶只调整窗口间的顺序，保留上方的菜单和下拉弹层；普通窗口不会越过上方的模态窗口。
+`GuiWindowState::bring_to_front_on_click()` 返回当前生效值。
+
 `GuiWindowState` 在拥有者和根视图上提供显示、模态、拖动状态及窗框/内容/关闭按钮
 实体，也可通过 `gui.window(entity)` 查询。窗口拥有者支持 `GuiQuery` 的层级和属性
 查询。原生关闭按钮会隐藏 ECS 窗口，并把组件的 `visible` 更新为 false；再次显示

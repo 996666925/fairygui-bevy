@@ -331,6 +331,7 @@ impl Plugin for FairyGuiPlugin {
         .init_resource::<GuiConfig>()
         .init_resource::<properties::InitialNativeValues<GuiAnimationState>>()
         .init_non_send::<GuiRuntime>()
+        .add_observer(runtime::windows::raise_on_mouse_down)
         .add_systems(
             Update,
             // Consume Respond edits before any clock advances. In particular,
