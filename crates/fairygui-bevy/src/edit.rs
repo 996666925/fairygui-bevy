@@ -730,10 +730,23 @@ impl GuiObjectMut<'_> {
         runtime.store_mut().rewind_animation(object);
     }
     pub fn tween(&mut self, target: crate::GuiTweenTarget, duration: f32, ease: i32) {
-        let runtime = &mut *self.runtime;
-        let object = self.object;
-        let target = &target;
-        target.apply(runtime.store_mut(), object, duration, ease);
+        self.tween_with_options(
+            target,
+            crate::GuiTweenOptions {
+                duration,
+                ease,
+                ..Default::default()
+            },
+        );
+    }
+    /// Start from the current property value, replacing only its existing tween.
+    /// Invalid options or a target unsupported by this object leave playback intact.
+    pub fn tween_with_options(
+        &mut self,
+        target: crate::GuiTweenTarget,
+        options: crate::GuiTweenOptions,
+    ) -> bool {
+        target.apply(self.runtime.store_mut(), self.object, options)
     }
     pub fn stop_tween(&mut self, property: crate::GuiTweenProperty) {
         let runtime = &mut *self.runtime;

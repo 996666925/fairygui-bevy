@@ -1441,8 +1441,16 @@ fn play(mut gui: GuiMut, target: Entity) {
 `GuiMut`、`GuiDrag`、`GuiInput` 都会读取根／窗口配置；同一系统若还需要
 `Query<&mut FairyGuiRoot>` 或 `Query<&mut FairyGuiWindow>`，通过 `ParamSet` 分开借用。
 
+通过 `object.tween_with_options(target, GuiTweenOptions { .. })` 可设置延迟、缓动、
+重复次数、往返、取整和时间倍率；负数重复次数表示无限循环，正数表示额外重复次数。
+默认缓动为 QuadOut。`GuiTweenTarget::Progress(value)` 修改进度条的原始数值，显示比例
+仍按范围裁剪；通用补间使用 f32 数值。无效参数返回 false，并保留当前补间。
+`GuiProgressState::is_tweening()` 同时反映通用进度值补间和进度条自身的数值补间。
+Cooldown 演示使用生成绑定和两条独立的原生循环补间（0→100 用 5 秒，10→0 用 10 秒），
+界面销毁时自动回收；`--smoke-cooldown` 验证缓动、循环、图标和销毁。
+
 `object.tween(target, duration, ease)` 从调用时的当前值启动通用
-补间。`GuiTweenTarget` 支持位置、尺寸、缩放、透明度和旋转；`ease` 使用 FairyGUI
+补间。`GuiTweenTarget` 支持位置、尺寸、缩放、透明度、旋转和进度值；`ease` 使用 FairyGUI
 缓动编号（5 为默认 QuadOut）。相同对象与属性的新补间会替换旧补间，不同属性可
 同时运行；`stop_tween(GuiTweenProperty)` 停在当前值。零时长立即落到终值，非法
 尺寸、非有限值或负时长丢弃；调用前须等待目标对象就绪。

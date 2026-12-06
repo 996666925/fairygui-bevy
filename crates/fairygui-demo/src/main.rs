@@ -14,6 +14,7 @@ use fairygui_core::object::GObjectId;
 mod bag_demo;
 mod catalog;
 mod chat_demo;
+mod cooldown_demo;
 mod demos;
 mod drag_drop_demo;
 mod guide_demo;
@@ -143,9 +144,7 @@ fn main() -> AppExit {
     })
     .add_systems(
         Update,
-        pull_refresh_demo::update
-            .in_set(GuiSystems::Respond)
-            .after(advance_demo_behaviors),
+        pull_refresh_demo::update.in_set(GuiSystems::Respond),
     )
     .add_systems(Startup, setup_camera)
     .add_systems(Update, guide_demo::update.in_set(GuiSystems::Respond))
@@ -166,11 +165,7 @@ fn main() -> AppExit {
     )
     .add_systems(
         Update,
-        (
-            demos::handle_links,
-            advance_demo_behaviors,
-            keep_close_button_on_top,
-        )
+        (demos::handle_links, keep_close_button_on_top)
             .chain()
             .in_set(GuiSystems::Respond),
     );
@@ -202,6 +197,7 @@ fn main() -> AppExit {
             guide_demo::bind,
             joystick_demo::bind,
             chat_demo::bind,
+            cooldown_demo::bind,
         )
             .chain()
             .in_set(GuiSystems::Initialize)
@@ -351,6 +347,8 @@ fn main() -> AppExit {
         smoke::install_list_bars(&mut app);
     } else if std::env::args().any(|arg| arg == "--smoke-scroll-view") {
         smoke::install_scroll_view(&mut app);
+    } else if std::env::args().any(|arg| arg == "--smoke-cooldown") {
+        smoke::install_cooldown(&mut app);
     } else if std::env::args().any(|arg| arg == "--smoke-transition-edit") {
         smoke::install_transition_edit(&mut app);
     } else if std::env::args().any(|arg| arg == "--smoke-transition") {
@@ -526,7 +524,6 @@ fn open_pending_demo(
         controller.package = Some(name.clone());
         controller.root = Some(root);
         controller.root_owner = Some(owner);
-        controller.elapsed = 0.0;
         info!("已打开演示：{name}");
         return;
     }
@@ -662,7 +659,6 @@ fn close_demo(
     controller.package = None;
     controller.root = None;
     controller.root_owner = None;
-    controller.elapsed = 0.0;
     if let Some(target) = demo.close_owner {
         edit.p0().edit(target, |object: &mut GuiObjectMut| {
             object.set_visible(false)
@@ -763,13 +759,4 @@ fn basics_text_get_input(
     mut objects: GuiMut,
 ) {
     demos::copy_basics_input(&gui, &controller, &mut objects);
-}
-
-fn advance_demo_behaviors(
-    time: Res<Time>,
-    gui: GuiQuery,
-    mut controller: ResMut<demos::DemoController>,
-    mut objects: GuiMut,
-) {
-    demos::tick(&gui, &mut controller, time.delta_secs(), &mut objects);
 }

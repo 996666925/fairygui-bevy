@@ -1,5 +1,10 @@
 //! Optional end-to-end demo check using actual Bevy layout and focus handling.
 use super::*;
+#[path = "smoke_cooldown.rs"]
+mod cooldown;
+pub(super) fn install_cooldown(app: &mut App) {
+    cooldown::install(app);
+}
 #[path = "smoke_transition_edit.rs"]
 mod transition_edit;
 pub(super) fn install_transition_edit(app: &mut App) {

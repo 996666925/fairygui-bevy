@@ -79,6 +79,8 @@ pub enum TweenProperty {
     Alpha,
     /// 旋转角度。
     Rotation,
+    /// Progress bar value, assigned through its native setter.
+    Progress,
 }
 
 impl TweenProperty {
@@ -86,7 +88,7 @@ impl TweenProperty {
     pub const fn value_size(self) -> u8 {
         match self {
             Self::Xy | Self::Size | Self::Scale => 2,
-            Self::Alpha | Self::Rotation => 1,
+            Self::Alpha | Self::Rotation | Self::Progress => 1,
         }
     }
 }
@@ -369,6 +371,9 @@ impl Tween {
             TweenProperty::Scale => store.set_scale(owner, value.x, value.y),
             TweenProperty::Alpha => store.set_alpha(owner, value.x),
             TweenProperty::Rotation => store.set_rotation(owner, value.x),
+            TweenProperty::Progress => {
+                store.set_progress(owner, value.x);
+            }
         }
     }
 }
@@ -455,6 +460,21 @@ impl TweenManager {
             }
         }
         self.tweens = remaining;
+    }
+
+    pub(crate) fn remove_targets(&mut self, removed: &std::collections::HashSet<GObjectId>) {
+        self.tweens.retain(|tween| {
+            !tween
+                .target
+                .is_some_and(|(owner, _)| removed.contains(&owner))
+        });
+        self.completed.retain(|(owner, _)| !removed.contains(owner));
+    }
+
+    pub fn contains(&self, owner: GObjectId, property: TweenProperty) -> bool {
+        self.tweens
+            .iter()
+            .any(|tween| tween.target == Some((owner, property)))
     }
 
     pub fn kill_property(&mut self, owner: GObjectId, property: TweenProperty) {
@@ -732,6 +752,33 @@ mod tests {
 
         manager.kill_for(&mut store, first);
         assert_eq!(manager.len(), 1, "只应移除目标对象上的补间");
+    }
+
+    #[test]
+    fn removing_a_subtree_immediately_reclaims_paused_tweens_and_pending_completions() {
+        let mut store = ObjectStore::new();
+        let parent = store.create(ObjectType::Component);
+        let child = store.create(ObjectType::Component);
+        let survivor = store.create(ObjectType::Component);
+        store.set_parent(child, Some(parent));
+        let mut paused = Tween::new(child, TweenProperty::Alpha)
+            .with_duration(1.)
+            .with_repeat(-1, false);
+        paused.set_paused(true);
+        store.add_tween(paused);
+        store.add_tween(Tween::new(survivor, TweenProperty::Alpha).with_duration(1.));
+        let mut immediate = Tween::new(parent, TweenProperty::Rotation);
+        immediate.advance(&mut store, f32::EPSILON);
+        store.add_tween(immediate);
+        assert_eq!(store.tween_count(), 2);
+        store.remove(parent);
+        assert_eq!(store.tween_count(), 1);
+        assert!(store.take_tween_completions().is_empty());
+        store.advance_tweens(1.);
+        assert_eq!(
+            store.take_tween_completions(),
+            [(survivor, TweenProperty::Alpha)]
+        );
     }
 
     #[test]

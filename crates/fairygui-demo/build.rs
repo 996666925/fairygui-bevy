@@ -10,6 +10,7 @@ fn main() -> Result<(), fairygui_build::Error> {
         .package("assets/ui/ModalWaiting.fui")
         .package("assets/ui/PullToRefresh.fui")
         .package("assets/ui/Transition.fui")
+        .package("assets/ui/Cooldown.fui")
         .generate_to_out_dir("fairygui.rs")?;
     Ok(())
 }

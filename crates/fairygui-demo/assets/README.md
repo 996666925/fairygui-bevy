@@ -91,3 +91,8 @@ SHA256：`45131c5e913a5c7b4311101303e3c320a97b93a27a64b7262b533ee0d31ae03c`。
 `fonts/NotoSansSC-VF.ttf` 来自 Google Fonts 的 Noto Sans SC，覆盖 demo 所需的
 CJK 字形，使用 SIL Open Font License 1.1；许可证见 `fonts/NotoSansSC-OFL.txt`。
 它用作 demo 默认字体，也用于实际文件字体加载与中文字形渲染 smoke。
+
+## Cooldown 图标
+
+`images/cooldown-k0.png` 和 `images/cooldown-k1.png` 来自官方 FairyGUI-layabox 示例的
+`demo/assets/resources/icons/k0.png` 与 `k1.png`，沿用该仓库的 MIT 许可，用于还原冷却演示。

@@ -1,6 +1,9 @@
 //! Typed property endpoints for entity-addressed native tweens.
 pub use crate::core::transition::TweenProperty as GuiTweenProperty;
 #[cfg(test)]
+#[path = "ecs_tween_options_tests.rs"]
+mod options_tests;
+#[cfg(test)]
 #[path = "ecs_tween_tests.rs"]
 mod tests;
 use crate::core::transition::{Tween, TweenValue};
@@ -23,6 +26,32 @@ pub(crate) fn emit_completions(mut runtime: NonSendMut<crate::GuiRuntime>, mut c
     }
 }
 
+/// Playback settings for a native property tween. Each repeat is an additional
+/// cycle; negative counts loop forever. The default easing is native QuadOut.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GuiTweenOptions {
+    pub duration: f32,
+    pub delay: f32,
+    pub ease: i32,
+    pub repeat: i32,
+    pub yoyo: bool,
+    pub snapping: bool,
+    pub time_scale: f32,
+}
+impl Default for GuiTweenOptions {
+    fn default() -> Self {
+        Self {
+            duration: 0.,
+            delay: 0.,
+            ease: 5,
+            repeat: 0,
+            yoyo: false,
+            snapping: false,
+            time_scale: 1.,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum GuiTweenTarget {
     Position(Vec2),
@@ -30,20 +59,27 @@ pub enum GuiTweenTarget {
     Scale(Vec2),
     Alpha(f32),
     Rotation(f32),
+    /// Raw progress value; visual clamping remains the progress control's job.
+    Progress(f32),
 }
 impl GuiTweenTarget {
     pub(crate) fn apply(
         self,
         store: &mut crate::core::object::ObjectStore,
         object: crate::core::GObjectId,
-        duration: f32,
-        ease: i32,
-    ) {
-        if !duration.is_finite() || duration < 0. {
-            return;
+        options: GuiTweenOptions,
+    ) -> bool {
+        if !options.duration.is_finite()
+            || options.duration < 0.
+            || !options.delay.is_finite()
+            || options.delay < 0.
+            || !options.time_scale.is_finite()
+            || options.time_scale < 0.
+        {
+            return false;
         }
         let Some(source) = store.object(object) else {
-            return;
+            return false;
         };
         let value = |x, y| TweenValue { x, y, ..default() };
         let (property, start, end) = match self {
@@ -72,16 +108,31 @@ impl GuiTweenTarget {
                 value(source.rotation(), 0.),
                 value(end, 0.),
             ),
-            _ => return,
+            Self::Progress(end) if end.is_finite() => {
+                let Some(start) = store.progress_value(object) else {
+                    return false;
+                };
+                let start = start as f32;
+                if !start.is_finite() {
+                    return false;
+                }
+                (GuiTweenProperty::Progress, value(start, 0.), value(end, 0.))
+            }
+            _ => return false,
         };
         store.kill_tween_property(object, property);
         let mut tween = Tween::new(object, property)
             .from_to(start, end)
-            .with_duration(duration)
-            .with_ease(ease);
-        if duration == 0. {
+            .with_duration(options.duration)
+            .with_delay(options.delay)
+            .with_ease(options.ease)
+            .with_repeat(options.repeat, options.yoyo)
+            .with_snapping(options.snapping)
+            .with_time_scale(options.time_scale);
+        if options.duration == 0. && options.delay == 0. && options.time_scale > 0. {
             tween.advance(store, f32::EPSILON);
         }
         store.add_tween(tween);
+        true
     }
 }

@@ -105,6 +105,9 @@ impl ObjectStore {
         self.progress_bars
             .get(&owner)
             .is_some_and(|bars| bars.tween.is_some())
+            || self
+                .tweens
+                .contains(owner, crate::transition::TweenProperty::Progress)
     }
 
     pub fn set_progress_range(&mut self, owner: GObjectId, min: f64, max: f64) -> bool {

@@ -43,7 +43,6 @@ pub struct DemoController {
     pub package: Option<String>,
     pub root: Option<GObjectId>,
     pub(super) root_owner: Option<Entity>,
-    pub elapsed: f32,
     pub basics_page: Option<usize>,
     pub transition_sample: Option<usize>,
     pub(super) basics_page_owner: Option<Entity>,
@@ -360,31 +359,6 @@ pub fn menu_action(
         });
     }
     controller.last_menu_action = Some((*action).clone());
-}
-
-/// 推进 Laya CooldownDemo 的两个循环进度条。
-pub fn tick(gui: &GuiQuery, controller: &mut DemoController, delta: f32, objects: &mut GuiMut) {
-    controller.elapsed += delta;
-    let Some(root) = controller.root_owner else {
-        return;
-    };
-    if controller.package.as_deref() != Some("Cooldown") {
-        return;
-    }
-
-    let Some(first) = gui.find_by_name(root, "b0") else {
-        return;
-    };
-    let Some(second) = gui.find_by_name(root, "b1") else {
-        return;
-    };
-    let first_value = f64::from((controller.elapsed / 5.0) % 1.0 * 100.0);
-    let second_value = f64::from(10.0 - (controller.elapsed / 10.0) % 10.0);
-    for (target, value) in [(first, first_value), (second, second_value)] {
-        objects.edit(target, |object: &mut GuiObjectMut| {
-            object.set_progress(value)
-        });
-    }
 }
 
 pub fn copy_basics_input(gui: &GuiQuery, controller: &DemoController, objects: &mut GuiMut) {

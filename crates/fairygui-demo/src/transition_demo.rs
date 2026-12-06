@@ -31,8 +31,7 @@ pub(super) fn install(app: &mut App) {
             advance_number,
         )
             .chain()
-            .in_set(GuiSystems::Respond)
-            .after(crate::advance_demo_behaviors),
+            .in_set(GuiSystems::Respond),
     );
 }
 

@@ -55,6 +55,11 @@ pub(super) fn drive(
                 let bar = runtime.store().child_by_name(id, "bar").unwrap();
                 (bar, runtime.store().object(bar).unwrap().size())
             }));
+            for id in progress {
+                runtime
+                    .store_mut()
+                    .kill_tween_property(id, GuiTweenProperty::Progress);
+            }
             state.progress = Some(progress);
             state.stage = 1;
             state.since = frames;

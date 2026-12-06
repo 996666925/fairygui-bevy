@@ -156,7 +156,7 @@ pub use transition_edit::{
     TransitionPlayOptions,
 };
 pub mod tween;
-pub use tween::{GuiTweenComplete, GuiTweenProperty, GuiTweenTarget};
+pub use tween::{GuiTweenComplete, GuiTweenOptions, GuiTweenProperty, GuiTweenTarget};
 
 pub use asset::{FuiAsset, FuiAssetLoader, FuiLoadError};
 pub use ecs::{
@@ -263,8 +263,8 @@ pub mod prelude {
         GuiTransitionComplete, GuiTransitionHook, GuiTransitionMut, GuiTransitionState,
         GuiTransitions, GuiTreeContent, GuiTreeContentError, GuiTreeContentState, GuiTreeItem,
         GuiTreeNode, GuiTreeNodeState, GuiTreeSettings, GuiTreeState, GuiTweenComplete,
-        GuiTweenProperty, GuiTweenTarget, GuiTypedTransitionMut, GuiViewSize, GuiVirtualList,
-        GuiVirtualListState, GuiWindowState, GuiWorldExt, ListInteractionSettings,
+        GuiTweenOptions, GuiTweenProperty, GuiTweenTarget, GuiTypedTransitionMut, GuiViewSize,
+        GuiVirtualList, GuiVirtualListState, GuiWindowState, GuiWorldExt, ListInteractionSettings,
         ListLayoutSettings, ListLayoutType, ListNavigationDirection, ListSelectionMode,
         PopupMenuTemplates, RelationType, TransitionEditError, TransitionEditValue,
         TransitionListenerId, TransitionPlayOptions, TranslationTable, TreeSettings,

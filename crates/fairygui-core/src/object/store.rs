@@ -395,6 +395,7 @@ impl ObjectStore {
         self.dispose_transitions_in(id);
 
         let removed_set: HashSet<GObjectId> = removed.iter().copied().collect();
+        self.tweens.remove_targets(&removed_set);
         self.constructing.retain(|id| !removed_set.contains(id));
         self.list_item_pools.retain(|owner, items| {
             items.retain(|(_, item)| !removed_set.contains(item));
