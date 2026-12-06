@@ -7,13 +7,14 @@ use bevy::window::PrimaryWindow;
 #[path = "ecs_window_tests.rs"]
 mod tests;
 
-/// Asset-backed native window. Removing the component or despawning its owner
-/// disposes the model and every view. Hiding retains them for reuse. Native
-/// close-button input updates visible=false on this component.
-#[derive(Component, Debug, Clone, PartialEq, Eq)]
+/// Native window created from a package or as an empty component. Removing the
+/// component or despawning its owner disposes its current subtree. Hiding retains
+/// it for reuse. Native close-button input updates visible=false here.
+#[derive(Component, Debug, Clone, PartialEq)]
 #[component(on_remove = invalidate_window_owner)]
 pub struct FairyGuiWindow {
-    pub asset: Handle<FuiAsset>,
+    /// None creates an empty native window; Some uses the named package template.
+    pub asset: Option<Handle<FuiAsset>>,
     pub item_name: String,
     pub visible: bool,
     pub modal: bool,
@@ -23,6 +24,10 @@ pub struct FairyGuiWindow {
     /// value, without rebuilding or sampling later global configuration.
     pub bring_to_front_on_click: Option<bool>,
     pub center_on_create: bool,
+    /// Initial/requested geometry. Reapplied only when the field changes.
+    /// An explicit position takes precedence over center_on_create.
+    pub position: Option<Vec2>,
+    pub size: Option<Vec2>,
     /// Local template name or registered ui:// URL, created lazily on first wait.
     /// None inherits GuiConfig.window_modal_wait; Some overrides that default.
     pub modal_wait: Option<String>,
@@ -33,19 +38,37 @@ pub struct FairyGuiWindow {
 impl FairyGuiWindow {
     pub fn new(asset: Handle<FuiAsset>, item_name: impl Into<String>) -> Self {
         Self {
-            asset,
+            asset: Some(asset),
             item_name: item_name.into(),
             visible: true,
             modal: false,
             draggable: true,
             bring_to_front_on_click: None,
             center_on_create: true,
+            position: None,
+            size: None,
             modal_wait: None,
             modal_wait_request: None,
         }
     }
+    /// Create a native window without loading a package. Add children with
+    /// FairyGuiRoot::with_parent or install a ready pane with GuiMut.
+    pub fn empty() -> Self {
+        Self {
+            asset: None,
+            ..Self::new(Handle::default(), "")
+        }
+    }
+    pub fn with_position(mut self, position: Vec2) -> Self {
+        self.position = Some(position);
+        self
+    }
+    pub fn with_size(mut self, size: Vec2) -> Self {
+        self.size = Some(size);
+        self
+    }
     fn same_template(&self, other: &Self) -> bool {
-        self.asset == other.asset && self.item_name == other.item_name
+        self.asset == other.asset && (self.asset.is_none() || self.item_name == other.item_name)
     }
     /// Close only a matching request (zero closes any request). This protects a
     /// newer wait from an older asynchronous job completing later.
@@ -58,6 +81,12 @@ impl FairyGuiWindow {
         } else {
             false
         }
+    }
+}
+
+impl Default for FairyGuiWindow {
+    fn default() -> Self {
+        Self::empty()
     }
 }
 
@@ -253,6 +282,33 @@ impl GuiRuntime {
         }
     }
 
+    fn resolve_window_wait_template(
+        &self,
+        object: GObjectId,
+        reference: &str,
+    ) -> Option<templates::ResolvedTemplate> {
+        let package = if reference.starts_with("ui://") {
+            self.registry
+                .resolve_url(reference)
+                .map(|(package, _)| package.clone())
+        } else {
+            let content = self
+                .window_index(object)
+                .and_then(|index| self.windows[index].content());
+            [Some(object), content]
+                .into_iter()
+                .flatten()
+                .find_map(|object| {
+                    self.store
+                        .object(object)
+                        .and_then(|object| object.source_package_id())
+                        .and_then(|id| self.registry.get_by_id(id))
+                        .cloned()
+                })
+        }?;
+        self.resolve_template(&package, reference)
+    }
+
     fn show_ecs_wait(&mut self, index: usize, request: u32, default: Option<&str>) {
         let object = self.windows[index].owner();
         let owner = self
@@ -271,13 +327,7 @@ impl GuiRuntime {
                     .wait_pane
                     .filter(|&pane| self.store.contains(pane));
                 let pane = existing.or_else(|| {
-                    let template = self
-                        .store
-                        .object(object)
-                        .and_then(|object| object.source_package_id())
-                        .and_then(|id| self.registry.get_by_id(id))
-                        .cloned()
-                        .and_then(|package| self.resolve_template(&package, &reference))?;
+                    let template = self.resolve_window_wait_template(object, &reference)?;
                     let pane = self.create_template(&template)?;
                     self.ecs_windows.get_mut(&owner).unwrap().wait_pane = Some(pane);
                     Some(pane)
@@ -358,7 +408,16 @@ pub(crate) fn sync_ecs_windows(
         let mut apply_wait = binding.source.modal_wait_request != source.modal_wait_request
             || binding.source.modal_wait != source.modal_wait
             || (source_changed && binding.wait_error.is_some() && binding.source == *source)
-            || (config.is_changed() && source.modal_wait.is_none() && binding.wait_pane.is_none());
+            || (config.is_changed() && source.modal_wait.is_none() && binding.wait_pane.is_none())
+            || binding
+                .object
+                .zip(binding.wait_error.as_deref())
+                .is_some_and(|(object, reference)| {
+                    source.modal_wait_request.is_some()
+                        && runtime
+                            .resolve_window_wait_template(object, reference)
+                            .is_some()
+                });
         if !binding.source.same_template(&source) {
             if let Some(object) = binding.object.take() {
                 runtime.dispose_ecs_window(&mut commands, object);
@@ -385,6 +444,16 @@ pub(crate) fn sync_ecs_windows(
         }
         if let Some(object) = binding.object {
             if let Some(index) = runtime.window_index(object) {
+                apply_root_geometry(
+                    &mut runtime,
+                    object,
+                    (binding.source.position != source.position)
+                        .then_some(source.position)
+                        .flatten(),
+                    (binding.source.size != source.size)
+                        .then_some(source.size)
+                        .flatten(),
+                );
                 if binding.source.visible != source.visible {
                     if source.visible {
                         runtime.show_existing_window(index);
@@ -408,17 +477,31 @@ pub(crate) fn sync_ecs_windows(
                 }
             }
         } else if !binding.failed
-            && let Some(asset) = assets.get(&source.asset)
+            && (source.asset.is_none()
+                || source
+                    .asset
+                    .as_ref()
+                    .is_some_and(|handle| assets.contains(handle)))
         {
             viewport(&mut runtime, &windows, &settings);
-            runtime.register_package(source.asset.clone(), &asset.package);
-            if let Some(index) = runtime.construct_window(
-                &asset.package,
-                &source.item_name,
-                source.modal,
-                source.visible,
-                source.center_on_create,
-            ) {
+            let object = if let Some(handle) = source.asset.as_ref() {
+                let asset = assets.get(handle).unwrap();
+                runtime.register_package(handle.clone(), &asset.package);
+                runtime.create_window_object(&asset.package, &source.item_name)
+            } else {
+                Some(
+                    runtime
+                        .store
+                        .create(fairygui_core::package::ObjectType::Component),
+                )
+            };
+            let index = object.and_then(|object| {
+                apply_root_geometry(&mut runtime, object, source.position, source.size);
+                let center = source.center_on_create
+                    && source.position.is_none_or(|position| !position.is_finite());
+                runtime.finish_window(object, source.modal, source.visible, center)
+            });
+            if let Some(index) = index {
                 runtime.windows[index].set_draggable(source.draggable);
                 binding.bring_to_front_default = runtime.windows[index].bring_to_front_on_click();
                 runtime.windows[index].set_bring_to_front_on_click(

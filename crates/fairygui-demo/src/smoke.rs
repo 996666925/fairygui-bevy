@@ -278,6 +278,8 @@ pub(super) fn install_text_selection(app: &mut App) {
 }
 #[path = "smoke_audio.rs"]
 mod audio;
+#[path = "smoke_empty_window.rs"]
+mod empty_window;
 #[path = "smoke_input_policy.rs"]
 mod input_policy;
 #[path = "smoke_list_bars.rs"]
@@ -316,6 +318,9 @@ mod virtual_list;
 mod window_wait;
 #[path = "smoke_windows.rs"]
 mod windows;
+pub(super) fn install_empty_window(app: &mut App) {
+    empty_window::install(app);
+}
 
 pub(super) fn install_window_wait(app: &mut App) {
     window_wait::install(app);

@@ -351,7 +351,8 @@ fn opening_a_combo_keeps_its_dropdown_above_the_raised_window() {
         .get::<FairyGuiWindow>(first)
         .unwrap()
         .asset
-        .clone();
+        .clone()
+        .unwrap();
     let combo = app
         .world_mut()
         .spawn((

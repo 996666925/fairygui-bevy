@@ -1788,6 +1788,30 @@ windows.get_mut(owner).unwrap().visible = true;
 `FairyGuiRoot` 和 `FairyGuiWindow`，两者分别拥有独立界面。
 
 显示、隐藏、模态与拖动开关直接修改 `FairyGuiWindow`；资产等待期间保留最新组件值。
+
+也可以直接创建不依赖包资产的空窗口，相当于原版 `new Window()`：
+
+```rust
+let window = commands.spawn(
+    FairyGuiWindow::empty()
+        .with_size(Vec2::new(480.0, 320.0))
+        .with_position(Vec2::new(100.0, 80.0)),
+).id();
+let body = commands.spawn(
+    FairyGuiRoot::from_type(ObjectType::Component)
+        .with_parent(window)
+        .with_size(Vec2::new(480.0, 320.0)),
+).id();
+```
+
+`FairyGuiWindow::default()` 同样创建空窗口。`asset: None` 表示无资产，
+`Some(handle)` 与 `item_name` 指定包模板；两种来源切换时重建窗口。
+`position`、`size` 保存创建或后续修改时的几何请求，仅在字段变化时应用，
+不会在每帧覆盖拖动等运行时变化。创建时先应用尺寸，再执行默认居中；显式位置优先。
+空窗口可通过 `GuiMut::set_window_content` 装入包组件，也可直接挂载普通子对象。
+空窗口等待面板可以使用已注册包的完整 `ui://` 地址；有包内容时也可使用内容包的本地模板名。
+`--smoke-empty-window` 验证空窗口装入包内容后的实际拖动、关闭、尺寸联动、复用与销毁。
+
 已就绪窗口可以通过 `GuiMut::set_window_content(window, Some(content))` 更换内容组件，
 两个参数都使用 Entity，窗口参数接受拥有者或根视图。内容必须是已生成的容器；返回
 `false` 表示目标未就绪、不是容器或会造成父子循环，窗口保持原状。传 `None` 移除当前内容。

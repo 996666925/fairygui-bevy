@@ -1399,6 +1399,11 @@ impl GuiRuntime {
         visible: bool,
         center: bool,
     ) -> Option<usize> {
+        let owner = self.create_window_object(package, item_name)?;
+        self.finish_window(owner, modal, visible, center)
+    }
+
+    fn create_window_object(&mut self, package: &FuiPackage, item_name: &str) -> Option<GObjectId> {
         let root_object = self.root.as_ref()?.owner();
         let index = package.item_index_by_name(item_name)?;
         let owner = fairygui_core::widget::create_from_package_with_registry(
@@ -1415,6 +1420,17 @@ impl GuiRuntime {
             // synthetic stage needs an asset fallback before it can spawn.
             self.object_assets.entry(root_object).or_insert(handle);
         }
+        Some(owner)
+    }
+
+    fn finish_window(
+        &mut self,
+        owner: GObjectId,
+        modal: bool,
+        visible: bool,
+        center: bool,
+    ) -> Option<usize> {
+        let root_object = self.root.as_ref()?.owner();
         let mut window = fairygui_core::window::Window::new(owner);
         window.set_bring_to_front_on_click(self.window_defaults.bring_to_front_on_click);
         window.attach_parts(&mut self.store);

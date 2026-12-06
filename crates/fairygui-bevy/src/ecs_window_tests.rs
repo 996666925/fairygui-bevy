@@ -12,6 +12,8 @@ mod modal_layer;
 
 #[path = "ecs_window_content_tests.rs"]
 mod content;
+#[path = "ecs_empty_window_tests.rs"]
+mod empty;
 #[path = "ecs_window_input_tests.rs"]
 mod input;
 #[path = "ecs_window_show_tests.rs"]

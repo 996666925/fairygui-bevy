@@ -674,7 +674,7 @@ fn owner_property_writes_wait_for_the_current_template_without_editing_the_old_v
                         app.world_mut()
                             .get_mut::<FairyGuiWindow>(owner)
                             .unwrap()
-                            .asset = pending.clone()
+                            .asset = Some(pending.clone())
                     }
                     2 => {
                         app.world_mut().entity_mut(owner).remove::<FairyGuiWindow>();

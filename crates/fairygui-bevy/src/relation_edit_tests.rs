@@ -404,7 +404,7 @@ fn direct_edit_services_reject_replaced_removed_or_despawned_owner_aliases_befor
                         app.world_mut()
                             .get_mut::<FairyGuiWindow>(owner)
                             .unwrap()
-                            .asset = pending;
+                            .asset = Some(pending);
                     } else {
                         app.world_mut()
                             .get_mut::<FairyGuiRoot>(owner)

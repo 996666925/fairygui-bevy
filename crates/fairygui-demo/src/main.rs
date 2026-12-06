@@ -328,6 +328,8 @@ fn main() -> AppExit {
         smoke::install_object_drag(&mut app);
     } else if std::env::args().any(|arg| arg == "--smoke-translations") {
         smoke::install_translations(&mut app);
+    } else if std::env::args().any(|arg| arg == "--smoke-empty-window") {
+        smoke::install_empty_window(&mut app);
     } else if std::env::args().any(|arg| arg == "--smoke-windows") {
         smoke::install_windows(&mut app);
     } else if std::env::args().any(|arg| arg == "--smoke-masks") {
