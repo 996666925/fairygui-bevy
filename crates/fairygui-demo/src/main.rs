@@ -264,6 +264,8 @@ fn main() -> AppExit {
         smoke::install_input_presentations(&mut app);
     } else if std::env::args().any(|arg| arg == "--smoke-input-selection") {
         smoke::install_input_selection(&mut app);
+    } else if std::env::args().any(|arg| arg == "--smoke-input-events") {
+        smoke::install_input_events(&mut app);
     } else if std::env::args().any(|arg| arg == "--smoke-input-properties") {
         smoke::install_input_properties(&mut app);
     } else if std::env::args().any(|arg| arg == "--smoke-visual-properties") {

@@ -653,6 +653,8 @@ let selected = input.selected_text(editor);
 拖选越过输入框边缘后，按指针超出距离持续滚动文本；回到框内或松开后停止。
 普通单行、密码和多行输入均沿当前文本视口扩展选区，鼠标与触摸捕获共用该行为；
 密码输入的滚动与点击使用遮罩字形的坐标，避免原文字宽度造成跳动。
+`cargo run -p fairygui-demo -j 1 -- --smoke-input-events` 单独验证输入约束测试后的编辑器销毁与新会话，
+覆盖实际键盘/IME 分发、只读与密码输入、Enter/Change/FocusOut 顺序及取消提交；成功后自动退出。
 `--smoke-input-properties` 验证真实键盘/IME、直接焦点和回车取消，
 `--smoke-input-selection` 验证普通、密码和多行输入的直接选区、UTF-16、全选、重聚焦及光标滚动，
 `--smoke-nested-scroll` 验证直接取消滚动手势时保留程序滚动动画。

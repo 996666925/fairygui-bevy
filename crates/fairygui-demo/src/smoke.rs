@@ -334,6 +334,7 @@ pub(super) fn install_windows(app: &mut App) {
 
 #[derive(Resource, Default)]
 struct Smoke {
+    input_events_only: bool,
     transition_only: bool,
     popup_only: bool,
     button_fire_only: bool,
@@ -430,6 +431,16 @@ pub(super) fn install_transition(app: &mut App) {
     smoke.entry = 1;
     smoke.transition_entry = 0;
     smoke.transition_only = true;
+}
+
+pub(super) fn install_input_events(app: &mut App) {
+    install(app);
+    let mut smoke = app.world_mut().resource_mut::<Smoke>();
+    smoke.input_events_only = true;
+    smoke.basics_entry = demos::BASICS_PAGES
+        .iter()
+        .position(|page| *page == "Text")
+        .unwrap();
 }
 
 pub(super) fn install_popup(app: &mut App) {
@@ -746,6 +757,12 @@ fn drive(
                 move_pointer(window_entity, smoke.cursor, &mut pointers);
                 if smoke.input_events.complete() {
                     smoke.since = frames;
+                    if smoke.input_events_only {
+                        println!(
+                            "input events smoke PASSED: constraint/editor disposal followed by fresh keyboard and IME sessions"
+                        );
+                        exit.write(AppExit::Success);
+                    }
                 }
                 return;
             }
