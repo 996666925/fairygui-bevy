@@ -168,6 +168,11 @@ fn drive(
             *state.cursor.as_mut().unwrap() += Vec2::new(110., 50.);
             next = true;
         }
+        9 if elapsed == 4 => {
+            // The first displacement only crosses the native drag threshold.
+            // Subsequent movement is applied relative to that captured point.
+            *state.cursor.as_mut().unwrap() += Vec2::new(110., 50.);
+        }
         9 if elapsed >= 8 => {
             let at = gui.transform(first.unwrap()).unwrap().position();
             assert!(

@@ -748,6 +748,12 @@ commands.entity(bounded).insert(GuiDraggable {
 移除组件或失去输入资格会结束拖动；同一控件只允许一个指针操作。Basics 的 A
 自由拖动、D 边界拖动也通过这些组件绑定。
 
+窗口标题栏拖动与控件本体共用移动逻辑：跨过阈值时记录起点，后续位移才移动窗口，
+并使用当前父级坐标变换。跨过阈值时只启动拖动，不发送窗口移动通知；可以在
+标题区域的 `GuiDragStart` 中调用 `GuiObjectDrag::stop(window)` 取消。窗口视图发出
+`GuiDragMove` / `GuiDragEnd`；`GuiWindowState` 和 `GuiObjectDragState` 同步反映拖动状态。
+`GuiObjectDrag::stop(window)` 可以停止等待阈值或正在进行的标题栏拖动。
+
 主动拖动控件本体使用 `GuiObjectDrag`，接受控件视图、根拥有者和窗口拥有者，
 无需预先挂载 `GuiDraggable`，也不要求先按住该控件：
 

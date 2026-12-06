@@ -169,7 +169,7 @@ impl GuiRuntime {
             || self
                 .active_object_drags
                 .values()
-                .any(|drag| drag.programmatic)
+                .any(|drag| drag.kind == crate::runtime::object_drag::Kind::Programmatic)
             || !crate::input::eligible(self, source)
         {
             return false;

@@ -84,8 +84,10 @@ pub(super) enum Gesture {
     },
     Window {
         owner: GObjectId,
-        origin: Vec2,
-        transform: PointerTransform,
+        area: GObjectId,
+        parent: Option<GObjectId>,
+        motion: Option<fairygui_core::drag_drop::ObjectDrag>,
+        touch_id: Option<u64>,
     },
     Scroll {
         container: GObjectId,
@@ -124,7 +126,7 @@ impl Gesture {
             || runtime
                 .active_object_drags
                 .values()
-                .any(|drag| drag.programmatic)
+                .any(|drag| drag.kind == crate::runtime::object_drag::Kind::Programmatic)
         {
             return Self::None;
         }
@@ -228,15 +230,12 @@ impl Gesture {
                 return Self::None;
             }
             if let Some(object) = runtime.store().object(owner) {
-                let origin = Vec2::new(object.x(), object.y());
-                let transform = object.parent().map_or_else(
-                    || PointerTransform::from_model_scale(Vec2::ONE),
-                    |p| pointer_transform(runtime, p, transforms),
-                );
                 return Self::Window {
                     owner,
-                    origin,
-                    transform,
+                    area: runtime.window(index).unwrap().drag_area().unwrap(),
+                    parent: object.parent(),
+                    motion: None,
+                    touch_id: None,
                 };
             }
         }
@@ -393,9 +392,9 @@ impl Gesture {
                     let active = crate::runtime::object_drag::Active {
                         touch_id: *touch_id,
                         position: cursor,
-                        programmatic: false,
+                        kind: crate::runtime::object_drag::Kind::Configured,
                     };
-                    runtime.active_object_drags.insert(*owner, active);
+                    runtime.update_object_drag(*owner, active);
                     runtime.object_drag_event(*owner, EventKind::DragStart, active);
                 }
                 if newly_started || cursor != last {
@@ -413,9 +412,9 @@ impl Gesture {
                         let active = crate::runtime::object_drag::Active {
                             touch_id: *touch_id,
                             position: cursor,
-                            programmatic: false,
+                            kind: crate::runtime::object_drag::Kind::Configured,
                         };
-                        runtime.active_object_drags.insert(*owner, active);
+                        runtime.update_object_drag(*owner, active);
                         runtime.object_drag_event(*owner, EventKind::DragMove, active);
                     }
                 }
@@ -499,18 +498,51 @@ impl Gesture {
             }
             Self::Window {
                 owner,
-                origin,
-                transform,
+                area,
+                motion,
+                touch_id,
+                ..
             } if moved => {
-                if let Some(index) = runtime.window_index(*owner)
-                    && let Some(window) = runtime.window_mut(index)
-                    && window.is_showing()
-                    && window.is_draggable()
-                {
-                    window.set_dragging(true);
-                    let owner = window.owner();
-                    let at = *origin + transform.displacement(cursor - start);
-                    runtime.store_mut().set_xy(owner, at.x, at.y);
+                if !runtime.window_drag_eligible(*owner) {
+                    return;
+                }
+                let newly_started = motion.is_none();
+                if newly_started {
+                    *motion = fairygui_core::drag_drop::ObjectDrag::begin(
+                        runtime.store(),
+                        *owner,
+                        Point::new(cursor.x, cursor.y),
+                    );
+                    if motion.is_none() {
+                        return;
+                    }
+                    // Native title-bar DRAG_START hands ownership to Window.startDrag:
+                    // the threshold displacement is discarded, and the window itself
+                    // emits only DRAG_MOVE / DRAG_END.
+                    let active = crate::runtime::object_drag::Active {
+                        touch_id: *touch_id,
+                        position: cursor,
+                        kind: crate::runtime::object_drag::Kind::Window,
+                    };
+                    runtime.update_object_drag(*owner, active);
+                    runtime.object_drag_event(*area, EventKind::DragStart, active);
+                }
+                if !newly_started && cursor != last {
+                    let stage = runtime.root_container();
+                    if motion.as_ref().unwrap().update(
+                        runtime.store_mut(),
+                        Point::new(cursor.x, cursor.y),
+                        None,
+                        stage,
+                    ) {
+                        let active = crate::runtime::object_drag::Active {
+                            touch_id: *touch_id,
+                            position: cursor,
+                            kind: crate::runtime::object_drag::Kind::Window,
+                        };
+                        runtime.update_object_drag(*owner, active);
+                        runtime.object_drag_event(*owner, EventKind::DragMove, active);
+                    }
                 }
             }
             Self::Scroll {
@@ -560,13 +592,7 @@ impl Gesture {
             } => {
                 runtime.store_mut().end_scroll_drag_after(*container, dt);
             }
-            Self::Window { owner, .. } => {
-                if let Some(index) = runtime.window_index(*owner)
-                    && let Some(w) = runtime.window_mut(index)
-                {
-                    w.end_drag();
-                }
-            }
+            Self::Window { owner, .. } => runtime.end_object_drag(*owner),
             _ => {}
         }
     }
@@ -586,10 +612,24 @@ impl Gesture {
                         .is_some_and(|object| object.parent() == *parent)
                     && (motion.is_none() || runtime.active_object_drags.contains_key(owner))
             }
-            Self::Window { owner, .. } => runtime
-                .window_index(*owner)
-                .and_then(|index| runtime.window(index))
-                .is_some_and(|window| window.is_showing() && window.is_draggable()),
+            Self::Window {
+                owner,
+                area,
+                parent,
+                motion,
+                ..
+            } => {
+                runtime.window_drag_eligible(*owner)
+                    && runtime
+                        .window_index(*owner)
+                        .and_then(|index| runtime.window(index))
+                        .is_some_and(|window| window.drag_area() == Some(*area))
+                    && runtime
+                        .store()
+                        .object(*owner)
+                        .is_some_and(|object| object.parent() == *parent)
+                    && (motion.is_none() || runtime.active_object_drags.contains_key(owner))
+            }
             Self::Grip {
                 bar,
                 container,
@@ -615,7 +655,10 @@ impl Gesture {
     }
 
     pub(super) fn set_touch_id(&mut self, id: u64) {
-        if let Self::Object { touch_id, .. } | Self::Slider { touch_id, .. } = self {
+        if let Self::Object { touch_id, .. }
+        | Self::Slider { touch_id, .. }
+        | Self::Window { touch_id, .. } = self
+        {
             *touch_id = Some(id);
         }
     }
@@ -742,6 +785,15 @@ mod window_tests {
             &mut runtime,
             Vec2::new(60., 25.),
             Vec2::ZERO,
+            Vec2::ZERO,
+            true,
+            0.1,
+        );
+        assert_eq!(runtime.store().object(owner).unwrap().position(), initial);
+        gesture.update(
+            &mut runtime,
+            Vec2::new(120., 50.),
+            Vec2::new(60., 25.),
             Vec2::ZERO,
             true,
             0.1,

@@ -257,12 +257,35 @@ fn disabled_auto_raise_preserves_title_drag_and_manual_raise() {
         app.update();
         let state = app.world().get::<GuiWindowState>(first).unwrap();
         assert!(state.is_dragging());
-        assert_ne!(
+        assert_eq!(
             app.world()
                 .get::<GuiTransform>(state.view())
                 .unwrap()
                 .position,
             before
+        );
+        if touch {
+            app.world_mut().write_message(TouchInput {
+                window,
+                id: 41,
+                phase: TouchPhase::Moved,
+                position: Vec2::new(50., 45.),
+                force: None,
+            });
+        } else {
+            app.world_mut()
+                .get_mut::<Window>(window)
+                .unwrap()
+                .set_cursor_position(Some(Vec2::new(50., 45.)));
+        }
+        app.update();
+        let state = app.world().get::<GuiWindowState>(first).unwrap();
+        assert_eq!(
+            app.world()
+                .get::<GuiTransform>(state.view())
+                .unwrap()
+                .position,
+            before + Vec2::splat(10.)
         );
         assert_eq!(top(&app), object(&app, second));
         app.world_mut()
@@ -378,3 +401,6 @@ fn modal_window_blocks_background_mouse_and_touch_promotion() {
         assert_eq!(top(&app), object(&app, second));
     }
 }
+
+#[path = "ecs_window_drag_tests.rs"]
+mod drag;

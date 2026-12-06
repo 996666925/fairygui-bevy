@@ -94,7 +94,7 @@ impl GuiObjectDrag<'_, '_> {
                     .map(|capture| &mut capture.gesture),
             )
         {
-            if matches!(gesture, Gesture::Object { .. }) {
+            if matches!(gesture, Gesture::Object { .. } | Gesture::Window { .. }) {
                 *gesture = Gesture::None;
             }
         }
@@ -124,12 +124,12 @@ impl GuiObjectDrag<'_, '_> {
             touch_id,
             motion,
         });
-        self.runtime.active_object_drags.insert(
+        self.runtime.update_object_drag(
             owner,
             Active {
                 touch_id,
                 position,
-                programmatic: true,
+                kind: crate::runtime::object_drag::Kind::Programmatic,
             },
         );
         true
@@ -186,7 +186,8 @@ impl InputRouter {
             .map(|c| &mut c.gesture)
             .chain(self.touches.values_mut().map(|c| &mut c.gesture))
         {
-            if matches!(gesture, Gesture::Object { owner: target, .. } if *target == owner) {
+            if matches!(gesture, Gesture::Object { owner: target, .. } | Gesture::Window { owner: target, .. } if *target == owner)
+            {
                 *gesture = Gesture::None;
                 stopped = true;
             }
@@ -194,7 +195,7 @@ impl InputRouter {
         if emit_end {
             runtime.end_object_drag(owner);
         } else {
-            runtime.active_object_drags.remove(&owner);
+            runtime.clear_object_drag(owner);
         }
         stopped
     }
@@ -248,9 +249,9 @@ fn move_to(
     let active = Active {
         touch_id: session.touch_id,
         position,
-        programmatic: true,
+        kind: crate::runtime::object_drag::Kind::Programmatic,
     };
-    runtime.active_object_drags.insert(session.owner, active);
+    runtime.update_object_drag(session.owner, active);
     runtime.object_drag_event(session.owner, EventKind::DragMove, active);
     true
 }

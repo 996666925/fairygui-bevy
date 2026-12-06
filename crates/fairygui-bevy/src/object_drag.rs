@@ -51,7 +51,14 @@ pub(crate) struct Binding {
 pub(crate) struct Active {
     pub touch_id: Option<u64>,
     pub position: Vec2,
-    pub programmatic: bool,
+    pub kind: Kind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Kind {
+    Configured,
+    Window,
+    Programmatic,
 }
 
 pub(crate) fn prepare_object_drags(
@@ -95,9 +102,10 @@ pub(crate) fn prepare_object_drags(
         .active_object_drags
         .keys()
         .copied()
-        .filter(|&owner| {
-            !runtime.active_object_drags[&owner].programmatic
-                && !runtime.object_drag_eligible(owner)
+        .filter(|&owner| match runtime.active_object_drags[&owner].kind {
+            Kind::Configured => !runtime.object_drag_eligible(owner),
+            Kind::Window => !runtime.window_drag_eligible(owner),
+            Kind::Programmatic => false,
         })
         .collect();
     for owner in invalid {
@@ -141,7 +149,7 @@ impl GuiRuntime {
         if self
             .active_object_drags
             .values()
-            .any(|drag| drag.programmatic)
+            .any(|drag| drag.kind == Kind::Programmatic)
         {
             return false;
         }
@@ -152,6 +160,30 @@ impl GuiRuntime {
                     && !self.drag_source_bindings.contains(&owner)
                     && crate::input::eligible(self, owner)
             })
+    }
+
+    pub(crate) fn window_drag_eligible(&self, owner: GObjectId) -> bool {
+        self.window_index(owner)
+            .and_then(|index| self.window(index))
+            .is_some_and(|window| window.is_showing() && window.is_draggable())
+            && crate::input::eligible(self, owner)
+    }
+
+    pub(crate) fn update_object_drag(&mut self, owner: GObjectId, active: Active) {
+        self.active_object_drags.insert(owner, active);
+        if let Some(index) = self.window_index(owner) {
+            self.windows[index].set_dragging(true);
+        }
+    }
+
+    pub(crate) fn clear_object_drag(&mut self, owner: GObjectId) -> Option<Active> {
+        let active = self.active_object_drags.remove(&owner);
+        if active.is_some()
+            && let Some(index) = self.window_index(owner)
+        {
+            self.windows[index].end_drag();
+        }
+        active
     }
 
     pub(crate) fn object_drag_event(
@@ -171,7 +203,7 @@ impl GuiRuntime {
     }
 
     pub(crate) fn end_object_drag(&mut self, owner: GObjectId) {
-        if let Some(active) = self.active_object_drags.remove(&owner) {
+        if let Some(active) = self.clear_object_drag(owner) {
             self.object_drag_event(owner, fairygui_core::object::EventKind::DragEnd, active);
         }
     }
