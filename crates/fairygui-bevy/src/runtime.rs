@@ -647,6 +647,7 @@ pub struct GuiRuntime {
     pool: fairygui_core::pool::ObjectPool,
     /// 根节点。界面与窗口都是它的子对象，因此共享同一套层级顺序。
     root: Option<fairygui_core::root::Root>,
+    viewport_size: Option<fairygui_core::Size>,
     root_defaults: fairygui_core::root::RootDefaults,
     /// External input-stage identity. It has no GUI view or hit surface and is
     /// distinct from FairyGUI's GRoot, which can receive saved press releases.
@@ -1419,7 +1420,7 @@ impl GuiRuntime {
         window.attach_parts(&mut self.store);
         window.set_modal(&mut self.store, self.root.as_mut()?, modal);
         if center {
-            window.center_on(&mut self.store, self.root.as_ref()?);
+            window.center_on(&mut self.store, self.root.as_ref()?, false);
         }
         if visible {
             window.show(&mut self.store, self.root.as_mut()?, modal);
@@ -2590,6 +2591,9 @@ pub fn sync_ecs_roots(
             .map_or(*primary, |chosen| chosen == *entity)
     }) {
         let size = Vec2::new(window.width(), window.height());
+        let viewport = fairygui_core::Size::new(size.x, size.y);
+        runtime.viewport_size = Some(viewport);
+        runtime.set_root_size(viewport);
         let following: Vec<_> = runtime
             .ecs_roots
             .iter()

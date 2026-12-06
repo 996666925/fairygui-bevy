@@ -1,4 +1,7 @@
 use crate::prelude::*;
+
+#[path = "ecs_centering_tests.rs"]
+mod centering;
 use bevy::{ecs::system::SystemState, prelude::*};
 
 fn app() -> (App, Handle<FuiAsset>) {

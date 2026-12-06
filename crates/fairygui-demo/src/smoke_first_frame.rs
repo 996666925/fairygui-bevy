@@ -38,7 +38,11 @@ fn inspect(
     roots: Query<(Entity, &FairyGuiRoot, &GuiRootView)>,
     windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
     nodes: Query<(&ComputedNode, &UiGlobalTransform)>,
-    texts: Query<(&bevy::text::TextLayoutInfo, &TextLayout)>,
+    texts: Query<(
+        &bevy::text::TextLayoutInfo,
+        &TextLayout,
+        Has<fairygui_bevy::backend::TextLineAlignment>,
+    )>,
     mail_items: Query<&crate::mail_item::MailItem>,
     mut commands: Commands,
 ) {
@@ -132,7 +136,7 @@ fn inspect(
             .and_then(|(root, _, _)| gui.child_by_path(*root, "btn_Button/title")),
     ];
     for title in candidates.into_iter().flatten() {
-        let Ok((info, layout)) = texts.get(title) else {
+        let Ok((info, layout, native_lines)) = texts.get(title) else {
             continue;
         };
         let Ok((computed, _)) = nodes.get(title) else {
@@ -143,8 +147,10 @@ fn inspect(
         }
         let size = gui.transform(title).unwrap().size();
         let available = (size - info.size / info.scale_factor).max(Vec2::ZERO);
+        // Native line alignment already places glyphs within the line width,
+        // so only the legacy unwrapped path uses horizontal node padding.
         let offset = Vec2::new(
-            if layout.linebreak == bevy::text::LineBreak::NoWrap {
+            if !native_lines && layout.linebreak == bevy::text::LineBreak::NoWrap {
                 available.x / 2.
             } else {
                 0.

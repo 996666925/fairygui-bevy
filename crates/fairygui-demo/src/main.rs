@@ -68,7 +68,7 @@ fn center_root_entity(gui: &GuiQuery, objects: &mut GuiMut, owner: Entity, viewp
     } = transform.size();
     let position = Vec2::new((viewport.0 - width) / 2.0, (viewport.1 - height) / 2.0);
     objects.edit(owner, |object: &mut GuiObjectMut| {
-        object.set_position(position)
+        object.center(false);
     });
 
     info!(

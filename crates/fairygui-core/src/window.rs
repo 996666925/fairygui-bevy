@@ -258,23 +258,10 @@ impl Window {
         }
     }
 
-    /// 让窗口在根容器上居中。
-    pub fn center_on(&self, store: &mut ObjectStore, root: &Root) {
-        let Some(root_object) = store.object(root.owner()) else {
-            return;
-        };
-        let (root_width, root_height) = (root_object.width(), root_object.height());
-
-        let Some(window) = store.object(self.owner) else {
-            return;
-        };
-        let (width, height) = (window.width(), window.height());
-
-        store.set_xy(
-            self.owner,
-            (root_width - width) / 2.0,
-            (root_height - height) / 2.0,
-        );
+    /// Center with native Math.round; optionally retain center relations as
+    /// the root or window changes size. False preserves existing relations.
+    pub fn center_on(&self, store: &mut ObjectStore, root: &Root, restraint: bool) -> bool {
+        store.center_on_impl(self.owner, root.owner(), restraint, true)
     }
 
     /// 把窗口提到最上方。窗框被点击时通常需要这么做。
@@ -534,11 +521,62 @@ mod tests {
     #[test]
     fn centering_places_the_window_in_the_middle() {
         let (mut store, root, window) = setup();
-        window.center_on(&mut store, &root);
+        window.center_on(&mut store, &root, false);
 
         let object = store.object(window.owner()).unwrap();
         assert_eq!(object.position().x, 300.0);
         assert_eq!(object.position().y, 250.0);
+    }
+
+    #[test]
+    fn centering_rounds_odd_and_negative_half_pixels_like_native_windows() {
+        let (mut store, root, window) = setup();
+        store.set_size(root.owner(), 1001., 799.);
+        window.center_on(&mut store, &root, false);
+        assert_eq!(
+            store.position_of(window.owner()),
+            Some(Point::new(301., 250.))
+        );
+        store.set_size(root.owner(), 399., 299.);
+        window.center_on(&mut store, &root, false);
+        assert_eq!(store.position_of(window.owner()), Some(Point::ZERO));
+    }
+
+    #[test]
+    fn restrained_centering_preserves_rounding_offset_and_survives_hidden_resize() {
+        use crate::object::RelationType;
+        let (mut store, mut root, mut window) = setup();
+        store.set_size(root.owner(), 1001., 799.);
+        assert!(window.center_on(&mut store, &root, true));
+        assert_eq!(
+            store.position_of(window.owner()),
+            Some(Point::new(301., 250.))
+        );
+        store.set_size(root.owner(), 1002., 800.);
+        assert_eq!(
+            store.position_of(window.owner()),
+            Some(Point::new(301.5, 250.5))
+        );
+        window.show(&mut store, &mut root, false);
+        window.hide(&mut store, &mut root);
+        store.set_size(root.owner(), 1022., 820.);
+        assert_eq!(
+            store.position_of(window.owner()),
+            Some(Point::new(311.5, 260.5))
+        );
+        window.show(&mut store, &mut root, false);
+        store.set_size(window.owner(), 420., 320.);
+        assert_eq!(
+            store.position_of(window.owner()),
+            Some(Point::new(301.5, 250.5))
+        );
+        assert!(store.has_relation(window.owner(), root.owner(), RelationType::CenterCenter));
+        assert!(window.center_on(&mut store, &root, false));
+        store.set_size(root.owner(), 1024., 822.);
+        assert_eq!(
+            store.position_of(window.owner()),
+            Some(Point::new(302., 251.))
+        );
     }
 
     #[test]

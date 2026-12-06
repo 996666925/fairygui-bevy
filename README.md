@@ -1789,8 +1789,22 @@ windows.get_mut(owner).unwrap().visible = true;
 
 显示、隐藏、模态与拖动开关直接修改 `FairyGuiWindow`；资产等待期间保留最新组件值。
 对已就绪窗口，`gui_mut.get_mut(owner)` 返回的对象支持 `bring_window_to_front()` 和
-`center_window()`，也接受窗口根视图实体。方法立即执行；居中使用当前 FairyGUI 视口，
-视口会在窗口同步时跟随 `GuiInputSettings` 选择的 Bevy 窗口尺寸。
+`center_window(false)`，也接受窗口根视图实体。
+普通控件使用 `center(false)` 在逻辑父级内居中，无父级时使用 FairyGUI 视口；
+窗口的 `center_window(false)` 始终使用视口并按原版规则取整。传入 `true` 会添加
+水平和垂直居中关联，跟随目标尺寸变化；有逻辑父级的控件还会在自身尺寸变化时
+补偿位置，无父级的顶层 `FairyGuiRoot` 自身改尺寸后可再次调用 `center`。后续调用 `false`
+不会删除已有关系，可用关系 API 显式移除。普通控件保留半像素位置，窗口初次
+居中取整后保留该偏移，后续关系驱动的位置允许半像素。方法立即执行，视口会在
+同步时跟随 `GuiInputSettings` 选择的 Bevy 窗口尺寸。
+
+```rust,ignore
+fn center_panel(mut gui: GuiMut, panel: Res<PanelEntity>) {
+    if let Some(mut panel) = gui.get_mut(panel.0) {
+        panel.center(true); // 居中，并随父级和自身尺寸变化保持居中关联
+    }
+}
+```
 
 点击窗口内容会在 `GuiMouseDown` 冒泡到窗口时置顶，鼠标左键和触摸使用相同规则。
 子控件调用 `event.propagate(false)`，或滑动条滑块、滚动条截断按下事件时，不会触发置顶。

@@ -201,11 +201,14 @@ fn drive(
                 Vec2::new(window.width(), window.height())
             );
             state.backdrop = Some(backdrop);
-            window.resolution.set(1100., 650.);
+            window.resolution.set(1101., 651.);
             next = true;
         }
         12 if elapsed >= 8 => {
-            edit.p1().get_mut(second.unwrap()).unwrap().center_window();
+            edit.p1()
+                .get_mut(second.unwrap())
+                .unwrap()
+                .center_window(true);
             commands
                 .spawn(Screenshot::primary_window())
                 .observe(save_to_disk("target/fairygui-demo-modal-layer.png"));
@@ -215,8 +218,10 @@ fn drive(
             let transform = gui.transform(second.unwrap()).unwrap();
             assert!(
                 (transform.position()
-                    - (Vec2::new(window.width(), window.height()) - transform.size()) / 2.)
-                    .length()
+                    - ((Vec2::new(window.width(), window.height()) - transform.size()) / 2.
+                        + Vec2::splat(0.5))
+                    .floor())
+                .length()
                     < 0.01
             );
             let (backdrop, visibility) = backdrops.single().unwrap();
@@ -226,10 +231,16 @@ fn drive(
                 gui.transform(backdrop).unwrap().size(),
                 Vec2::new(window.width(), window.height())
             );
+            window.resolution.set(1121., 671.);
             edit.p0().get_mut(second.unwrap()).unwrap().visible = false;
             next = true;
         }
         14 if elapsed >= 8 => {
+            let centered = gui.transform(second.unwrap()).unwrap();
+            let expected = ((Vec2::new(window.width(), window.height()) - centered.size()) / 2.
+                + Vec2::splat(0.5))
+            .floor();
+            assert_eq!(centered.position(), expected);
             assert!(!states.get(second.unwrap()).unwrap().is_showing());
             assert!(states.get(first.unwrap()).unwrap().is_showing());
             assert_eq!(

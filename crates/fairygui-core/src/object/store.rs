@@ -20,6 +20,8 @@ mod display;
 #[path = "object_drag.rs"]
 mod object_drag;
 pub use display::DisplayLockToken;
+#[path = "centering.rs"]
+mod centering;
 #[path = "child_order.rs"]
 mod child_order;
 #[path = "progress.rs"]

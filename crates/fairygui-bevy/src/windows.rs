@@ -302,6 +302,7 @@ pub(crate) fn viewport(
         .find(|(entity, _, primary)| settings.window.map_or(*primary, |chosen| chosen == *entity))
     {
         let size = fairygui_core::Size::new(window.width(), window.height());
+        runtime.viewport_size = Some(size);
         runtime.ensure_root(size);
         runtime.set_root_size(size);
     } else if runtime.root_container().is_none() {

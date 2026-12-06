@@ -323,17 +323,40 @@ impl GuiObjectMut<'_> {
             .is_some_and(|index| self.runtime.toggle_existing_window(index))
     }
 
-    /// Center a ready window in the current FairyGUI viewport. Viewport size is
-    /// refreshed from GuiInputSettings' chosen Bevy window during synchronization.
-    pub fn center_window(&mut self) -> bool {
+    /// Center in the logical parent, falling back to the FairyGUI viewport for
+    /// detached objects. Preserves fractional coordinates, scale and pivot.
+    /// Restraint follows target size changes and, for parented controls, self resize;
+    /// false does not remove existing relations.
+    pub fn center(&mut self, restraint: bool) -> bool {
+        let parent = self
+            .runtime
+            .store()
+            .object(self.object)
+            .and_then(|object| object.parent());
+        let target = parent.unwrap_or_else(|| {
+            let size = self
+                .runtime
+                .viewport_size
+                .unwrap_or(fairygui_core::Size::new(1280., 720.));
+            self.runtime.ensure_root(size)
+        });
+        self.runtime
+            .store_mut()
+            .center_on(self.object, target, restraint)
+    }
+
+    /// Center a ready window in the current FairyGUI viewport with native
+    /// integer rounding. Restraint retains center relations across resize;
+    /// false does not remove existing relations. Viewport size is refreshed
+    /// from GuiInputSettings' chosen Bevy window during synchronization.
+    pub fn center_window(&mut self, restraint: bool) -> bool {
         let Some(index) = self.runtime.window_index(self.object) else {
             return false;
         };
         let Some(root) = self.runtime.root.as_ref() else {
             return false;
         };
-        self.runtime.windows[index].center_on(&mut self.runtime.store, root);
-        true
+        self.runtime.windows[index].center_on(&mut self.runtime.store, root, restraint)
     }
     pub fn set_tree_settings(&mut self, settings: crate::GuiTreeSettings) {
         use crate::properties::Property;

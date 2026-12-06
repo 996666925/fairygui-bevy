@@ -204,7 +204,7 @@ fn ecs_windows_wait_for_assets_keep_hidden_views_and_dispose_on_owner_removal() 
             .is_showing()
     );
     assert!(app.world().get::<FairyGuiWindow>(owner).unwrap().visible);
-    app.world_mut().gui_mut(owner).unwrap().center_window();
+    app.world_mut().gui_mut(owner).unwrap().center_window(false);
     app.update();
     let runtime = app.world().non_send::<GuiRuntime>();
     let window = runtime.store().object(model).unwrap();
