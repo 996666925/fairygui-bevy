@@ -6,6 +6,9 @@ use bevy::text::{InlineBox, InlineBoxKind};
 #[path = "external_inline_image_tests.rs"]
 mod external_tests;
 #[cfg(test)]
+#[path = "inline_package_tests.rs"]
+mod package_tests;
+#[cfg(test)]
 #[path = "rich_text_tests.rs"]
 mod tests;
 
@@ -216,7 +219,7 @@ pub(crate) fn sync_rich_text(
                 *identity
                     == image_identity(
                         asset,
-                        &assets,
+                        runtime.package_assets(&assets),
                         &asset_server,
                         image_assets.resources(),
                         source,
@@ -271,7 +274,7 @@ pub(crate) fn sync_rich_text(
             &text,
             &segments,
             asset,
-            &assets,
+            runtime.package_assets(&assets),
             &asset_server,
             image_assets.resources(),
             font,
@@ -457,34 +460,18 @@ pub(crate) fn center_inline_images(
 
 pub(super) fn image_source<'a>(
     own: Option<&'a FuiAsset>,
-    assets: &'a Assets<FuiAsset>,
+    packages: templates::PackageAssets<'a, '_>,
     source: &str,
 ) -> Option<(&'a FuiAsset, usize)> {
-    if !source.starts_with("ui://") {
+    if source.starts_with("ui://") {
+        let (_, asset, index) = packages.resolve(source)?;
+        Some((asset, index))
+    } else {
         let own = own?;
-        return own
-            .package
-            .item_index_by_name(source)
-            .map(|index| (own, index));
-    }
-    if let Some((own, index)) = own.and_then(|own| {
         own.package
-            .resolve_local_url(source)
+            .item_index_by_name(source)
             .map(|index| (own, index))
-    }) {
-        return Some((own, index));
     }
-    // Never borrow a duplicate copy of the owner's package from another directory.
-    assets
-        .iter()
-        .filter(|(_, asset)| own.is_none_or(|own| asset.package.id() != own.package.id()))
-        .filter_map(|(_, asset)| {
-            asset
-                .package
-                .resolve_local_url(source)
-                .map(|index| (asset, index))
-        })
-        .min_by(|(a, _), (b, _)| a.res_key.cmp(&b.res_key))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -510,12 +497,12 @@ pub(super) enum InlineImageIdentity {
 
 pub(super) fn image_identity(
     own: Option<&FuiAsset>,
-    assets: &Assets<FuiAsset>,
+    packages: templates::PackageAssets<'_, '_>,
     server: &AssetServer,
     images: ImageResources<'_>,
     source: &str,
 ) -> Option<InlineImageIdentity> {
-    if let Some((asset, item)) = image_source(own, assets, source) {
+    if let Some((asset, item)) = image_source(own, packages, source) {
         let res_key = asset.res_key.clone();
         return Some(
             if asset.package.item(item).is_some_and(|item| {
@@ -566,13 +553,13 @@ pub(super) struct InlineImageSource {
 
 pub(super) fn inline_image(
     own: Option<&FuiAsset>,
-    assets: &Assets<FuiAsset>,
+    packages: templates::PackageAssets<'_, '_>,
     server: &AssetServer,
     images: ImageResources<'_>,
     source: &str,
     dimensions: fairygui_core::text::ImageDimensions,
 ) -> Option<InlineImageSource> {
-    match image_identity(own, assets, server, images, source)? {
+    match image_identity(own, packages, server, images, source)? {
         InlineImageIdentity::Atlas { atlas, ready, .. } => {
             let asset = images.atlases?.get(&atlas).filter(|_| ready);
             let natural = asset
@@ -608,7 +595,7 @@ pub(super) fn inline_image(
             })
         }
         InlineImageIdentity::PackageMovieClip { .. } => {
-            let (asset, index) = image_source(own, assets, source)?;
+            let (asset, index) = image_source(own, packages, source)?;
             let player = super::movie_sources::player_for(asset, server, index, 0, true)?;
             let item = asset.package.item(index)?;
             let size = Vec2::new(item.width.max(0.0), item.height.max(0.0));
@@ -629,7 +616,7 @@ pub(super) fn inline_image(
             })
         }
         InlineImageIdentity::Package { .. } => {
-            let (asset, index) = image_source(own, assets, source)?;
+            let (asset, index) = image_source(own, packages, source)?;
             let sprite = asset.package.sprite_for(index)?;
             let file = asset.package.item(sprite.atlas_item)?.file.as_ref()?;
             Some(InlineImageSource {
@@ -681,7 +668,7 @@ pub(super) fn spawn_rich_content(
     text: &str,
     segments: &[crate::text::RichSegment],
     asset: Option<&FuiAsset>,
-    assets: &Assets<FuiAsset>,
+    packages: templates::PackageAssets<'_, '_>,
     asset_server: &AssetServer,
     image_assets: ImageResources<'_>,
     font: Option<&Handle<Font>>,
@@ -779,12 +766,12 @@ pub(super) fn spawn_rich_content(
                 } => {
                     image_sources.push((
                         source.clone(),
-                        image_identity(asset, assets, asset_server, image_assets, source),
+                        image_identity(asset, packages, asset_server, image_assets, source),
                     ));
                     // 内联图片：支持标准 ui:// 地址和裸条目名。
                     match inline_image(
                         asset,
-                        assets,
+                        packages,
                         asset_server,
                         image_assets,
                         source,

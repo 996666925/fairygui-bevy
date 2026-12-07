@@ -265,7 +265,6 @@ pub(super) fn spawn_text(
     text: &str,
     editing: bool,
 ) -> Vec<Entity> {
-    let assets = packages.assets;
     let data = object.control().as_text_field().unwrap();
     let input_text = matches!(object.control(), ControlData::TextInput(_))
         .then(|| fairygui_core::text::input::normalize_input_lines(text, !data.single_line));
@@ -292,7 +291,7 @@ pub(super) fn spawn_text(
                 object,
                 asset,
                 source,
-                assets,
+                packages,
                 asset_server,
                 image_assets,
                 &bitmap,
@@ -341,7 +340,7 @@ pub(super) fn spawn_text(
             text,
             &segments,
             asset,
-            assets,
+            packages,
             asset_server,
             image_assets,
             font,

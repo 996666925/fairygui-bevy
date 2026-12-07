@@ -99,7 +99,7 @@ fn source(app: &App, url: &str) -> InlineImageSource {
     let (_, own) = assets.iter().next().unwrap();
     inline_image(
         Some(own),
-        assets,
+        app.world().non_send::<GuiRuntime>().package_assets(assets),
         app.world().resource::<AssetServer>(),
         app.world().resource::<Assets<Image>>().into(),
         url,
@@ -261,7 +261,7 @@ fn package_movie_clips_animate_as_rich_text_inline_images() {
         assert!(matches!(
             image_identity(
                 Some(own),
-                assets,
+                app.world().non_send::<GuiRuntime>().package_assets(assets),
                 app.world().resource::<AssetServer>(),
                 app.world().resource::<Assets<Image>>().into(),
                 &url,
@@ -271,7 +271,7 @@ fn package_movie_clips_animate_as_rich_text_inline_images() {
         assert!(
             inline_image(
                 Some(own),
-                assets,
+                app.world().non_send::<GuiRuntime>().package_assets(assets),
                 app.world().resource::<AssetServer>(),
                 app.world().resource::<Assets<Image>>().into(),
                 &url,

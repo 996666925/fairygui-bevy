@@ -57,7 +57,7 @@ pub(super) fn spawn(
     object: &fairygui_core::GObject,
     asset: Option<&FuiAsset>,
     font_asset: &FuiAsset,
-    assets: &Assets<FuiAsset>,
+    packages: templates::PackageAssets<'_, '_>,
     server: &AssetServer,
     image_assets: crate::atlas::ImageResources<'_>,
     font: &BitmapFontData,
@@ -117,11 +117,11 @@ pub(super) fn spawn(
         if let Some(url) = &span.image {
             image_sources.push((
                 url.clone(),
-                rich_text::image_identity(asset, assets, server, image_assets, url),
+                rich_text::image_identity(asset, packages, server, image_assets, url),
             ));
             if let Some(image) = rich_text::inline_image(
                 asset,
-                assets,
+                packages,
                 server,
                 image_assets,
                 url,
@@ -308,7 +308,7 @@ pub(crate) fn sync_bitmap_rich_text(
             && previous.image_sources.iter().all(|(url, id)| {
                 *id == rich_text::image_identity(
                     asset,
-                    &assets,
+                    runtime.package_assets(&assets),
                     &server,
                     image_assets.resources(),
                     url,
@@ -338,7 +338,7 @@ pub(crate) fn sync_bitmap_rich_text(
             object,
             asset,
             font_asset,
-            &assets,
+            runtime.package_assets(&assets),
             &server,
             image_assets.resources(),
             &font,

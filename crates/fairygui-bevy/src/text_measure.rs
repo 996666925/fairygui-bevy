@@ -133,7 +133,15 @@ impl TextMeasurer {
         source: &str,
         dimensions: fairygui_core::text::ImageDimensions,
     ) -> Option<Vec2> {
-        if let Some((asset, index)) = rich_text::image_source(own, &self.packages, source) {
+        if let Some((asset, index)) = rich_text::image_source(
+            own,
+            templates::PackageAssets {
+                assets: &self.packages,
+                registry: &self.package_registry,
+                handles: &self.package_handles,
+            },
+            source,
+        ) {
             let item = asset.package.item(index)?;
             return if item.item_type == fairygui_core::package::PackageItemType::MovieClip {
                 Some(Vec2::new(item.width.max(0.), item.height.max(0.)))

@@ -15,6 +15,7 @@ struct State {
     urls: Vec<[String; 2]>,
     font_assets: Vec<Handle<FuiAsset>>,
     font_owners: Vec<Entity>,
+    inline_owners: Vec<Entity>,
 }
 pub(super) fn install(app: &mut App) {
     app.init_resource::<State>().add_systems(PreUpdate, drive);
@@ -31,6 +32,7 @@ fn drive(
     states: Query<&GuiLoaderState>,
     children: Query<&Children>,
     images: Query<&ImageNode>,
+    inline_parts: Query<&fairygui_bevy::runtime::InlineImageParts>,
     mut commands: Commands,
     mut exit: MessageWriter<AppExit>,
 ) {
@@ -187,6 +189,42 @@ fn drive(
                 }
                 state.font_owners.push(owner.id());
             }
+            let inline_items: Vec<_> = [PackageItemType::Image, PackageItemType::MovieClip]
+                .into_iter()
+                .map(|kind| {
+                    package
+                        .items()
+                        .iter()
+                        .filter(|item| item.item_type == kind && !item.name.is_empty())
+                        .min_by(|a, b| (a.width * a.height).total_cmp(&(b.width * b.height)))
+                        .unwrap()
+                })
+                .collect();
+            let content = format!(
+                "<a href='event:asset'><img src='ui://{}{}'/><img src='ui://{}/{}'/></a>",
+                package.id(),
+                inline_items[0].id,
+                package.name(),
+                inline_items[1].name
+            );
+            for bitmap in [false, true] {
+                state.inline_owners.push(
+                    commands
+                        .spawn((
+                            FairyGuiRoot::from_type(fairygui_bevy::core::package::ObjectType::Text)
+                                .with_parent(panel)
+                                .with_position(Vec2::new(if bitmap { 740. } else { 100. }, 590.))
+                                .with_size(Vec2::new(480., 120.)),
+                            GuiText(content.clone()),
+                            GuiTextFormat {
+                                html_enabled: true,
+                                font: bitmap.then(|| "ui://BitmapText/HitNumber".into()),
+                                ..default()
+                            },
+                        ))
+                        .id(),
+                );
+            }
             next = true;
         }
         2 | 4 if elapsed >= 20 => {
@@ -246,6 +284,37 @@ fn drive(
                 }
                 assert_eq!(count, 5, "plain/rich/prompt bitmap glyph count");
             }
+            for &owner in &state.inline_owners {
+                let Ok(view) = views.get(owner) else {
+                    ready = false;
+                    continue;
+                };
+                let mut pending = vec![view.0];
+                let mut count = 0;
+                // Ordinary rich text images are siblings owned by InlineImageOwner.
+                if let Ok(parts) = inline_parts.get(view.0) {
+                    pending.extend(parts.iter());
+                }
+                while let Some(entity) = pending.pop() {
+                    if let Ok(image) = images.get(entity) {
+                        let path = server
+                            .get_path(image.image.id())
+                            .expect("inline image asset path");
+                        assert!(
+                            path.to_string().starts_with("ui/Bag"),
+                            "wrong inline package source: {path}"
+                        );
+                        count += 1;
+                    }
+                    if let Ok(descendants) = children.get(entity) {
+                        pending.extend(descendants.iter());
+                    }
+                }
+                assert_eq!(
+                    count, 2,
+                    "ordinary and bitmap rich text must render both inline sources"
+                );
+            }
             if ready {
                 commands
                     .spawn(Screenshot::primary_window())
@@ -268,6 +337,9 @@ fn drive(
             for &owner in &state.font_owners {
                 commands.entity(owner).despawn();
             }
+            for &owner in &state.inline_owners {
+                commands.entity(owner).despawn();
+            }
             commands.entity(state.panel.unwrap()).despawn();
             next = true;
         }
@@ -279,8 +351,14 @@ fn drive(
                     .iter()
                     .all(|owner| roots.get(*owner).is_err())
             );
+            assert!(
+                state
+                    .inline_owners
+                    .iter()
+                    .all(|owner| roots.get(*owner).is_err())
+            );
             println!(
-                "package asset smoke PASSED: registered bitmap font plain/rich/prompt rendering, registered duplicate package selection, image/movie/component rendering, ID/name URLs, ready states and disposal"
+                "package asset smoke PASSED: inline images and movies in ordinary/bitmap rich text, registered bitmap font plain/rich/prompt rendering, registered duplicate package selection, image/movie/component rendering, ID/name URLs, ready states and disposal"
             );
             exit.write(AppExit::Success);
             next = true;

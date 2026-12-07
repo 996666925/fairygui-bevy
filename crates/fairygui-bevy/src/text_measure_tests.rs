@@ -575,3 +575,88 @@ fn new_ecs_root_registers_its_bitmap_package_before_first_view_measurement() {
         "first-frame measurement must share the root's registered source"
     );
 }
+
+#[test]
+fn inline_package_measurement_waits_for_registered_images_and_movies_to_return() {
+    let (mut app, _, _, _) = fixture();
+    let package = FuiPackage::parse(
+        "Bag",
+        include_bytes!("../../fairygui-core/tests/fixtures/Bag.fui"),
+    )
+    .unwrap();
+    let selected = app
+        .world_mut()
+        .resource_mut::<Assets<FuiAsset>>()
+        .add(FuiAsset {
+            package: package.clone(),
+            res_key: "selected/Bag".into(),
+        });
+    let _duplicate = app
+        .world_mut()
+        .resource_mut::<Assets<FuiAsset>>()
+        .add(FuiAsset {
+            package: package.clone(),
+            res_key: "duplicate/Bag".into(),
+        });
+    app.world_mut()
+        .non_send_mut::<GuiRuntime>()
+        .register_package(selected.clone(), &package);
+    let sources: Vec<_> = [
+        fairygui_core::package::PackageItemType::Image,
+        fairygui_core::package::PackageItemType::MovieClip,
+    ]
+    .into_iter()
+    .map(|kind| {
+        let (index, item) = package
+            .items()
+            .iter()
+            .enumerate()
+            .find(|(_, item)| item.item_type == kind && !item.name.is_empty())
+            .unwrap();
+        let size = if kind == fairygui_core::package::PackageItemType::MovieClip {
+            Vec2::new(item.width, item.height)
+        } else {
+            let sprite = package.sprite_for(index).unwrap();
+            Vec2::new(sprite.original_size.x, sprite.original_size.y)
+        };
+        (
+            format!("ui://{}{}", package.id(), item.id),
+            format!("ui://{}/{}", package.name(), item.name),
+            size,
+        )
+    })
+    .collect();
+    app.update();
+    let check = |app: &App, present: bool| {
+        let runtime = app.world().non_send::<GuiRuntime>();
+        let measure = runtime.text_measurer.borrow();
+        for (canonical, name, expected) in &sources {
+            for url in [canonical, name] {
+                assert_eq!(
+                    measure.image_size(None, url, default()),
+                    present.then_some(*expected)
+                );
+            }
+        }
+    };
+    check(&app, true);
+    let removed = app
+        .world_mut()
+        .resource_mut::<Assets<FuiAsset>>()
+        .remove(selected.id())
+        .unwrap();
+    app.update();
+    check(&app, false);
+    assert!(
+        app.world()
+            .resource::<Assets<FuiAsset>>()
+            .get(&_duplicate)
+            .is_some()
+    );
+    app.world_mut()
+        .resource_mut::<Assets<FuiAsset>>()
+        .insert(selected.id(), removed)
+        .unwrap();
+    app.update();
+    check(&app, true);
+}
