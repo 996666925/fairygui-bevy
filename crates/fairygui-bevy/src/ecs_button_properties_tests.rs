@@ -327,7 +327,7 @@ fn delayed_owner_settings_select_before_initialize_and_keep_base_title_and_icon(
     }
     let (mut app, owner, asset) = fixture(false);
     app.init_resource::<Seen>()
-        .add_systems(Update, inspect.in_set(GuiSystems::Initialize));
+        .add_systems(crate::GuiSchedule::Initialize, inspect);
     app.world_mut().entity_mut(owner).insert((
         GuiButtonSettings {
             mode: ButtonMode::Check,
@@ -400,8 +400,10 @@ fn current_frame_settings_control_internal_clicks_and_mode_reset_does_not_emit_s
     app.init_resource::<Request>()
         .init_resource::<Changes>()
         .add_systems(
-            Update,
-            click.after(GuiSystems::Input).before(GuiSystems::Publish),
+            crate::GuiInputSchedule,
+            click
+                .after(crate::GuiSystems::Input)
+                .before(crate::GuiSystems::Publish),
         );
     let button = view(&app, owner);
     app.world_mut().entity_mut(button).observe(

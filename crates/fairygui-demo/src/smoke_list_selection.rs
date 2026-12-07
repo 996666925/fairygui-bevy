@@ -10,8 +10,7 @@ use fairygui_core::{
 pub(super) struct Log(Vec<(fairygui_bevy::GuiListItemClick, Vec<usize>)>);
 
 pub(super) fn install(app: &mut App) {
-    app.init_resource::<Log>()
-        .add_systems(Update, observe.in_set(GuiSystems::Respond));
+    app.init_resource::<Log>().add_systems(Update, observe);
 }
 
 fn observe(
@@ -208,7 +207,7 @@ pub(super) fn drive(
             assert_eq!((message.shift, message.ctrl), (shift, ctrl));
             assert_eq!(
                 selections, &expected,
-                "selection is committed before Respond"
+                "selection is committed before Update"
             );
             for (i, &row) in state.rows.iter().enumerate() {
                 assert_eq!(
@@ -269,7 +268,7 @@ pub(super) fn drive(
             assert!(state.views.iter().all(|&view| nodes.get(view).is_err()));
             state.stage = 8;
             println!(
-                "demo smoke: native list Single/Multiple/MultipleSingleClick/None selection, Ctrl toggle, Shift range, row button pages, target-only item messages before Respond, all/reverse selection and disposal verified"
+                "demo smoke: native list Single/Multiple/MultipleSingleClick/None selection, Ctrl toggle, Shift range, row button pages, target-only item messages before Update, all/reverse selection and disposal verified"
             );
         }
         _ => {}

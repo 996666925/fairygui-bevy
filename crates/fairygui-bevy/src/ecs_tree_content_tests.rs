@@ -306,10 +306,7 @@ fn keyed_tree_reasserts_the_same_selection_value_on_new_content_without_replayin
 
 #[test]
 fn tree_branch_operations_retain_rows_preserve_other_selections_and_update_hidden_folders() {
-    use crate::{
-        GuiControllers, GuiDisplay, GuiListSelection, GuiListSettings, GuiSystems,
-        ListSelectionMode,
-    };
+    use crate::{GuiControllers, GuiDisplay, GuiListSelection, GuiListSettings, ListSelectionMode};
     fn leaf(key: &str) -> GuiTreeItem {
         GuiTreeItem::leaf(key, key)
     }
@@ -397,7 +394,7 @@ fn tree_branch_operations_retain_rows_preserve_other_selections_and_update_hidde
     let branch = rows[2];
     app.add_systems(
         Update,
-        (move |mut gui: crate::GuiMut, nodes: Query<&GuiTreeNode>, mut done: Local<bool>| {
+        move |mut gui: crate::GuiMut, nodes: Query<&GuiTreeNode>, mut done: Local<bool>| {
             if !*done {
                 let node = nodes.get(branch).unwrap();
                 assert!(
@@ -407,8 +404,7 @@ fn tree_branch_operations_retain_rows_preserve_other_selections_and_update_hidde
                 );
                 *done = true;
             }
-        })
-        .in_set(GuiSystems::Respond),
+        },
     );
     app.update();
     let state = app.world().get::<GuiTreeState>(tree).unwrap();

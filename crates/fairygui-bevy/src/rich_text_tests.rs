@@ -665,12 +665,8 @@ fn pointer_fixture() -> (App, Entity, Entity, GObjectId) {
     app.init_resource::<ButtonInput<MouseButton>>()
         .add_message::<bevy::input::mouse::MouseWheel>()
         .add_message::<GuiLink>()
-        .configure_sets(
-            Update,
-            (crate::GuiSystems::Input, crate::GuiSystems::Publish).chain(),
-        )
         .add_systems(
-            Update,
+            crate::GuiInputSchedule,
             emit_link_messages.in_set(crate::GuiSystems::Publish),
         );
     crate::input::register(&mut app);

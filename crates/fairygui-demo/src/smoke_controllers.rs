@@ -105,7 +105,7 @@ fn clicked(
 pub(super) fn install(app: &mut App) {
     app.init_resource::<State>()
         .init_resource::<Results>()
-        .add_systems(Update, initialize.in_set(GuiSystems::Initialize))
+        .add_systems(GuiSchedule::Initialize, initialize)
         .add_systems(
             PreUpdate,
             drive

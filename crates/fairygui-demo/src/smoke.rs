@@ -431,12 +431,7 @@ struct Smoke {
 }
 
 pub(super) fn install(app: &mut App) {
-    app.add_systems(
-        Update,
-        fills::hold_progress
-            .after(GuiSystems::Respond)
-            .before(GuiSystems::Advance),
-    );
+    app.add_systems(Update, fills::hold_progress);
     button_fire::install(app);
     input_events::install(app);
     list_selection::install(app);
@@ -2176,7 +2171,7 @@ fn drive(
                                     .text;
                                 if text.parse::<i32>().unwrap() <= 10000 {
                                     // Hooks reach the entity in Sync. Its number
-                                    // tween runs in the next Respond, after this
+                                    // tween runs in the next Update, after this
                                     // PreUpdate probe; allow that phase boundary.
                                     assert!(time < 0.9, "PowerUp hook must advance its counter");
                                     return;

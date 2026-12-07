@@ -118,7 +118,7 @@ if let Some(mut transition) = power.t_t0.edit(&mut edit) {
 
 输入与帧调度的设计见 [架构说明](docs/architecture.md)。应用可通过
 `fairygui_bevy::prelude::*` 导入常用类型，将事件处理系统放入
-`GuiSystems::Respond`，保证本帧点击在本帧同步到视图。`GuiClick` 等具体事件以 Bevy
+`Update`，保证本帧点击在本帧同步到视图。`GuiClick` 等具体事件以 Bevy
 entity observer 事件形式发布；`GuiInputSettings` 配置点击/拖动阈值、滚动手势灵敏度与输入窗口，
 `GuiInputState` 提供悬停、指针捕获与游戏输入仲裁状态。
 鼠标、键盘和根节点窗口尺寸跟随 `window` 选择的窗口；其他窗口可加入
@@ -197,7 +197,7 @@ observer。与 `GuiMut` 同时使用时，通过 `ParamSet<(GuiMut, GuiPopup)>` 
 锚定弹层、按钮绑定弹层和下拉框会继承锚点所在顶层界面或窗口的 `sortingOrder`，
 弹层已有更高值时保留；隐藏再打开也不会降低该值。
 锚点在显示请求执行时必须已创建；弹出根本身等待资产的规则与 `show` 一致。
-属性组件的修改在 Sync 应用，依赖新布局的显示可放在 `GuiSystems::PostLayout`。
+属性组件的修改在 Sync 应用，依赖新布局的显示可放在 `GuiSchedule::AfterLayout`。
 `--smoke-popup` 验证真实菜单导航、弹层开关、无效菜单项、勾选状态和视图复用；
 `--smoke-chat` 覆盖表情弹层的锚点定位与页面销毁回收。
 
@@ -371,7 +371,7 @@ fn on_menu_button(event: On<GuiClick>, mut texts: Query<&mut GuiText>) {
 }
 
 // 新根就绪后立即绑定，并在同帧布局前应用业务配置。
-app.add_systems(Update, bind_menu.in_set(GuiSystems::Initialize));
+app.add_systems(GuiSchedule::Initialize, bind_menu);
 ```
 
 `child_by_name` 查找直属子节点，`find_by_name` 按 FairyGUI 逻辑顺序递归查找，
@@ -381,9 +381,9 @@ app.add_systems(Update, bind_menu.in_set(GuiSystems::Initialize));
 `GuiObjectInfo::children_in_view()` 获取有序结果。它使用逻辑几何、未缩放尺寸和
 滚动面板当前显示偏移，包含边缘接触；不受控件显隐、舞台连接或祖先裁剪影响。
 没有溢出的滚动轴不参与判断；普通非裁剪组件的子控件都在视口内。无效或非直属
-目标返回 `None`。快照在 PostLayout 前与 Sync 末尾刷新，适合在本帧布局后选择动画行。
+目标返回 `None`。快照在 AfterLayout 前与 Sync 末尾刷新，适合在本帧布局后选择动画行。
 控件上的只读 `GuiObjectInfo` 提供名称、类型、父节点及有序子节点，排除渲染辅助实体，
-隐藏或暂离舞台的控件仍可查询。数据在 `GuiSystems::Sync` 更新；Respond 阶段读取
+隐藏或暂离舞台的控件仍可查询。数据在 `GuiSchedule::AfterSync` 更新；Update 阶段读取
 上一帧的快照，Initialize 可查询本帧新建的根及其逻辑控件。高级模型操作可通过
 `GuiRootInstance` 获取底层对象 ID 和 root handle。
 
@@ -482,9 +482,31 @@ fn render_order(mut containers: Query<&mut GuiRenderOrder>, view: Entity) {
 组件；未修改的属性不会覆盖该结果。滚动条始终位于内容上方，刷新头尾保留在内容
 下方。`--smoke-render-order` 验证三种模式、隐藏 apex、边界 apex 和真实点击目标。
 
-新建视图的绑定和初始配置放入 `GuiSystems::Initialize`：此时根视图、逻辑子控件和
+普通业务逻辑和消息读取直接使用 Bevy 的 `Update`，无需指定 FairyGUI 的 system set。
+插件在 Update 前处理输入并派发事件，在 Update 后推进动画、构建视图和同步属性。
+因此 Update 中通过 Commands 创建的根、插入的属性和 observer 都能进入本帧同步。
+需要特殊时机时使用 `GuiSchedule`：
+
+| 调度 | 使用场景 |
+| --- | --- |
+| `BeforeInput` | 当帧命中测试前调整输入策略 |
+| `Initialize` | 为刚创建的视图绑定事件、配置列表和初始属性 |
+| `AfterLayout` | 读取 FairyGUI 逻辑布局、装饰已生成的列表行 |
+| `AfterSync` | 读取最终快照和已投影的组件；这里的修改下一帧同步 |
+
+这些调度每帧运行；只初始化一次时用 `Added<GuiRootView>` 或自己的标记组件。
+`AfterLayout` 和 `AfterSync` 均早于 Bevy 的 PostUpdate，物理布局测量应使用
+`PostUpdate` 并排在 `bevy::ui::UiSystems::Layout` 之后。
+
+```rust
+app.add_systems(Update, update_ui)
+    .add_systems(GuiSchedule::Initialize, bind_controls)
+    .add_systems(GuiSchedule::AfterLayout, decorate_rows);
+```
+
+新建视图的绑定和初始配置放入 `GuiSchedule::Initialize`：此时根视图、逻辑子控件和
 几何/文本快照已就绪，列表与树的数据尚未准备。此阶段挂载的 `GuiListContent`、
-`GuiVirtualList`、`GuiTreeContent` 会在同帧生成行，随后 `GuiSystems::PostLayout`
+`GuiVirtualList`、`GuiTreeContent` 会在同帧生成行，随后 `GuiSchedule::AfterLayout`
 可读取完成布局的行快照并修改组件。demo 的菜单、关闭按钮、演示页和动态子页通过
 Initialize 完成初始定位与绑定，首次绘制就使用业务配置。普通文本在 Bevy 完成本帧测量后
 同步逻辑与物理内边距，首批字形就按正确位置绘制；`--smoke-first-frame` 在每个
@@ -495,7 +517,7 @@ ListEffect、LoopList 和 TreeView，检查首帧内容、图标、缩放及动�
 `gui.local_to_global`、`global_to_local` 及对应的 `_rect` 方法。转换包含祖先变换、
 锚点轴心、边距、当前滚动显示偏移和虚拟列表对齐，不依赖 Bevy 布局或窗口 DPI。
 矩形遵循原版两角转换，镜像/旋转可能保留负宽高；不可逆变换返回 `None`。
-快照随逻辑几何在 PostLayout 前和 Sync 末尾刷新，未变化时保留变更标记。
+快照随逻辑几何在 AfterLayout 前和 Sync 末尾刷新，未变化时保留变更标记。
 
 `GuiText::value()` 或 `gui.text(entity)` 读取 FairyGUI 原始文本：按钮返回基础标题，
 标签和下拉框转发到标题子控件；输入框返回已提交内容，不含提示文字、密码掩码、
@@ -527,7 +549,7 @@ fn on_item(event: On<GuiListItemClick>, gui: GuiQuery) {
 
 `GuiLoaderState` 是 Loader 视图上的只读组件，也可通过 `gui.loader(entity)` 查询
 `Empty`、`Loading`、`Ready` 或具体失败原因。URL 改变时不会继续暴露旧 URL 的失败
-结果；状态在 Publish 前、PostLayout 前和 Sync 末尾投影，未变化时保留变更标记。
+结果；状态在 Publish 前、AfterLayout 前和 Sync 末尾投影，未变化时保留变更标记。
 
 业务直接按类型订阅事件，不需要在回调中判断 `kind`：
 
@@ -590,7 +612,7 @@ fn on_saved(event: On<GuiCustomEvent>) {
 
 `dispatch_custom` 接受控件视图、根或窗口拥有者；未就绪、已换模板或销毁的目标返回
 `false`，不会延迟重试。派发时按当前模型保存逻辑冒泡路径，在下一次
-`GuiSystems::Publish` 发布一次 `GuiCustomEvent`，后续换父节点不会改变该路径。
+输入事件派发阶段发布一次 `GuiCustomEvent`，后续换父节点不会改变该路径。
 在 Publish 阶段的 GUI observer 中派发的新通知会在下一帧发布，传播控制互相独立。
 该操作只发送通知；
 业务自定义的 Bevy 事件仍可直接使用 `Commands::trigger`。独占系统使用
@@ -603,7 +625,7 @@ fn on_saved(event: On<GuiCustomEvent>) {
 `capture(GuiPointerId::Mouse(MouseButton::Left))` 或 `GuiPointerId::Touch(id)`
 可查询指定指针的来源窗口、目标、当前命中实体、起始/当前位置、拖动及点击抑制状态。
 坐标单位为窗口逻辑像素；`suppresses_click()` 表示拖动阈值或业务拖拽取消了点击，
-抬起时的命中条件仍独立检查。状态在 Input 后、PostLayout 前及 Sync 末尾刷新；
+抬起时的命中条件仍独立检查。状态在 Input 后、AfterLayout 前及 Sync 末尾刷新；
 隐藏、模态阻挡或销毁的目标会从公开快照中排除，未变化时保留资源变更标记。
 `wants_pointer_input()` / `wants_keyboard_input()` 可用于游戏输入仲裁，即使逻辑
 捕获目标暂时还没有对应视图，GUI 仍会保留对该指针的占用。
@@ -643,7 +665,7 @@ fn keep_editing(event: On<GuiEnter>, mut input: GuiInput) {
 调用立即更新 Bevy `InputFocus`、原生编辑会话和输入路由；同帧的多次焦点切换各自
 产生真实的 FocusIn/Change/FocusOut。`GuiInput::focused_entity()` 读取即时焦点，
 `GuiInputState::focused_entity()` 是输入阶段与 Sync 结束时刷新的快照。IME 窗口状态
-和光标位置在 PostUpdate 同步。可在 Respond、Initialize、PostLayout 中调用；与
+和光标位置在 PostUpdate 同步。可在 Update、Initialize、AfterLayout 中调用；与
 `GuiMut` 同时使用时通过 `ParamSet<(GuiMut, GuiInput)>` 分别借用运行时。
 
 位图字体和带样式的输入框也支持聚焦编辑：聚焦时按原版机制切换到普通编辑层，
@@ -808,7 +830,7 @@ fn begin_move(event: On<GuiMouseDown>, mut drag: GuiObjectDrag) {
 
 滚动容器上的 `GuiScrollSettings`（或 `gui.scroll_settings(entity)`）提供可写的滚轮开关、
 步长、条目吸附、触摸拖动、回弹、惯性开关与减速率。直接修改组件字段，插件会在处理输入前同步。
-需要影响当帧输入的业务系统应放在 `GuiSystems::Input` 之前：
+需要影响当帧输入的业务系统应放在 `GuiSchedule::BeforeInput`，例如 `app.add_systems(GuiSchedule::BeforeInput, configure_scroll)`：
 
 ```rust,ignore
 fn configure_scroll(mut panes: Query<&mut GuiScrollSettings>) {
@@ -874,7 +896,7 @@ Sync 末尾更新。`play_transition_with_options { name, options }` 支持延�
 通知，包含所有重复及等待中的嵌套任务；同帧开始并结束的短过渡也会通知。
 停止、重播替换、离开舞台和销毁不会伪造自然完成。业务可比较当前状态的
 `play_generation()`，避免把旧一次播放的完成消息用于新一次播放。
-消息在 Sync 后发布，Respond 系统下一帧读取；放在 Sync 后的业务系统可同帧读取。
+消息在本帧投影结束时发布。`Update` 系统在下一帧读取，`GuiSchedule::AfterSync` 系统可在同帧读取。
 `On<GuiTransitionComplete>`、`On<GuiTransitionHook>` 和
 `On<GuiTransitionCallback>` 可直接绑定到过渡所属控件；它们与对应 Message
 同步发布，observer 不需要再按实体筛选消息。
@@ -883,7 +905,7 @@ Sync 末尾更新。`play_transition_with_options { name, options }` 支持延�
 
 普通属性直接修改 ECS 组件：`GuiText`、`GuiIcon`、`GuiTransform`、`GuiDisplay`、
 `GuiTextFormat`、`GuiName`、`GuiTooltips`、`GuiData`、`GuiButtonSelected`、`GuiSliderValue`、`GuiProgressValue` 以及滑动条、进度条、下拉框的完整状态。
-将业务系统放在 `GuiSystems::Respond`，插件在推进动画前应用修改，并在本帧 Sync 更新 Bevy UI。
+将业务系统放在 `Update`，插件在推进动画前应用修改，并在本帧 Sync 更新 Bevy UI。
 
 `GuiName::new("confirm")` 设置原生控件名称，可以挂在代码创建或包创建的根拥有者、窗口拥有者、
 控件视图上；之后直接修改 `name.0` 或调用 `name.set(...)`。名称在首次创建时就生效，
@@ -978,7 +1000,7 @@ fn bind_layout(gui: &mut GuiMut, owner: Entity, target: Entity) {
 需要更改策略时先 `remove_relation` 再添加。`has_relation` 查询指定类型；
 `remove_relation` 移除指定类型，`Size` 同时展开为宽、高；`clear_relations_to` 清空某个目标，
 `clear_relations` 清空对象上的全部关联，包括资源导出的关联。
-增删和清空操作立即更新模型，放入 `GuiSystems::Respond` 后在本帧同步投影；返回值表示是否改变了定义。
+增删和清空操作立即更新模型，放入 `Update` 后在本帧同步投影；返回值表示是否改变了定义。
 尚未加载完成、无效实体或自身目标的添加返回 `false`，不会排队重试。
 独占系统可使用 `World::gui_add_relation`、`gui_remove_relation`、`gui_has_relation`、
 `gui_clear_relations_to`，或 `world.gui_mut(owner).unwrap().clear_relations()`。
@@ -1007,7 +1029,7 @@ fn bind_layout(gui: &mut GuiMut, owner: Entity, target: Entity) {
 运行期通过 `GuiMut::set_group(member, Some(group))` 加入或切换组合，通过 `None` 退出；
 独占系统可调用 `world.gui_set_group(member, Some(group))`。接口返回归属是否发生变化，
 拒绝未就绪实体、非组合目标、跨父容器目标及循环归属。成员仍是原父容器的子节点，
-在 `GuiSystems::Respond` 中调用后，本帧同步会更新对齐、边界、可见性及查询快照。
+在 `Update` 中调用后，本帧同步会更新对齐、边界、可见性及查询快照。
 
 ```rust,ignore
 fn configure_group(mut groups: Query<&mut GuiGroupLayout>, target: Entity) {
@@ -1437,7 +1459,7 @@ fn play(mut gui: GuiMut, target: Entity) {
 ```
 
 `get_mut` 接受控件视图、根拥有者或窗口拥有者；对象尚未创建或已销毁时返回 `None`。
-操作立即修改模型，渲染及只读查询在插件同步后刷新。初始播放放在 `GuiSystems::Initialize`；
+操作立即修改模型，渲染及只读查询在插件同步后刷新。初始播放放在 `GuiSchedule::Initialize`；
 该阶段已完成对象创建。独占系统和测试可用 `World::gui_mut`，使用方式相同。
 拥有者移除配置、换模板或销毁后，直接编辑、关联和拖放服务立即拒绝该别名，
 不会修改同步前仍保留的旧界面；新模板就绪后可继续用同一拥有者实体访问。
@@ -1680,7 +1702,7 @@ Both/Height 自动尺寸文本默认在原生布局前同步测量，文字修�
 `GuiVirtualListState::error()` 会反映当前刷新结果，恢复成功后清除旧错误。
 
 ListEffect 使用 `GuiListContent` 创建十封邮件，配置已读/领取页和时间文字；在
-`GuiSystems::PostLayout` 查询初始可见行，通过 `play_transition_with_options` 每隔
+`GuiSchedule::AfterLayout` 查询初始可见行，通过 `play_transition_with_options` 每隔
 0.2 秒播放导出的 `t0`，等待期间隐藏对应行。效果只在创建后启动一次，滚动进入的
 其他行保留普通显示。`--smoke-list-effect` 验证错开播放、最终位置、点击选择和销毁。
 
@@ -1718,8 +1740,8 @@ fn register(app: &mut App) {
 使用 `#[gui(url = "...", on_construct = bind_mail)]` 可指定接收
 `&mut bevy::ecs::system::EntityCommands` 的构建钩子，用于附加 observer 或发送
 属性组件。也可手动实现 `GuiExtension`，自定义 `construct` 和 `on_construct`。
-构建按子组件到父组件的顺序执行一次：根扩展在 `GuiSystems::Initialize` 前就绪，
-列表新增行在 `PostLayout` 前就绪；该阶段滚动产生的行也在同帧投影前构建。
+构建按子组件到父组件的顺序执行一次：根扩展在 `GuiSchedule::Initialize` 前就绪，
+列表新增行在 `AfterLayout` 前就绪；该阶段滚动产生的行也在同帧投影前构建。
 普通根、窗口、嵌套组件、跨包 Loader 和列表模板共用注册，归池或离台不重新构建，
 销毁视图会回收扩展组件。`ListEffect` 通过自动绑定的 `MailItem` 播放邮件动画，
 首帧检查同时验证时间控件绑定。
@@ -1761,7 +1783,7 @@ gui_edit.edit(tree, |object: &mut GuiObjectMut| object.select_tree_node(3, true)
 保留状态，隐藏分支也会更新，但不会因此展开祖先。行实体保留，收起分支只清除该分支中
 变为隐藏的选择；重复操作、叶节点及无效索引返回 `false`。
 箭头的 `expanded` 控制器与节点状态双向同步；行点击遵循包的 `clickToExpand`
-配置。状态在 Publish 前、PostLayout 前和 Sync 末尾刷新，未变化时保留变更标记。
+配置。状态在 Publish 前、AfterLayout 前和 Sync 末尾刷新，未变化时保留变更标记。
 `--smoke-tree` 验证导出树的真实点击、缩进、布局折叠、隐藏节点选择和回收。
 
 动态树在控件视图上挂 `GuiTreeContent`，用嵌套数据表达层级，无需操作底层对象：
@@ -1788,12 +1810,12 @@ key 在整棵树内唯一；相同 key、模板和节点类型会复用行实体
 动态文件夹和文件已使用这套接口。`GuiClickItem` 在列表/树实体上发布一次，
 observer 可直接查询本次选择和行文本。
 
-依赖本帧列表布局的装饰系统可放入 `GuiSystems::PostLayout`。这是 Sync 内部的
+依赖本帧列表布局的装饰系统可放入 `GuiSchedule::AfterLayout`。这是投影前的
 阶段：原生列表刷新、行视图创建后，插件先更新逻辑层级、几何、文本、滚动及列表
 快照，再运行业务系统，最后同步其组件修改并投影视图。循环列表示例
 在此查询实际行并修改缩放和序号文本组件，业务不借用 `GuiRuntime`。
 该阶段早于 Bevy 的 PostUpdate 布局及文本测量；改变可见范围或行生成的配置应在
-`Respond` 或 `Initialize` 修改，使本帧原生列表布局能使用它们。
+`Update` 或 `Initialize` 修改，使本帧原生列表布局能使用它们。
 
 普通列表可挂 `GuiListContent`，用同一套行接口配置全部数据行：
 
@@ -1842,15 +1864,15 @@ commands.spawn((
 越界索引规范化为 `-1`，表示未选中。每帧只应用业务修改的选中页，调用原生切页逻辑，
 包括齿轮、关联按钮、下拉框、列表选择、分页和控制器动作；不会直接覆盖底层字段。
 按钮或滚动带来的页面变化在 Publish 前回写，因此 observer 可读取本帧的选中页，
-再通过组件修改另一个控制器；Initialize、PostLayout 的修改也会在本帧渲染前应用。
+再通过组件修改另一个控制器；Initialize、AfterLayout 的修改也会在本帧渲染前应用。
 未变化的组件保留变更标记，无控制器的控件不带该组件。下拉刷新示例使用该方式更新
 头尾状态；`--smoke-controllers` 验证真实按钮、齿轮动画和同帧 observer 修改。
 
 下拉刷新可直接观察 `On<GuiPullDownRelease>` 或 `On<GuiPullUpRelease>`，分别对应
 头部和尾部释放；事件只投递给滚动容器，不向父级冒泡。两个方向的类型也分别实现
-`Message`，可在 `GuiSystems::Respond` 使用 `MessageReader`，`entity` 直接提供滚动容器实体。
+`Message`，可在 `Update` 使用 `MessageReader`，`entity` 直接提供滚动容器实体。
 `GuiScrollState::header()`、`footer()` 提供刷新控件实体、当前尺寸和导出尺寸，
-另可读取刷新轴向及头尾锁定尺寸。在 `Respond` 通过 `GuiMut` 直接锁定：
+另可读取刷新轴向及头尾锁定尺寸。在 `Update` 通过 `GuiMut` 直接锁定：
 
 ```rust,ignore
 gui_mut.get_mut(release.entity).unwrap()
@@ -1858,7 +1880,7 @@ gui_mut.get_mut(release.entity).unwrap()
 ```
 
 `lock_scroll_footer` 同样按逻辑像素锁定尾部，尺寸为零时解锁。方法立即执行，
-在 Respond 调用会让松手后的第一个滚动动画 tick 使用正确边界。目标须为
+在 Update 调用会让松手后的第一个滚动动画 tick 使用正确边界。目标须为
 已经构建的滚动容器视图或根拥有者；`GuiMut::get_mut` 对未就绪目标返回 `None`。
 锁定方法在尺寸改变时返回 `true`，对非滚动对象、负数或非有限尺寸返回 `false`。
 下拉刷新示例的页面切换、延迟加载、增加普通行和解锁全部通过 ECS 完成。
@@ -2142,8 +2164,8 @@ fn show_help(_: On<GuiClick>, mut tooltip: GuiTooltip) {
 
 `GuiTooltipState` 提供请求、实际显示、视图、悬停来源和错误状态；默认模板等待资产
 期间保留请求，配置更正后自动重试。调用立即修改运行时请求，`is_requested()` 和
-`is_showing()` 读取即时状态；资源快照和 Bevy 视图在 Sync 刷新。可在 `Respond`、
-`Initialize` 或 `PostLayout` 调用并在本帧投影视图；隐藏或销毁会立即取消等待资产的
+`is_showing()` 读取即时状态；资源快照和 Bevy 视图在 Sync 刷新。可在 `Update`、
+`Initialize` 或 `AfterLayout` 调用并在本帧投影视图；隐藏或销毁会立即取消等待资产的
 请求。与 `GuiMut` 同时使用时，通过 `ParamSet<(GuiMut, GuiTooltip)>` 分别借用运行时。
 `--smoke-tooltip` 验证真实悬停、边缘定位、复用及提示覆盖按钮时
 的点击穿透。
@@ -2183,7 +2205,7 @@ fn configure_pages(mut config: ResMut<GuiConfig>) {
 在编辑器中把控制器首页设为变量 `language`、页面名称设为 `zh-CN`，构建时就会
 选中该页并立即应用初始齿轮。变量值使用页面名称，变量缺失或名称不匹配时回到
 第一页；显式空字符串仍是合法页面名称。删除键或清空变量表会恢复缺失变量的回退。
-建议在 Startup 或 `GuiSystems::Respond` 写入，插件在构建前同步配置。
+建议在 Startup 或 `Update` 写入，插件在构建前同步配置。
 
 现有控制器保留选中页；同步、嵌套、分帧构建中的新组件，在各自实际构建时读取
 最新变量。尚未完成的构建不会把请求帧的变量冻结到最终首页。显式的
@@ -2281,7 +2303,7 @@ fn pause_at_frame(mut animations: Query<&mut GuiAnimationState>, movie: Entity) 
 }
 ```
 
-Respond 中的暂停在本帧动画推进前生效；只修改速度或播放开关会保留当前帧及其计时。
+Update 中的暂停在本帧动画推进前生效；只修改速度或播放开关会保留当前帧及其计时。
 未编辑的字段跟随播放器、控制器和过渡变化，连续播放不会被旧快照反复跳回。
 可在等待资产的根拥有者上挂载 `GuiAnimationState::new(false, 3, 2.0)` 设置初始属性；
 其默认值为播放开启、第 0 帧、1 倍速度。`frame_count()` 和 `is_ended()` 保持只读。
@@ -2299,7 +2321,7 @@ commands.entity(movie).observe(|event: On<GuiAnimationComplete>, gui: GuiQuery| 
 
 `set_animation_playing`、`set_animation_frame`、`set_animation_time_scale`、
 `set_animation_play_settings`、`advance_animation` 和 `rewind_animation` 在 Sync 同帧
-更新播放器、纹理及 `GuiAnimationState`；可在 `PostLayout` 中继续调用方法，不会重复
+更新播放器、纹理及 `GuiAnimationState`；可在 `AfterLayout` 中继续调用方法，不会重复
 推进帧时间。`gui.animation(entity)` 同时接受根拥有者与控件视图，提供当前帧、帧数、
 播放开关、速度和结束标志，未变化时保留组件变更标记。静态或未就绪 Loader 的帧数为 0。
 
@@ -2398,7 +2420,7 @@ cargo run -p fairygui-core --bin dump_fui -- crates/fairygui-core/tests/fixtures
 | 渲染 | 绝对定位、图集子区域、九宫格与平铺、裁剪、轴心与旋转缩放、横纵与 90°/180°/360° 径向填充遮罩、着色与不透明度、图片翻转；矩形、圆角矩形、圆、多边形与正多边形均使用 UI 材质绘制填充与描边；透明度沿子树累积，容器变淡会带着子对象一起变淡 |
 | 输入 | 悬停 / 鼠标移动 / 左键与右键按下、抬起和点击 / 按住拖动及拖动结束 / 多点触控与独立触摸捕获、触摸点击和拖动 / 滚轮、事件冒泡、像素级命中、按钮状态联动、列表选中、树的点击展开、标为不可点击的对象不响应、命中区域可指定为「某个子对象」或「某条目的像素数据」；指针拖拽：拖动滚动条滑块、拖动滑动条取值、拖动滚动容器内容（松手后按速度继续滑行）、拖动窗口标题栏移动窗口；拖拽与放置：跟手图标随指针移动，成功放置时在命中对象及其逻辑祖先收到带来源、业务数据和触摸 ID 的 `Drop` 事件 |
 | 输入框编辑 | 普通输入框已接入 restrict 字符限制、UTF-16 长度预算及单行/多行模式；输入、粘贴和 IME 提交共用规则，预编辑保留，异步粘贴保持队列顺序；程序赋值绕过字符/长度限制。支持提示文字（普通/位图字体）、独立提示色和只读选择/复制；提示不进入模型或编辑缓冲。密码字段按 UTF-16 单元显示 ●，普通输入保留真实编辑值并映射遮罩点击、选择和 IME 几何，支持运行时开关。详见 [输入框编辑](docs/text-input.md) |
-| 输入框焦点与事件 | 普通输入框通过 FairyGUI 命中/模态规则取得焦点，接收 Bevy KeyboardInput 和 IME 消息；逻辑键名随 KEY_DOWN / KEY_UP 事件沿 FairyGUI 对象树冒泡；支持运行时焦点请求、键盘输入仲裁、只读/窗口失焦清理与 IME 候选位置。GuiTextInput 提供目标级 INPUT / ENTER / CHANGE / FOCUS / BLUR 通知，Enter 可在 Respond 阶段取消默认结束 |
+| 输入框焦点与事件 | 普通输入框通过 FairyGUI 命中/模态规则取得焦点，接收 Bevy KeyboardInput 和 IME 消息；逻辑键名随 KEY_DOWN / KEY_UP 事件沿 FairyGUI 对象树冒泡；支持运行时焦点请求、键盘输入仲裁、只读/窗口失焦清理与 IME 候选位置。GuiTextInput 提供目标级 INPUT / ENTER / CHANGE / FOCUS / BLUR 通知，Enter 可在 Update 阶段取消默认结束 |
 | 文本描边 | 普通字体使用实际排版字形的矢量轮廓描边，支持字段宽度/颜色、UBB/HTML 分段覆盖、运行时更新、普通输入/密码/提示文字、DPI 与输入滚动裁剪；描边和填充预合成后应用对象透明度，支持样式 alpha、本地滤镜与纹理复用；描边不改变文字布局，位图字体保持原版图片字形路径。透明叠加等边界见 [描边说明](docs/text-stroke.md) |
 | 生命周期 | 舞台连接状态独立于显式可见性；进入舞台按自动播放配置启动，离开时按导出选项保留当前值停止/完成后停止/继续运行；界面撤下后保留并隐藏实体、再次挂载复用；逻辑父节点同步到 Bevy 层级；销毁回收整棵子树与映射；对象池、分帧构建的失败隔离、动态新增子对象的实体同步（父实体未就绪时延后）；窗口隐藏保留对象，重新显示与关闭分别执行挂载和销毁 |
 | 声音 | 过渡与控件排队的音效由使用方取走并交给音频后端播放；自动播放走 Bevy 音频系统（一次性实体、放完回收），按声音所属包解析目录，音量夹在 0~1；显式启用 WAV/MP3 解码以支持官方示例资源 |

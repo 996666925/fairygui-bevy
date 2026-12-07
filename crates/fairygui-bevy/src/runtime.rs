@@ -397,7 +397,7 @@ pub mod events;
 use events::PendingGuiEvent;
 pub use events::*;
 
-/// One rich-text link activation, published before `GuiSystems::Respond`.
+/// One rich-text link activation, published before `Update`.
 /// The href is preserved verbatim (including `event:`). Applications decide how
 /// to handle it; the runtime never opens a browser. Core events also bubble.
 #[derive(EntityEvent, Message, Debug, Clone)]
@@ -643,7 +643,7 @@ pub struct GuiRuntime {
     pub(crate) focused_input: Option<GObjectId>,
     pub(crate) input_focus_request: Option<Option<GObjectId>>,
     pub(crate) input_submit: Option<(GObjectId, bool)>,
-    /// Bevy entity events waiting for `GuiSystems::Publish`.
+    /// Bevy entity events waiting for input event publication.
     gui_events: Vec<PendingGuiEvent>,
     geometry_event_snapshots: HashMap<GObjectId, GeometryEventSnapshot>,
     /// 进行中的分帧构建。
@@ -2230,7 +2230,7 @@ impl GuiRuntime {
         self.events.len()
     }
 
-    /// Request input focus (or None to release GUI input focus) during Respond.
+    /// Request input focus (or None to release GUI input focus) during Update.
     /// Compound controls forward to their input title. Hidden/off-stage/modal-
     /// blocked fields cannot acquire focus. Styled/bitmap fields use a plain
     /// editing surface for the duration of their focus session.
@@ -2251,7 +2251,7 @@ impl GuiRuntime {
         self.focused_input
     }
 
-    /// Call while handling an Enter message in Respond to keep the session open.
+    /// Call while handling an Enter message in Update to keep the session open.
     pub fn prevent_input_submit(&mut self, input: GObjectId) -> bool {
         if self.input_submit.is_some_and(|(owner, _)| owner == input) {
             self.input_submit = None;

@@ -90,7 +90,7 @@ fn post_layout(
         assert_eq!(list.item_count(), count);
         assert!(
             !list.items().is_empty(),
-            "Initialize data must have rows before the first PostLayout"
+            "Initialize data must have rows before the first AfterLayout"
         );
         for &row in list.items() {
             assert!(gui.transform(row).is_some());
@@ -136,8 +136,8 @@ fn initialize_configures_normal_virtual_and_tree_rows_on_the_first_ready_frame_a
         .init_resource::<ButtonInput<MouseButton>>()
         .init_resource::<Visits>()
         .add_message::<bevy::input::mouse::MouseWheel>()
-        .add_systems(Update, initialize.in_set(GuiSystems::Initialize))
-        .add_systems(Update, post_layout.in_set(GuiSystems::PostLayout));
+        .add_systems(crate::GuiSchedule::Initialize, initialize)
+        .add_systems(crate::GuiSchedule::AfterLayout, post_layout);
         let handle = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
         let owner = app
             .world_mut()

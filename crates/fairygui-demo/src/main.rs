@@ -142,49 +142,41 @@ fn main() -> AppExit {
         window_modal_wait: Some("ui://ModalWaiting/WindowModalWaiting".into()),
         ..default()
     })
-    .add_systems(
-        Update,
-        pull_refresh_demo::update.in_set(GuiSystems::Respond),
-    )
     .add_systems(Startup, setup_camera)
-    .add_systems(Update, guide_demo::update.in_set(GuiSystems::Respond))
-    .add_systems(Update, joystick_demo::fit.in_set(GuiSystems::Respond))
-    .add_systems(Update, chat_demo::fit.in_set(GuiSystems::Respond))
     .add_systems(
         Update,
-        chat_demo::follow_bottom.in_set(GuiSystems::PostLayout),
-    )
-    .add_systems(Update, modal_wait_demo::advance.in_set(GuiSystems::Respond))
-    .add_systems(
-        Update,
-        loop_list_demo::update.in_set(GuiSystems::PostLayout),
-    )
-    .add_systems(
-        Update,
-        list_effect_demo::play.in_set(GuiSystems::PostLayout),
+        (
+            pull_refresh_demo::update,
+            guide_demo::update,
+            joystick_demo::fit,
+            chat_demo::fit,
+            modal_wait_demo::advance,
+            (demos::handle_links, keep_close_button_on_top).chain(),
+        ),
     )
     .add_systems(
-        Update,
-        (demos::handle_links, keep_close_button_on_top)
-            .chain()
-            .in_set(GuiSystems::Respond),
+        GuiSchedule::AfterLayout,
+        (
+            chat_demo::follow_bottom,
+            loop_list_demo::update,
+            list_effect_demo::play,
+        ),
     );
     transition_demo::install(&mut app);
     // Initialize sees fresh root geometry before list preparation. Position
-    // pages and bind their content before the first PostLayout/Bevy layout.
+    // pages and bind their content before the first AfterLayout/Bevy layout.
     app.add_systems(
-        Update,
+        GuiSchedule::Initialize,
         (
             boot_menu,
             open_pending_demo,
             demos::initialize_demo_roots,
             fit_fullscreen_demo_roots,
         )
-            .chain()
-            .in_set(GuiSystems::Initialize),
+            .chain(),
     );
     app.add_systems(
-        Update,
+        GuiSchedule::Initialize,
         (
             bind_demo_observers,
             window_demo::bind,
@@ -200,7 +192,6 @@ fn main() -> AppExit {
             cooldown_demo::bind,
         )
             .chain()
-            .in_set(GuiSystems::Initialize)
             .after(fit_fullscreen_demo_roots),
     );
 

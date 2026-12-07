@@ -12,7 +12,7 @@ pub enum GuiLoaderFailure {
 
 /// Current adapter load state, updated during Sync. Missing ui:// packages fail
 /// immediately, as native lookup does, and may recover when registered/loaded.
-/// Projected onto Loader views before Publish, PostLayout and at Sync end.
+/// Projected onto Loader views before Publish, AfterLayout and at Sync end.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GuiLoaderState {
     Empty,

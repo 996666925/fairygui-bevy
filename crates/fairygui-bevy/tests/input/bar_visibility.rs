@@ -60,11 +60,10 @@ fn fixture() -> (App, Entity, GObjectId, GObjectId, GObjectId, GObjectId) {
     app.world_mut().entity_mut(view).insert(GObjectRef(grip));
     app.init_resource::<Step>().add_systems(
         Update,
-        (move |mut gui: NonSendMut<GuiRuntime>, step: Res<Step>| {
+        move |mut gui: NonSendMut<GuiRuntime>, step: Res<Step>| {
             gui.store_mut().advance_scrolls(step.0);
             gui.store_mut().sync_scroll_bars(list);
-        })
-        .after(GuiSystems::Input),
+        },
     );
     (app, window, root, list, bar, grip)
 }

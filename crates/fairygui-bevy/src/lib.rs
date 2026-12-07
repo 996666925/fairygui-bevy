@@ -13,8 +13,8 @@
 //!
 //! 核心层不依赖 Bevy。渲染表示由 [`backend`]、[`text`] 与 [`movie`] 负责，
 //! [`runtime`] 管理模型与实体之间的同步，[`input`] 管理指针路由与捕获。
-//! 应用 observer 与消息处理系统放入 [`GuiSystems::Respond`]，修改的组件会在本帧
-//! [`GuiSystems::Sync`] 应用并同步到 Bevy UI 组件。
+//! 普通业务与消息处理系统直接放入 [`Update`]，输入事件在它之前派发，组件修改
+//! 在它之后同步到本帧的 Bevy UI。首次绑定使用 [`GuiSchedule::Initialize`]。
 //!
 //! # 渲染方案
 //!
@@ -209,32 +209,11 @@ pub use fairygui_core::{
 
 use bevy::prelude::*;
 
-/// Ordered frame phases. Put application UI handlers in `Respond` so mutations
-/// are mirrored into Bevy entities in the same frame.
-#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum GuiSystems {
-    Input,
-    Publish,
-    Respond,
-    Advance,
-    Sync,
-    /// Inside Sync, after root views and logical snapshots exist, before list
-    /// and tree data are prepared. Attach control components and observers here
-    /// to configure newly loaded roots before their first rendered frame.
-    Initialize,
-    /// Inside Sync, after native list layout and row spawning, before projection.
-    /// Read fresh logical snapshots and edit components or call direct methods here.
-    /// This precedes Bevy's PostUpdate UI layout and text measurement.
-    PostLayout,
-}
-
-#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum SyncPhase {
-    Materialize,
-    NotifyScroll,
-    Prepare,
-    Project,
-}
+mod schedule;
+#[cfg(test)]
+mod schedule_tests;
+pub use schedule::GuiSchedule;
+use schedule::{GuiInputSchedule, GuiSystems, GuiUpdateSchedule, SyncPhase};
 
 /// Common application imports; the existing crate-root API remains supported.
 pub mod prelude {
@@ -259,8 +238,8 @@ pub mod prelude {
         GuiPopupMenu, GuiPopupState, GuiProgressState, GuiProgressTweenComplete, GuiProgressValue,
         GuiPullDownRelease, GuiPullPart, GuiPullUpRelease, GuiQuery, GuiRenderOrder,
         GuiRootBuildProgress, GuiRootInstance, GuiRootMountState, GuiRootView, GuiRuntime,
-        GuiScrollSettings, GuiScrollState, GuiSizeConstraints, GuiSliderState, GuiSliderValue,
-        GuiSortingOrder, GuiSpace, GuiSystems, GuiText, GuiTextFormat, GuiTextInput,
+        GuiSchedule, GuiScrollSettings, GuiScrollState, GuiSizeConstraints, GuiSliderState,
+        GuiSliderValue, GuiSortingOrder, GuiSpace, GuiText, GuiTextFormat, GuiTextInput,
         GuiTextInputSettings, GuiTextSelection, GuiTextVars, GuiTooltip, GuiTooltipError,
         GuiTooltipSettings, GuiTooltipState, GuiTooltips, GuiTransform, GuiTransitionCallback,
         GuiTransitionComplete, GuiTransitionHook, GuiTransitionMut, GuiTransitionState,
@@ -305,243 +284,218 @@ impl Plugin for FairyGuiPlugin {
         text_decorations::install(app);
         app.init_asset::<atlas::LayaAtlas>()
             .init_asset_loader::<atlas::LayaAtlasLoader>();
-        app.configure_sets(
-            Update,
-            (
-                GuiSystems::Input,
-                GuiSystems::Publish,
-                GuiSystems::Respond,
-                GuiSystems::Advance,
-                GuiSystems::Sync,
+        app.add_message::<GuiLink>()
+            .add_message::<GuiMenuAction>()
+            .add_message::<GuiTransitionHook>()
+            .add_message::<GuiTransitionCallback>()
+            .add_message::<GuiTransitionComplete>()
+            .add_message::<GuiAnimationComplete>()
+            .add_message::<GuiTextInput>()
+            .add_message::<GuiListItemClick>()
+            .add_message::<GuiPullDownRelease>()
+            .add_message::<GuiPullUpRelease>()
+            .init_resource::<GuiDragState>()
+            .init_resource::<GuiGlobalWaitSettings>()
+            .init_resource::<GuiGlobalWaitState>()
+            .init_resource::<GuiTooltipSettings>()
+            .init_resource::<GuiTooltipState>()
+            .init_resource::<GuiPopupState>()
+            .init_asset::<FuiAsset>()
+            .init_asset_loader::<FuiAssetLoader>()
+            .init_resource::<GuiConfig>()
+            .init_resource::<properties::InitialNativeValues<GuiAnimationState>>()
+            .init_non_send::<GuiRuntime>()
+            .add_observer(runtime::windows::raise_on_mouse_down)
+            .add_observer(runtime::windows::close_on_click)
+            .add_systems(
+                GuiUpdateSchedule,
+                // Consume Update edits before any clock advances. In particular,
+                // an ECS pause must stop this tick instead of one tick later.
+                (runtime::sync_ui_config, properties::sync)
+                    .chain()
+                    .before(GuiSystems::Advance),
             )
-                .chain(),
-        )
-        .configure_sets(
-            Update,
-            (
-                SyncPhase::Materialize,
-                GuiSystems::Initialize,
-                SyncPhase::NotifyScroll,
-                SyncPhase::Prepare,
-                GuiSystems::PostLayout,
-                SyncPhase::Project,
-            )
-                .chain()
-                .in_set(GuiSystems::Sync),
-        )
-        .add_message::<GuiLink>()
-        .add_message::<GuiMenuAction>()
-        .add_message::<GuiTransitionHook>()
-        .add_message::<GuiTransitionCallback>()
-        .add_message::<GuiTransitionComplete>()
-        .add_message::<GuiAnimationComplete>()
-        .add_message::<GuiTextInput>()
-        .add_message::<GuiListItemClick>()
-        .add_message::<GuiPullDownRelease>()
-        .add_message::<GuiPullUpRelease>()
-        .init_resource::<GuiDragState>()
-        .init_resource::<GuiGlobalWaitSettings>()
-        .init_resource::<GuiGlobalWaitState>()
-        .init_resource::<GuiTooltipSettings>()
-        .init_resource::<GuiTooltipState>()
-        .init_resource::<GuiPopupState>()
-        .init_asset::<FuiAsset>()
-        .init_asset_loader::<FuiAssetLoader>()
-        .init_resource::<GuiConfig>()
-        .init_resource::<properties::InitialNativeValues<GuiAnimationState>>()
-        .init_non_send::<GuiRuntime>()
-        .add_observer(runtime::windows::raise_on_mouse_down)
-        .add_observer(runtime::windows::close_on_click)
-        .add_systems(
-            Update,
-            // Consume Respond edits before any clock advances. In particular,
-            // an ECS pause must stop this tick instead of one tick later.
-            (runtime::sync_ui_config, properties::sync)
-                .chain()
-                .after(GuiSystems::Respond)
-                .before(GuiSystems::Advance),
-        )
-        .add_systems(
-            Update,
-            (
-                runtime::sync_gui_font,
-                runtime::text_measure::sync_assets,
-                runtime::advance_async_builds,
-                runtime::advance_scrolls,
-                runtime::advance_transitions,
-                runtime::advance_gear_tweens,
-                runtime::advance_tweens,
-                runtime::sync_movie_sources,
-                movie::advance_movie_clips,
-                runtime::advance_inline_movie_clips,
-                atlas::advance,
-                movie::discard_unused_animation_commands,
-            )
-                .chain()
-                .in_set(GuiSystems::Advance),
-        )
-        .add_systems(
-            Update,
-            (
-                properties::sync,
-                ecs::sync_gui_scroll_state,
+            .add_systems(
+                GuiUpdateSchedule,
                 (
-                    ecs::sync_gui_transitions,
-                    tween::sync_states,
-                    animation::sync_state,
-                )
-                    .chain(),
-                popup::sync_popup_state,
-                runtime::windows::sync_window_state,
-                (
-                    runtime::global_wait::sync_global_wait_state,
-                    runtime::tooltip::sync_tooltip_state,
-                )
-                    .chain(),
-                runtime::ecs_drag_drop::sync_drag_state,
-                runtime::object_drag::sync_object_drag_state,
-                tree::sync_tree_state,
-                runtime::sync_loader_states,
-                events::emit_scroll_events,
-                (
-                    runtime::emit_gui_events,
-                    runtime::emit_link_messages,
-                    runtime::emit_menu_actions,
-                    runtime::emit_text_input_messages,
-                    runtime::emit_list_item_messages,
-                    runtime::emit_pull_release_messages,
-                    runtime::ecs_drag_drop::emit_drops,
-                ),
-            )
-                .chain()
-                .in_set(GuiSystems::Publish),
-        )
-        .add_systems(
-            Update,
-            (
-                runtime::sync_loader_components,
-                runtime::sync_loader_status,
-                runtime::cleanup_retained_popups,
-                // ECS roots register packages after the Advance snapshot.
-                // Refresh before preparing or spawning their first text views.
-                runtime::text_measure::sync_assets,
-                runtime::spawn_pending_roots,
-                ecs::sync_gui_objects,
-                properties::sync,
-                ecs::sync_gui_scroll_state,
-                extension::construct,
-            )
-                .chain()
-                .in_set(SyncPhase::Materialize),
-        )
-        .add_systems(
-            Update,
-            (
-                properties::sync,
-                runtime::text_measure::sync_sizes,
-                (
-                    list::sync_list_content,
-                    tree::sync_tree_content,
-                    list::sync_virtual_list_bindings,
-                    runtime::refresh_scroll_commands,
-                    runtime::sync_virtual_lists,
-                    runtime::sync_component_scroll_content,
-                )
-                    .chain(),
-                runtime::windows::sync_modal_layer,
-                runtime::spawn_pending_objects,
-                (
+                    runtime::sync_gui_font,
+                    runtime::text_measure::sync_assets,
+                    runtime::advance_async_builds,
+                    runtime::advance_scrolls,
+                    runtime::advance_transitions,
+                    runtime::advance_gear_tweens,
+                    runtime::advance_tweens,
                     runtime::sync_movie_sources,
-                    movie::sync_movie_controls,
+                    movie::advance_movie_clips,
+                    runtime::advance_inline_movie_clips,
+                    atlas::advance,
                     movie::discard_unused_animation_commands,
-                    animation::sync_state,
                 )
-                    .chain(),
-                ecs::sync_gui_objects,
-                properties::sync,
-                ecs::sync_gui_scroll_state,
-                (tree::sync_tree_state, list::sync_list_state).chain(),
+                    .chain()
+                    .in_set(GuiSystems::Advance),
+            )
+            .add_systems(
+                GuiInputSchedule,
                 (
-                    list::sync_virtual_list_state,
+                    properties::sync,
+                    ecs::sync_gui_scroll_state,
+                    (
+                        ecs::sync_gui_transitions,
+                        tween::sync_states,
+                        animation::sync_state,
+                    )
+                        .chain(),
+                    popup::sync_popup_state,
+                    runtime::windows::sync_window_state,
+                    (
+                        runtime::global_wait::sync_global_wait_state,
+                        runtime::tooltip::sync_tooltip_state,
+                    )
+                        .chain(),
+                    runtime::ecs_drag_drop::sync_drag_state,
+                    runtime::object_drag::sync_object_drag_state,
+                    tree::sync_tree_state,
                     runtime::sync_loader_states,
-                    input::sync_input_state,
-                    extension::construct,
+                    events::emit_scroll_events,
+                    (
+                        runtime::emit_gui_events,
+                        runtime::emit_link_messages,
+                        runtime::emit_menu_actions,
+                        runtime::emit_text_input_messages,
+                        runtime::emit_list_item_messages,
+                        runtime::emit_pull_release_messages,
+                        runtime::ecs_drag_drop::emit_drops,
+                    ),
                 )
-                    .chain(),
+                    .chain()
+                    .in_set(GuiSystems::Publish),
             )
-                .chain()
-                .in_set(SyncPhase::Prepare),
-        )
-        .add_systems(
-            Update,
-            (
-                properties::sync,
+            .add_systems(
+                GuiUpdateSchedule,
                 (
-                    runtime::sync_movie_sources,
-                    movie::sync_movie_controls,
-                    movie::discard_unused_animation_commands,
-                )
-                    .chain(),
-                (
-                    runtime::text_measure::sync_sizes,
-                    runtime::refresh_scroll_commands,
-                    runtime::sync_virtual_lists,
-                    runtime::tooltip::sync_tooltips,
-                    runtime::windows::sync_modal_layer,
-                    runtime::spawn_pending_objects,
+                    runtime::sync_loader_components,
+                    runtime::sync_loader_status,
+                    runtime::cleanup_retained_popups,
+                    // ECS roots register packages after the Advance snapshot.
+                    // Refresh before preparing or spawning their first text views.
+                    runtime::text_measure::sync_assets,
+                    runtime::spawn_pending_roots,
                     ecs::sync_gui_objects,
                     properties::sync,
+                    ecs::sync_gui_scroll_state,
                     extension::construct,
-                    properties::sync,
                 )
-                    .chain(),
-                runtime::sync_text_inputs,
-                runtime::text_measure::sync_sizes,
-                (
-                    runtime::content::sync_content_layout,
-                    runtime::tooltip::reconcile_tooltips,
-                )
-                    .chain(),
-                (
-                    runtime::sync_component_scroll_content,
-                    runtime::sync_dirty,
-                    runtime::sync_scroll_extents,
-                )
-                    .chain(),
-                (
-                    runtime::sync_text_fonts,
-                    runtime::sync_input_policy,
-                    input::editing::apply_pending_selection,
-                    runtime::sync_input_prompts,
-                    runtime::sync_password_views,
-                )
-                    .chain(),
-                runtime::sync_bitmap_rich_text,
-                graph::sync_graphs,
-                (
-                    runtime::sync_rich_text,
-                    runtime::text_measure::sync_padding,
-                    runtime::text_measure::fit::sync,
-                )
-                    .chain(),
-                runtime::sync_appearance,
-                image_fill::sync_image_fills,
-                (
-                    runtime::sync_stage_hierarchy,
-                    input::editing::reconcile_focus,
-                )
-                    .chain(),
-                runtime::sync_inline_image_hierarchy,
-                movie::sync_movie_visibility,
-                runtime::sync_text_sizes,
-                backend::align_text,
-                runtime::play_queued_sounds,
+                    .chain()
+                    .in_set(SyncPhase::Materialize),
             )
-                .chain()
-                .in_set(SyncPhase::Project),
-        );
+            .add_systems(
+                GuiUpdateSchedule,
+                (
+                    properties::sync,
+                    runtime::text_measure::sync_sizes,
+                    (
+                        list::sync_list_content,
+                        tree::sync_tree_content,
+                        list::sync_virtual_list_bindings,
+                        runtime::refresh_scroll_commands,
+                        runtime::sync_virtual_lists,
+                        runtime::sync_component_scroll_content,
+                    )
+                        .chain(),
+                    runtime::windows::sync_modal_layer,
+                    runtime::spawn_pending_objects,
+                    (
+                        runtime::sync_movie_sources,
+                        movie::sync_movie_controls,
+                        movie::discard_unused_animation_commands,
+                        animation::sync_state,
+                    )
+                        .chain(),
+                    ecs::sync_gui_objects,
+                    properties::sync,
+                    ecs::sync_gui_scroll_state,
+                    (tree::sync_tree_state, list::sync_list_state).chain(),
+                    (
+                        list::sync_virtual_list_state,
+                        runtime::sync_loader_states,
+                        input::sync_input_state,
+                        extension::construct,
+                    )
+                        .chain(),
+                )
+                    .chain()
+                    .in_set(SyncPhase::Prepare),
+            )
+            .add_systems(
+                GuiUpdateSchedule,
+                (
+                    properties::sync,
+                    (
+                        runtime::sync_movie_sources,
+                        movie::sync_movie_controls,
+                        movie::discard_unused_animation_commands,
+                    )
+                        .chain(),
+                    (
+                        runtime::text_measure::sync_sizes,
+                        runtime::refresh_scroll_commands,
+                        runtime::sync_virtual_lists,
+                        runtime::tooltip::sync_tooltips,
+                        runtime::windows::sync_modal_layer,
+                        runtime::spawn_pending_objects,
+                        ecs::sync_gui_objects,
+                        properties::sync,
+                        extension::construct,
+                        properties::sync,
+                    )
+                        .chain(),
+                    runtime::sync_text_inputs,
+                    runtime::text_measure::sync_sizes,
+                    (
+                        runtime::content::sync_content_layout,
+                        runtime::tooltip::reconcile_tooltips,
+                    )
+                        .chain(),
+                    (
+                        runtime::sync_component_scroll_content,
+                        runtime::sync_dirty,
+                        runtime::sync_scroll_extents,
+                    )
+                        .chain(),
+                    (
+                        runtime::sync_text_fonts,
+                        runtime::sync_input_policy,
+                        input::editing::apply_pending_selection,
+                        runtime::sync_input_prompts,
+                        runtime::sync_password_views,
+                    )
+                        .chain(),
+                    runtime::sync_bitmap_rich_text,
+                    graph::sync_graphs,
+                    (
+                        runtime::sync_rich_text,
+                        runtime::text_measure::sync_padding,
+                        runtime::text_measure::fit::sync,
+                    )
+                        .chain(),
+                    runtime::sync_appearance,
+                    image_fill::sync_image_fills,
+                    (
+                        runtime::sync_stage_hierarchy,
+                        input::editing::reconcile_focus,
+                    )
+                        .chain(),
+                    runtime::sync_inline_image_hierarchy,
+                    movie::sync_movie_visibility,
+                    runtime::sync_text_sizes,
+                    backend::align_text,
+                    runtime::play_queued_sounds,
+                )
+                    .chain()
+                    .in_set(SyncPhase::Project),
+            );
         app.add_systems(
-            Update,
+            GuiUpdateSchedule,
             (
                 runtime::root_mount::prepare_mounts,
                 runtime::sync_ecs_roots,
@@ -561,7 +515,7 @@ impl Plugin for FairyGuiPlugin {
                 .before(runtime::sync_loader_components),
         );
         app.add_systems(
-            Update,
+            GuiUpdateSchedule,
             (
                 properties::sync,
                 ecs::sync_gui_objects,
@@ -603,7 +557,7 @@ impl Plugin for FairyGuiPlugin {
         );
 
         app.add_systems(
-            Update,
+            GuiUpdateSchedule,
             (
                 ecs::sync_gui_scroll_state,
                 events::emit_scroll_events,

@@ -227,7 +227,7 @@ fn observers_read_current_capture_and_sync_filters_hidden_or_despawned_roots() {
     .init_resource::<ButtonInput<MouseButton>>()
     .init_resource::<Presses>()
     .add_message::<MouseWheel>()
-    .add_systems(Update, mutate.in_set(GuiSystems::Respond));
+    .add_systems(Update, mutate);
     let mut window = Window {
         focused: true,
         ..default()

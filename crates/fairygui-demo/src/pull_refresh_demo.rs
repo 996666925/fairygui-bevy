@@ -173,7 +173,7 @@ mod tests {
         .add_message::<bevy::input::mouse::MouseWheel>()
         .init_resource::<PullDemo>()
         .init_resource::<demos::DemoController>()
-        .add_systems(Update, update.in_set(GuiSystems::Respond));
+        .add_systems(Update, update);
         let package = fairygui_core::FuiPackage::parse(
             ui::PACKAGE_NAME,
             include_bytes!("../assets/ui/PullToRefresh.fui"),

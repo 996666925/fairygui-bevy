@@ -212,7 +212,7 @@ event_types! {
     GuiPullDownRelease => PullDownRelease, GuiPullUpRelease => PullUpRelease,
 }
 
-// Pull notifications are also buffered messages so Respond systems can lock
+// Pull notifications are also buffered messages so Update systems can lock
 // the released pane before Advance. The direction-specific message type keeps
 // consumers from inspecting EventKind.
 impl Message for GuiPullDownRelease {}

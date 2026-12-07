@@ -43,7 +43,7 @@ pub fn initialize(
     true
 }
 
-/// PostLayout sees this frame's retained rows, indices and logical geometry.
+/// AfterLayout sees this frame's retained rows, indices and logical geometry.
 pub fn update(
     gui: GuiQuery,
     lists: Query<(&Carousel, &GuiListState, &GuiScrollState)>,

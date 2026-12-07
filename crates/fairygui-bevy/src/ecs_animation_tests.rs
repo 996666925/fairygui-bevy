@@ -110,8 +110,8 @@ pub(super) fn assert_painted_frame(app: &App, entity: Entity) {
 fn initial_and_post_layout_animation_methods_apply_in_the_same_sync() {
     let (mut app, owner, handle, asset) = fixture("movie", true);
     app.add_systems(
-        Update,
-        (|roots: Query<Entity, Added<GuiRootView>>, mut gui: GuiMut| {
+        crate::GuiSchedule::Initialize,
+        |roots: Query<Entity, Added<GuiRootView>>, mut gui: GuiMut| {
             for owner in &roots {
                 let mut object = gui.get_mut(owner).unwrap();
                 object.set_animation_playing(false);
@@ -125,8 +125,7 @@ fn initial_and_post_layout_animation_methods_apply_in_the_same_sync() {
                     end_at: 2,
                 });
             }
-        })
-        .in_set(GuiSystems::Initialize),
+        },
     );
     for _ in 0..4 {
         app.update();
@@ -183,7 +182,7 @@ fn initial_and_post_layout_animation_methods_apply_in_the_same_sync() {
         target.0 = Entity::PLACEHOLDER;
     }
     app.insert_resource(Target(owner))
-        .add_systems(Update, edit.in_set(GuiSystems::PostLayout));
+        .add_systems(crate::GuiSchedule::AfterLayout, edit);
     app.update();
     assert_eq!(state(&mut app, owner).frame(), 2);
     assert_painted_frame(&app, entity);

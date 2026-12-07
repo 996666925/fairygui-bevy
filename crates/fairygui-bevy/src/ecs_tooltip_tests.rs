@@ -479,10 +479,7 @@ fn post_layout_tooltip_calls_show_before_the_same_frames_projection() {
         }
     }
     let (mut app, _, _) = fixture(true);
-    app.add_systems(
-        Update,
-        show_in_post_layout.in_set(crate::GuiSystems::PostLayout),
-    );
+    app.add_systems(crate::GuiSchedule::AfterLayout, show_in_post_layout);
     app.update();
     assert!(app.world().resource::<GuiTooltipState>().is_showing());
     assert_eq!(at(&app), Vec2::new(42., 56.));
@@ -700,7 +697,7 @@ fn post_layout_custom_tooltip_waits_for_the_owners_current_template() {
     app.update();
     let old = app.world().get::<GuiRootView>(owner).unwrap().0;
     app.insert_resource(Target(owner))
-        .add_systems(Update, replace.in_set(crate::GuiSystems::PostLayout));
+        .add_systems(crate::GuiSchedule::AfterLayout, replace);
     app.update();
     assert!(!app.world().resource::<GuiTooltipState>().is_showing());
     assert!(app.world().resource::<GuiTooltipState>().is_requested());
@@ -766,7 +763,7 @@ fn post_layout_custom_tooltip_after_reinsertion_uses_only_the_new_instance() {
             window,
             done: false,
         })
-        .add_systems(Update, reinsert.in_set(crate::GuiSystems::PostLayout));
+        .add_systems(crate::GuiSchedule::AfterLayout, reinsert);
         app.update();
         let state = app.world().resource::<GuiTooltipState>();
         assert!(

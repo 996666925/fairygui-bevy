@@ -111,18 +111,17 @@ fn initial_fractional_properties_and_tweens_are_ready_for_the_first_layout() {
     }
     let (mut app, owner, handle) = fixture(false);
     app.init_resource::<Initial>()
-        .add_systems(Update, inspect.in_set(GuiSystems::PostLayout));
+        .add_systems(crate::GuiSchedule::AfterLayout, inspect);
     app.world_mut()
         .entity_mut(owner)
         .insert(GuiProgressState::new(0., 1., 0.25));
     app.add_systems(
-        Update,
-        (|roots: Query<Entity, Added<GuiRootView>>, mut gui: GuiMut| {
+        crate::GuiSchedule::Initialize,
+        |roots: Query<Entity, Added<GuiRootView>>, mut gui: GuiMut| {
             for owner in &roots {
                 gui.get_mut(owner).unwrap().tween_progress(0.75, 0.2);
             }
-        })
-        .in_set(GuiSystems::Initialize),
+        },
     );
     for _ in 0..4 {
         app.update();

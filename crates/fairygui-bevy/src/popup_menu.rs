@@ -11,7 +11,7 @@ pub struct PopupMenuTemplates<'a> {
     pub separator: Option<&'a str>,
 }
 
-/// A delayed menu activation, published after closing, before `GuiSystems::Respond`.
+/// A delayed menu activation, published after closing, before `Update`.
 /// Observe this target-only event on the clicked row entity, or read its Message.
 /// List item observers receive the immediate click before this delayed action.
 #[derive(EntityEvent, Message, Debug, Clone)]

@@ -15,8 +15,8 @@ fn fixture() -> (App, Entity) {
     .init_resource::<ButtonInput<MouseButton>>()
     .init_resource::<Assets<Font>>()
     .add_message::<bevy::input::mouse::MouseWheel>()
-    .add_systems(Update, bind.in_set(GuiSystems::Initialize))
-    .add_systems(Update, follow_bottom.in_set(GuiSystems::PostLayout));
+    .add_systems(GuiSchedule::Initialize, bind)
+    .add_systems(GuiSchedule::AfterLayout, follow_bottom);
     let font = app
         .world_mut()
         .resource_mut::<Assets<Font>>()

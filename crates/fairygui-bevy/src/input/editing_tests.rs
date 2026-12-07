@@ -59,24 +59,14 @@ fn fixture() -> (App, GObjectId, Entity, Entity) {
     runtime.store_mut().set_object_font(owner, None);
     runtime.store_mut().set_object_single_line(owner, true);
     app.insert_non_send(runtime)
-        .configure_sets(
-            Update,
-            (
-                crate::GuiSystems::Input,
-                crate::GuiSystems::Publish,
-                crate::GuiSystems::Respond,
-                crate::GuiSystems::Sync,
-            )
-                .chain(),
-        )
         .add_systems(
-            Update,
+            crate::GuiInputSchedule,
             (runtime::emit_gui_events, runtime::emit_text_input_messages)
                 .chain()
                 .in_set(crate::GuiSystems::Publish),
         )
         .add_systems(
-            Update,
+            crate::GuiUpdateSchedule,
             (
                 runtime::spawn_pending_roots,
                 runtime::spawn_pending_objects,
@@ -618,13 +608,13 @@ fn direct_input_resolves_compound_views_and_preserves_other_bevy_focus() {
     app.update();
     assert_eq!(app.world().resource::<InputFocus>().get(), Some(other));
 
-    // External focus can move in Respond, before Sync has ended the old GUI
+    // External focus can move in Update, before Sync has ended the old GUI
     // session. Blur must inspect current Bevy focus instead of the old session.
     focus(&mut app, view);
     app.update();
     events(&mut app);
     app.insert_resource(ExternalFocus(other));
-    app.add_systems(Update, hand_off_focus.in_set(crate::GuiSystems::Respond));
+    app.add_systems(Update, hand_off_focus);
     app.update();
     assert_eq!(app.world().resource::<InputFocus>().get(), Some(other));
     assert_eq!(
@@ -1532,7 +1522,7 @@ fn direct_selection_rejects_old_picking_drag_edits_without_changing_other_bevy_e
         .store_mut()
         .set_object_text(owner, "abcdef");
     with_input(&mut app, |input| assert!(input.set_caret_position(view, 0)));
-    // The widget's generic autoscroll runs after Respond and can still see its
+    // The widget's generic autoscroll runs after Update and can still see its
     // old picking drag. These are the exact two edits it produces outside bounds.
     app.world_mut()
         .get_mut::<EditableText>(view)

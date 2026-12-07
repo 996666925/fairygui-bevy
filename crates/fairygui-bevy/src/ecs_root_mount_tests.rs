@@ -91,7 +91,7 @@ fn pending_parent_keeps_a_ready_child_off_stage_then_mounts_before_its_first_ini
     }
     let (mut app, ready, pending) = fixture();
     app.init_resource::<Initial>()
-        .add_systems(Update, inspect.in_set(GuiSystems::Initialize));
+        .add_systems(crate::GuiSchedule::Initialize, inspect);
     let parent = app
         .world_mut()
         .spawn(FairyGuiRoot::new(pending.clone(), "Main").with_position(Vec2::new(50., 40.)))

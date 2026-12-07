@@ -23,7 +23,7 @@ pub(super) fn install(app: &mut App) {
     app.init_resource::<State>()
         .init_resource::<Seen>()
         .add_systems(PreUpdate, inject.after(InputSystems))
-        .add_systems(Update, drive.after(GuiSystems::Sync));
+        .add_systems(GuiSchedule::AfterSync, drive);
 }
 fn inject(
     mut state: ResMut<State>,

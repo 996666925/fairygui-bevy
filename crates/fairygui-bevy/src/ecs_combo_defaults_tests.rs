@@ -8,14 +8,13 @@ fn global_combo_defaults_apply_before_initialize_and_preserve_existing_edits() {
     #[derive(Resource, Default)]
     struct Seen(Vec<i32>);
     app.init_resource::<Seen>().add_systems(
-        Update,
-        (|gui: GuiQuery, roots: Query<Entity, Added<GuiRootView>>, mut seen: ResMut<Seen>| {
+        crate::GuiSchedule::Initialize,
+        |gui: GuiQuery, roots: Query<Entity, Added<GuiRootView>>, mut seen: ResMut<Seen>| {
             for root in &roots {
                 seen.0
                     .push(gui.combo_box(root).unwrap().visible_item_count());
             }
-        })
-        .in_set(GuiSystems::Initialize),
+        },
     );
     app.world_mut()
         .resource_mut::<GuiConfig>()

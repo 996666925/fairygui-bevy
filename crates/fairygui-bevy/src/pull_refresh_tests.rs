@@ -246,25 +246,19 @@ fn advance(mut gui: NonSendMut<GuiRuntime>) {
 #[test]
 fn pull_down_message_is_target_only_and_response_lock_precedes_first_release_tick() {
     let (mut app, _, list, _) = fixture();
+    crate::schedule::install(&mut app);
     app.init_resource::<Responses>()
         .add_message::<GuiPullDownRelease>()
         .add_message::<GuiPullUpRelease>()
-        .configure_sets(
-            Update,
-            (
-                crate::GuiSystems::Publish,
-                crate::GuiSystems::Respond,
-                crate::GuiSystems::Advance,
-                crate::GuiSystems::Sync,
-            )
-                .chain(),
-        )
         .add_systems(
-            Update,
+            crate::GuiInputSchedule,
             emit_pull_release_messages.in_set(crate::GuiSystems::Publish),
         )
-        .add_systems(Update, respond.in_set(crate::GuiSystems::Respond))
-        .add_systems(Update, advance.in_set(crate::GuiSystems::Advance));
+        .add_systems(Update, respond)
+        .add_systems(
+            crate::GuiUpdateSchedule,
+            advance.in_set(crate::GuiSystems::Advance),
+        );
     {
         let mut gui = app.world_mut().non_send_mut::<GuiRuntime>();
         gui.store_mut().begin_scroll_drag(list);

@@ -317,23 +317,21 @@ fn initialize_and_post_layout_name_edits_are_visible_before_the_same_frame_finis
     struct Rename;
     let mut app = app();
     app.add_systems(
-        Update,
-        (|mut names: Query<&mut GuiName, (With<Rename>, Added<GuiRootView>)>| {
+        crate::GuiSchedule::Initialize,
+        |mut names: Query<&mut GuiName, (With<Rename>, Added<GuiRootView>)>| {
             for mut name in &mut names {
                 name.set("initialized");
             }
-        })
-        .in_set(GuiSystems::Initialize),
+        },
     );
     app.add_systems(
-        Update,
-        (|gui: GuiQuery, mut names: Query<(&GuiRootView, &mut GuiName), With<Rename>>| {
+        crate::GuiSchedule::AfterLayout,
+        |gui: GuiQuery, mut names: Query<(&GuiRootView, &mut GuiName), With<Rename>>| {
             for (view, mut name) in &mut names {
                 assert_eq!(gui.name(view.0), Some("initialized"));
                 name.set("post layout");
             }
-        })
-        .in_set(GuiSystems::PostLayout),
+        },
     );
     let owner = app
         .world_mut()

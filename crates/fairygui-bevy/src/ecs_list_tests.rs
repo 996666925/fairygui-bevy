@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
-    FairyGuiPlugin, FairyGuiRoot, FuiAsset, GuiQuery, GuiRootInstance, GuiSystems, GuiText,
-    GuiTransform, GuiWorldExt,
+    FairyGuiPlugin, FairyGuiRoot, FuiAsset, GuiQuery, GuiRootInstance, GuiText, GuiTransform,
+    GuiWorldExt,
 };
 use fairygui_core::package::{FuiPackage, ObjectType};
 
@@ -184,19 +184,15 @@ fn resize_to_fit_from_a_system_projects_list_and_pane_geometry_in_the_same_frame
             ));
         }));
     app.update();
-    app.add_systems(
-        Update,
-        (move |mut gui: GuiMut, mut done: Local<bool>| {
-            if !*done {
-                let mut list = gui.get_mut(view).unwrap();
-                assert_eq!(list.max_list_item_width(), Some(140.));
-                assert!(list.resize_list_to_fit(Some(2), 0.));
-                assert!(!list.resize_list_to_fit(Some(2), 0.));
-                *done = true;
-            }
-        })
-        .in_set(GuiSystems::Respond),
-    );
+    app.add_systems(Update, move |mut gui: GuiMut, mut done: Local<bool>| {
+        if !*done {
+            let mut list = gui.get_mut(view).unwrap();
+            assert_eq!(list.max_list_item_width(), Some(140.));
+            assert!(list.resize_list_to_fit(Some(2), 0.));
+            assert!(!list.resize_list_to_fit(Some(2), 0.));
+            *done = true;
+        }
+    });
     app.update();
     assert_eq!(app.world().get::<GuiTransform>(view).unwrap().size.y, 52.);
     assert_eq!(
@@ -243,20 +239,16 @@ fn ecs_arrow_navigation_reveals_offscreen_selection_without_click_events() {
         .non_send_mut::<GuiRuntime>()
         .drain_events()
         .for_each(drop);
-    app.add_systems(
-        Update,
-        (move |mut gui: GuiMut, mut done: Local<bool>| {
-            if !*done {
-                assert!(
-                    gui.get_mut(view)
-                        .unwrap()
-                        .navigate_list(ListNavigationDirection::Down)
-                );
-                *done = true;
-            }
-        })
-        .in_set(GuiSystems::Respond),
-    );
+    app.add_systems(Update, move |mut gui: GuiMut, mut done: Local<bool>| {
+        if !*done {
+            assert!(
+                gui.get_mut(view)
+                    .unwrap()
+                    .navigate_list(ListNavigationDirection::Down)
+            );
+            *done = true;
+        }
+    });
     app.update();
     assert_eq!(app.world().get::<GuiListSelection>(view).unwrap().0, [901]);
     {
@@ -962,7 +954,7 @@ fn post_layout_scroll_materializes_and_projects_the_destination_rows_in_the_same
     );
     app.world_mut().entity_mut(view).insert(config(1000));
     app.insert_resource(Scroll(view))
-        .add_systems(Update, scroll.in_set(GuiSystems::PostLayout));
+        .add_systems(crate::GuiSchedule::AfterLayout, scroll);
     app.update();
     let scroll = app.world().get::<crate::GuiScrollState>(view).unwrap();
     assert_eq!(scroll.position().y, scroll.max_position().y);
@@ -1244,7 +1236,7 @@ fn ecs_post_layout_sees_rebound_rows_and_projects_commands_in_the_same_frame() {
         "mailList",
     );
     app.init_resource::<Seen>()
-        .add_systems(Update, decorate.in_set(GuiSystems::PostLayout));
+        .add_systems(crate::GuiSchedule::AfterLayout, decorate);
     app.world_mut()
         .entity_mut(view)
         .insert((Carousel, config(1000)));

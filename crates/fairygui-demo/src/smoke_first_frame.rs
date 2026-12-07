@@ -63,7 +63,7 @@ fn inspect(
                 for (index, &row) in content.items().iter().enumerate() {
                     let mail = mail_items
                         .get(row)
-                        .expect("extension bound before first PostLayout");
+                        .expect("extension bound before first AfterLayout");
                     assert_eq!(mail.entity, row);
                     assert_eq!(gui.text(mail.time), Some("5 Nov 2015 16:24:33"));
                     assert_eq!(gui.text(row), Some("Mail title here"));

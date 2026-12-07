@@ -580,12 +580,8 @@ fn native_bitmap_link_areas_publish_once_and_reject_adjacent_equal_urls_and_stal
     app.init_resource::<ButtonInput<MouseButton>>()
         .add_message::<bevy::input::mouse::MouseWheel>()
         .add_message::<GuiLink>()
-        .configure_sets(
-            Update,
-            (crate::GuiSystems::Input, crate::GuiSystems::Publish).chain(),
-        )
         .add_systems(
-            Update,
+            crate::GuiInputSchedule,
             emit_link_messages.in_set(crate::GuiSystems::Publish),
         );
     crate::input::register(&mut app);

@@ -278,16 +278,15 @@ fn freshly_materialized_loaders_sync_in_initialize_and_reject_obsolete_or_static
     app.insert_resource(Source(source))
         .init_resource::<Synced>();
     app.add_systems(
-        Update,
-        (|roots: Query<Entity, (With<NewLoader>, Added<GuiRootView>)>,
-          source: Res<Source>,
-          mut synced: ResMut<Synced>,
-          mut movies: GuiAnimations| {
+        crate::GuiSchedule::Initialize,
+        |roots: Query<Entity, (With<NewLoader>, Added<GuiRootView>)>,
+         source: Res<Source>,
+         mut synced: ResMut<Synced>,
+         mut movies: GuiAnimations| {
             for owner in &roots {
                 synced.0 = movies.sync_status(owner, source.0);
             }
-        })
-        .in_set(GuiSystems::Initialize),
+        },
     );
     let url = format!("ui://{}hixt1v", asset.package.id());
     app.world_mut()

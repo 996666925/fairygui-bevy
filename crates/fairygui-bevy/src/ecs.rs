@@ -146,7 +146,7 @@ impl GuiTransitions {
 }
 
 /// Rendered root entity belonging to a [`crate::FairyGuiRoot`] owner.
-/// Available after `GuiSystems::Sync`; removed when the root is replaced.
+/// Available after `GuiSchedule::AfterSync`; removed when the root is replaced.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GuiRootView(pub Entity);
 
@@ -242,7 +242,7 @@ impl GuiScrollState {
 
 /// Controller pages in package order. Edit selection through `get_mut`; page
 /// metadata and the previous native index are refreshed by the runtime.
-/// Updates before input events publish, before PostLayout, and after Sync.
+/// Updates before input events publish, before AfterLayout, and after Sync.
 #[derive(Component, Debug, Clone, PartialEq, Eq)]
 pub struct GuiControllers(Vec<GuiControllerState>);
 
@@ -435,7 +435,7 @@ impl GuiDisplay {
     }
 }
 
-/// Writable FairyGUI geometry, refreshed after `GuiSystems::Sync`.
+/// Writable FairyGUI geometry, refreshed after `GuiSchedule::AfterSync`.
 ///
 /// Position is relative to the logical parent, in logical pixels, and size is
 /// unscaled. Rotation and skew use degrees. These are model values, before
@@ -611,10 +611,10 @@ pub(crate) fn removal_status<T: Component>(
 /// Read FairyGUI identities and find control entities using only ECS queries.
 ///
 /// Every method accepts either a root owner or a control view entity. Hierarchy
-/// and geometry in `GuiSystems::Respond` read the preceding Sync snapshot.
+/// and geometry in `Update` read the preceding Sync snapshot.
 /// Text, display, scroll and transition state also refresh before input events
 /// publish.
-/// Systems after `GuiSystems::Sync` can bind controls created this frame.
+/// Use `GuiSchedule::Initialize` to bind controls before their first layout.
 #[derive(SystemParam, Debug)]
 pub struct GuiQuery<'w, 's> {
     mounts: Query<'w, 's, &'static crate::GuiRootMountState>,
@@ -938,7 +938,7 @@ impl GuiQuery<'_, '_> {
 
     /// Native inclusive-edge geometry test for a direct logical child. Owners
     /// resolve to views; missing/non-component/unrelated targets return None.
-    /// Like hierarchy/geometry snapshots, refreshes before PostLayout and at Sync end.
+    /// Like hierarchy/geometry snapshots, refreshes before AfterLayout and at Sync end.
     pub fn is_child_in_view(&self, parent: Entity, child: Entity) -> Option<bool> {
         let parent = self.view(parent)?;
         let child = self.view(child)?;

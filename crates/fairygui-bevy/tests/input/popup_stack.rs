@@ -11,11 +11,7 @@ fn menu_row_release_keeps_immediate_click_and_publishes_delayed_action_with_orig
         .entity_mut(combo_entity)
         .insert(Hovered(false));
     app.add_message::<GuiMenuAction>()
-        .configure_sets(Update, (GuiSystems::Input, GuiSystems::Publish).chain())
-        .add_systems(
-            Update,
-            fairygui_bevy::runtime::emit_menu_actions.in_set(GuiSystems::Publish),
-        );
+        .add_systems(Update, fairygui_bevy::runtime::emit_menu_actions);
     let package = fairygui_core::package::FuiPackage::parse(
         "Basics",
         include_bytes!("../../../fairygui-core/tests/fixtures/Basics.fui"),

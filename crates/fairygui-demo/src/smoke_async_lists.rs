@@ -16,7 +16,7 @@ struct State {
 pub(super) fn install(app: &mut App) {
     app.init_resource::<State>()
         .add_systems(PreUpdate, drive)
-        .add_systems(Update, initialize.in_set(GuiSystems::Initialize));
+        .add_systems(GuiSchedule::Initialize, initialize);
 }
 
 fn initialize(

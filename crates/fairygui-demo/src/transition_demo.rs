@@ -30,8 +30,7 @@ pub(super) fn install(app: &mut App) {
             advance::<PathDemoT0Label>,
             advance_number,
         )
-            .chain()
-            .in_set(GuiSystems::Respond),
+            .chain(),
     );
 }
 

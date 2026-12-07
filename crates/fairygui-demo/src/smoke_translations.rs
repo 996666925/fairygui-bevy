@@ -17,7 +17,7 @@ pub(super) fn install(app: &mut App) {
                 state.asset = Some(assets.load("ui/Basics.fui"));
             },
         )
-        .add_systems(Update, drive.after(GuiSystems::Sync));
+        .add_systems(GuiSchedule::AfterSync, drive);
 }
 fn table(package: &fairygui_core::FuiPackage, second: bool) -> TranslationTable {
     let item = package

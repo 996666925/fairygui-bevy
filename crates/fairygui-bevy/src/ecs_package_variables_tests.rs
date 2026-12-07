@@ -75,8 +75,8 @@ fn late_assets_read_variables_before_initialize_and_publish_initial_gear_geometr
             .position()
     };
     app.init_resource::<Seen>().add_systems(
-        Update,
-        (move |gui: GuiQuery, roots: Query<Entity, Added<GuiRootView>>, mut seen: ResMut<Seen>| {
+        crate::GuiSchedule::Initialize,
+        move |gui: GuiQuery, roots: Query<Entity, Added<GuiRootView>>, mut seen: ResMut<Seen>| {
             for root in &roots {
                 assert_eq!(gui.controller(root, "c1").unwrap().selected_index, 1);
                 assert_eq!(gui.controller(root, "c1").unwrap().previous_index(), -1);
@@ -88,8 +88,7 @@ fn late_assets_read_variables_before_initialize_and_publish_initial_gear_geometr
                 );
                 seen.0 = true;
             }
-        })
-        .in_set(GuiSystems::Initialize),
+        },
     );
     app.update();
     assert!(!app.world().resource::<Seen>().0);

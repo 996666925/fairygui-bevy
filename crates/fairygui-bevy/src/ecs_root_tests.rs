@@ -155,7 +155,7 @@ fn window_sized_root_uses_latest_logical_size_before_initialize_and_retains_view
     }
     let (mut app, asset) = app();
     app.init_resource::<Initial>()
-        .add_systems(Update, inspect.in_set(crate::GuiSystems::Initialize));
+        .add_systems(crate::GuiSchedule::Initialize, inspect);
     let window = app
         .world_mut()
         .spawn((
@@ -303,7 +303,7 @@ fn root_geometry_builders_wait_for_assets_apply_before_initialize_and_edit_witho
     }
     let (mut app, asset) = app();
     app.init_resource::<Initial>()
-        .add_systems(Update, inspect.in_set(crate::GuiSystems::Initialize));
+        .add_systems(crate::GuiSchedule::Initialize, inspect);
     let owner = app
         .world_mut()
         .spawn(
@@ -874,7 +874,7 @@ fn ecs_roots_capture_global_font_before_their_first_views_are_spawned() {
     let (mut app, asset) = app();
     load(&mut app, &asset);
     app.init_resource::<InitialFonts>()
-        .add_systems(Update, capture.in_set(crate::GuiSystems::Initialize));
+        .add_systems(crate::GuiSchedule::Initialize, capture);
     let first = app.world().resource::<Assets<Font>>().reserve_handle();
     let second = app.world().resource::<Assets<Font>>().reserve_handle();
     for font in [Some(first), Some(second), None] {

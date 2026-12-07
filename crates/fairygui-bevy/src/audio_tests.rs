@@ -148,14 +148,13 @@ fn ecs_defaults_are_visible_at_initialize_and_changes_only_affect_new_buttons() 
     #[derive(Resource, Default)]
     struct Seen(Vec<(Entity, Option<String>)>);
     app.init_resource::<Seen>().add_systems(
-        Update,
-        (|gui: GuiQuery, roots: Query<Entity, Added<GuiRootView>>, mut seen: ResMut<Seen>| {
+        crate::GuiSchedule::Initialize,
+        |gui: GuiQuery, roots: Query<Entity, Added<GuiRootView>>, mut seen: ResMut<Seen>| {
             for root in &roots {
                 seen.0
                     .push((root, gui.button_settings(root).unwrap().sound.clone()));
             }
-        })
-        .in_set(GuiSystems::Initialize),
+        },
     );
     app.world_mut().resource_mut::<GuiConfig>().button.sound = Some("audio/global.wav".into());
     let first = app

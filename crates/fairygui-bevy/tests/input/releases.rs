@@ -132,10 +132,9 @@ fn drag_end(mut event: On<GuiMouseDragEnd>, mut seen: ResMut<Seen>) {
 #[test]
 fn drag_end_keeps_press_time_recipients_and_release_hit_metadata_after_reparenting() {
     let mut f = fixture();
-    f.app.init_resource::<Seen>().add_systems(
-        Update,
-        fairygui_bevy::runtime::emit_gui_events.after(GuiSystems::Input),
-    );
+    f.app
+        .init_resource::<Seen>()
+        .add_systems(Update, fairygui_bevy::runtime::emit_gui_events);
     for index in [3, 1, 0] {
         f.app
             .world_mut()
@@ -187,10 +186,9 @@ fn drag_end_keeps_press_time_recipients_and_release_hit_metadata_after_reparenti
 #[test]
 fn release_outside_gui_has_no_gui_target_and_still_notifies_pressed_controls() {
     let mut f = fixture();
-    f.app.init_resource::<Seen>().add_systems(
-        Update,
-        fairygui_bevy::runtime::emit_gui_events.after(GuiSystems::Input),
-    );
+    f.app
+        .init_resource::<Seen>()
+        .add_systems(Update, fairygui_bevy::runtime::emit_gui_events);
     for index in [3, 1, 0] {
         f.app.world_mut().entity_mut(f.views[index]).observe(
             |event: On<GuiMouseUp>, mut seen: ResMut<Seen>| {

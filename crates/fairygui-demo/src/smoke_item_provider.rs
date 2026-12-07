@@ -81,7 +81,7 @@ fn message(index: usize) -> String {
 pub(super) fn install(app: &mut App) {
     app.init_resource::<State>()
         .init_resource::<Events>()
-        .add_systems(Update, bind.in_set(GuiSystems::Initialize))
+        .add_systems(GuiSchedule::Initialize, bind)
         .add_systems(
             PreUpdate,
             drive

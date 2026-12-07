@@ -135,10 +135,9 @@ struct Seen(Vec<(Entity, Option<Entity>)>);
 fn dragging_outside_gui_retains_capture_and_notifies_old_recipients_with_no_hit() {
     for contact in 0..3 {
         let mut f = fixture();
-        f.app.init_resource::<Seen>().add_systems(
-            Update,
-            fairygui_bevy::runtime::emit_gui_events.after(GuiSystems::Input),
-        );
+        f.app
+            .init_resource::<Seen>()
+            .add_systems(Update, fairygui_bevy::runtime::emit_gui_events);
         for i in [3, 1, 0] {
             f.app.world_mut().entity_mut(f.views[i]).observe(
                 |event: On<GuiMouseDrag>, mut seen: ResMut<Seen>| {

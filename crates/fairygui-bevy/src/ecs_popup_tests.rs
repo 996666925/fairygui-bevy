@@ -1,6 +1,6 @@
 use super::*;
 use crate::GuiWorldExt as _;
-use crate::{FairyGuiPlugin, GuiQuery, GuiRootView, GuiSystems};
+use crate::{FairyGuiPlugin, GuiQuery, GuiRootView};
 use bevy::ecs::system::SystemState;
 use fairygui_core::package::FuiPackage;
 
@@ -325,8 +325,7 @@ fn ecs_popup_menu_resolves_the_source_package_and_reuses_checked_rows_until_disp
             assert!(popups.reopen_menu(Vec2::new(90., 100.)));
         }
     }
-    app.init_resource::<Received>()
-        .add_systems(Update, receive.in_set(GuiSystems::Respond));
+    app.init_resource::<Received>().add_systems(Update, receive);
     app.update();
     assert!(app.world().resource::<Received>().0);
     assert_eq!(
@@ -571,7 +570,7 @@ fn post_layout_menu_calls_materialize_and_project_in_the_same_frame() {
         .spawn(FairyGuiRoot::new(asset, "Demo_Popup"))
         .id();
     app.insert_resource(Source(owner))
-        .add_systems(Update, open.in_set(GuiSystems::PostLayout));
+        .add_systems(crate::GuiSchedule::AfterLayout, open);
     app.update();
     let menu = app.world().resource::<GuiPopupState>().menu().unwrap();
     let node = app.world().get::<Node>(menu).unwrap();

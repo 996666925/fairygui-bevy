@@ -18,7 +18,7 @@ fn delayed_owner_properties_and_timeline_metadata_are_available_at_initialize() 
     }
     let (mut app, owner, handle, asset) = fixture("movie", true);
     app.init_resource::<Seen>()
-        .add_systems(Update, inspect.in_set(GuiSystems::Initialize));
+        .add_systems(crate::GuiSchedule::Initialize, inspect);
     app.world_mut()
         .entity_mut(owner)
         .insert(GuiAnimationState::new(false, 3, 2.));
@@ -84,7 +84,7 @@ fn respond_play_seek_speed_and_pause_apply_before_this_frames_clock_and_do_not_r
     });
     app.update();
     app.insert_resource(Edit { entity, step: 0 })
-        .add_systems(Update, edit.in_set(GuiSystems::Respond));
+        .add_systems(Update, edit);
     app.update();
     assert_eq!(
         state(&mut app, owner).frame,
@@ -320,7 +320,7 @@ fn post_layout_edits_update_the_current_image_without_advancing_the_clock_twice(
     let (mut app, owner, _, _) = fixture("movie", false);
     let entity = view(&app, owner);
     app.insert_resource(Target(Some(entity)))
-        .add_systems(Update, edit.in_set(GuiSystems::PostLayout));
+        .add_systems(crate::GuiSchedule::AfterLayout, edit);
     app.update();
     let current = state(&mut app, owner);
     assert_eq!((current.frame, current.time_scale), (2, 5.));

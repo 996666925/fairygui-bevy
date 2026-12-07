@@ -28,7 +28,7 @@ struct State {
 pub(super) fn install(app: &mut App) {
     app.init_resource::<State>()
         .add_observer(keep_editing)
-        .add_systems(Update, check_direct_input.in_set(GuiSystems::Respond))
+        .add_systems(Update, check_direct_input)
         .add_systems(
             PreUpdate,
             drive

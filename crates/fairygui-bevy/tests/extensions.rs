@@ -76,7 +76,7 @@ fn rows(app: &App, list: Entity) -> Vec<Entity> {
 fn extensions_are_ready_for_initialize_and_post_layout_keep_bound_children_on_pool_reuse_and_dispose()
  {
     let mut app = app();
-    app.add_systems(Update, configure.in_set(GuiSystems::Initialize));
+    app.add_systems(crate::GuiSchedule::Initialize, configure);
     let handle = asset(&mut app);
     let owner = app
         .world_mut()

@@ -55,8 +55,7 @@ fn fixture(url: &str) -> (App, GObjectId, FuiPackage) {
             sync_appearance,
             sync_stage_hierarchy,
         )
-            .chain()
-            .in_set(crate::GuiSystems::Sync),
+            .chain(),
     );
     (app, loader, package)
 }
@@ -318,10 +317,6 @@ fn nested_loader_contents_build_in_the_same_frame_and_clicks_reach_loaded_button
     app.init_resource::<ButtonInput<MouseButton>>()
         .add_message::<MouseWheel>();
     crate::input::register(&mut app);
-    app.configure_sets(
-        Update,
-        crate::GuiSystems::Input.before(crate::GuiSystems::Sync),
-    );
     let mut window = Window {
         focused: true,
         ..Default::default()

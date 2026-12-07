@@ -77,7 +77,7 @@ fn delayed_initial_pages_apply_before_initialize_and_publish_exported_metadata()
     }
     let (mut app, owner, asset) = fixture("Demo_Controller", false);
     app.init_resource::<Seen>()
-        .add_systems(Update, inspect.in_set(GuiSystems::Initialize));
+        .add_systems(crate::GuiSchedule::Initialize, inspect);
     app.world_mut()
         .entity_mut(owner)
         .insert(GuiControllers::new([("c1", 1), ("c2", 1), ("missing", 5)]));
@@ -292,8 +292,8 @@ fn initialize_and_post_layout_writes_reach_gears_in_the_same_frame() {
         }
     }
     let (mut app, owner, asset) = fixture("Demo_Controller", false);
-    app.add_systems(Update, initialize.in_set(GuiSystems::Initialize))
-        .add_systems(Update, after_layout.in_set(GuiSystems::PostLayout));
+    app.add_systems(crate::GuiSchedule::Initialize, initialize)
+        .add_systems(crate::GuiSchedule::AfterLayout, after_layout);
     load(&mut app, &asset, "Basics");
     app.update();
     let view = app.world().get::<GuiRootView>(owner).unwrap().0;

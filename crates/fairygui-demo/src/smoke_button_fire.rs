@@ -20,8 +20,7 @@ impl State {
 }
 
 pub(super) fn install(app: &mut App) {
-    app.init_resource::<State>()
-        .add_systems(Update, execute.in_set(GuiSystems::Respond));
+    app.init_resource::<State>().add_systems(Update, execute);
 }
 
 fn execute(mut state: ResMut<State>, mut gui: GuiMut) {

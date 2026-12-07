@@ -253,10 +253,8 @@ fn registered_bar_track_and_arrows_scroll_without_row_events_or_selection() {
             .list_item_count(list),
         0
     );
-    app.add_message::<GuiListItemClick>().add_systems(
-        Update,
-        fairygui_bevy::runtime::emit_list_item_messages.after(GuiSystems::Input),
-    );
+    app.add_message::<GuiListItemClick>()
+        .add_systems(Update, fairygui_bevy::runtime::emit_list_item_messages);
     for &part in &parts {
         // Each synthetic part represents an explicit rectangular hit surface.
         app.world_mut()
@@ -431,10 +429,8 @@ fn registered_bar_track_and_arrows_scroll_without_row_events_or_selection() {
 #[test]
 fn actual_pointer_router_applies_modifiers_and_emits_one_targeted_item_message_after_selection() {
     let (mut app, list, rows, entities) = fixture();
-    app.add_message::<GuiListItemClick>().add_systems(
-        Update,
-        fairygui_bevy::runtime::emit_list_item_messages.after(GuiSystems::Input),
-    );
+    app.add_message::<GuiListItemClick>()
+        .add_systems(Update, fairygui_bevy::runtime::emit_list_item_messages);
     for (index, shift, ctrl, expected) in [
         (1, false, false, vec![1]),
         (4, false, true, vec![1, 4]),

@@ -322,7 +322,7 @@ impl GuiRuntime {
     }
 }
 
-/// Run after item observers and their ECS edits, before application Respond.
+/// Run after item observers and their ECS edits, before application Update.
 pub(crate) fn commit_combo_clicks(world: &mut World) {
     if world.non_send::<GuiRuntime>().combo_clicks.is_empty() {
         return;

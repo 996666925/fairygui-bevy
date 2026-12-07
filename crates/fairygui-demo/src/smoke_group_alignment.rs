@@ -25,10 +25,7 @@ struct State {
 pub(super) fn install(app: &mut App) {
     app.init_resource::<State>()
         .add_systems(PreUpdate, drive)
-        .add_systems(
-            Update,
-            check_related_loader_contents.in_set(GuiSystems::PostLayout),
-        );
+        .add_systems(GuiSchedule::AfterLayout, check_related_loader_contents);
 }
 
 #[allow(clippy::too_many_arguments)]

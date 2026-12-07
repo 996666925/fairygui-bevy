@@ -76,7 +76,7 @@ fn delayed_image_flip_sets_native_scale_before_initialize_and_never_double_flips
     }
     let (mut app, owner, asset) = fixture(false);
     app.init_resource::<Seen>()
-        .add_systems(Update, inspect.in_set(GuiSystems::Initialize));
+        .add_systems(crate::GuiSchedule::Initialize, inspect);
     for _ in 0..3 {
         app.update();
     }

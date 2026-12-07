@@ -218,7 +218,7 @@ fn pending_scroll_settings_apply_before_initialize_and_project_only_on_scroll_pa
     };
     app.world_mut().entity_mut(owner).insert(settings.clone());
     app.init_resource::<Seen>()
-        .add_systems(Update, inspect.in_set(GuiSystems::Initialize));
+        .add_systems(crate::GuiSchedule::Initialize, inspect);
     for _ in 0..3 {
         app.update();
     }

@@ -34,7 +34,7 @@ fn main() {
     ))
     .init_resource::<Clicks>()
     .add_systems(Startup, setup)
-    .add_systems(Update, bind.in_set(GuiSystems::Initialize));
+    .add_systems(GuiSchedule::Initialize, bind);
     if std::env::args().any(|arg| arg == "--smoke") {
         app.add_systems(PostUpdate, smoke.after(bevy::ui::UiSystems::Layout));
     }

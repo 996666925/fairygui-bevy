@@ -13,12 +13,8 @@ struct State {
     value: String,
 }
 pub(super) fn install(app: &mut App) {
-    app.init_resource::<State>().add_systems(
-        Update,
-        (replace_ecs_text, drive)
-            .chain()
-            .in_set(GuiSystems::Respond),
-    );
+    app.init_resource::<State>()
+        .add_systems(Update, (replace_ecs_text, drive).chain());
 }
 
 fn replace_ecs_text(state: Res<State>, mut texts: Query<&mut GuiText>) {

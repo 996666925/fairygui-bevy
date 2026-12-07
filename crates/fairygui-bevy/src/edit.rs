@@ -314,9 +314,9 @@ impl<'w, 's> GuiMut<'w, 's> {
     }
 
     /// Capture a custom notification's logical bubbling path now and publish it
-    /// as GuiCustomEvent at the next GuiSystems::Publish. Accepts ready views or
+    /// as GuiCustomEvent during the next input event dispatch. Accepts ready views or
     /// current root/window owners. Returns false for unavailable/stale entities;
-    /// no retry is queued. Dispatch from a Publish-stage observer publishes on
+    /// no retry is queued. Dispatch from an observer handling this dispatch publishes on
     /// the next frame.
     pub fn dispatch_custom(
         &mut self,
@@ -1128,7 +1128,7 @@ impl GuiObjectMut<'_> {
                     .add_list_selection_with_scroll(object, visible, scroll_to_view)
             })
     }
-    /// Lock a scroll header in logical pixels; zero releases it. Call in Respond
+    /// Lock a scroll header in logical pixels; zero releases it. Call in Update
     /// to set the boundary before the first release animation tick. Returns
     /// whether the lock changed; invalid sizes and non-scroll objects are ignored.
     pub fn lock_scroll_header(&mut self, size: f32) -> bool {

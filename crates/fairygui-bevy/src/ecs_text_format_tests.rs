@@ -70,7 +70,7 @@ fn owner_format_waits_for_assets_forwards_to_title_and_is_ready_at_initialize() 
     }
     let (mut app, owner, asset) = fixture("Button1", false);
     app.init_resource::<Seen>()
-        .add_systems(Update, inspect.in_set(GuiSystems::Initialize));
+        .add_systems(crate::GuiSchedule::Initialize, inspect);
     app.world_mut().entity_mut(owner).insert((
         GuiText::new("Hello"),
         GuiTextFormat {

@@ -132,7 +132,7 @@ fn entity_relation_edits_publish_in_the_same_frame_and_propagate_to_exported_chi
         target,
         step: 0,
     })
-    .add_systems(Update, edit.in_set(GuiSystems::Respond));
+    .add_systems(Update, edit);
     app.update();
     check(
         &mut app,

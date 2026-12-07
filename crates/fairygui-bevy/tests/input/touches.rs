@@ -742,10 +742,7 @@ fn touch_events_from_picking_are_published_to_entity_observers_in_the_same_frame
     let (mut app, window) = setup();
     app.add_plugins((PickingPlugin, InteractionPlugin))
         .init_resource::<Received>();
-    app.add_systems(
-        Update,
-        fairygui_bevy::runtime::emit_gui_events.after(GuiSystems::Input),
-    );
+    app.add_systems(Update, fairygui_bevy::runtime::emit_gui_events);
     let (entity, _) = target(&mut app, 1);
     app.world_mut()
         .entity_mut(entity)

@@ -119,7 +119,7 @@ fn render_properties_wait_for_assets_and_apply_to_the_first_view() {
     }
     let (mut app, owner, asset) = fixture("Demo_Button", false);
     app.init_resource::<Seen>()
-        .add_systems(Update, inspect.in_set(GuiSystems::Initialize));
+        .add_systems(crate::GuiSchedule::Initialize, inspect);
     app.world_mut().entity_mut(owner).insert(GuiRenderOrder {
         order: ChildrenRenderOrder::Descent,
         apex_index: 2,

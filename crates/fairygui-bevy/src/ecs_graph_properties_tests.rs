@@ -180,7 +180,7 @@ fn initialize_graph_configuration_preserves_native_nan_defaults_and_stable_geome
         }
     }
     let (mut app, owner, asset) = fixture(false);
-    app.add_systems(Update, initialize.in_set(GuiSystems::Initialize));
+    app.add_systems(crate::GuiSchedule::Initialize, initialize);
     app.update();
     load(&mut app, &asset);
     app.update();

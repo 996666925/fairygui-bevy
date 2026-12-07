@@ -316,7 +316,7 @@ fn queued_combo_setters_apply_before_initialize_without_rebuilding_and_keep_snap
     }
     let (mut app, owner, handle) = fixture(false);
     app.init_resource::<Initial>()
-        .add_systems(Update, inspect.in_set(GuiSystems::Initialize));
+        .add_systems(crate::GuiSchedule::Initialize, inspect);
     let mut settings = GuiComboBoxState::new(
         vec!["One".into(), "Two".into()],
         vec!["one".into(), "two".into()],

@@ -130,10 +130,10 @@ fn entity_group_edits_publish_membership_visibility_and_geometry_without_reparen
         done: false,
         verified: false,
     })
-    .add_systems(Update, switch_groups.in_set(GuiSystems::Respond))
+    .add_systems(Update, switch_groups)
     .add_systems(
-        Update,
-        verify_switch_before_projection.in_set(GuiSystems::PostLayout),
+        crate::GuiSchedule::AfterLayout,
+        verify_switch_before_projection,
     );
     app.update();
     let gui = query.get(app.world()).unwrap();

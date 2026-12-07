@@ -322,7 +322,7 @@ fn ecs_pull_response_applies_lock_before_first_release_tick_and_updates_entity_s
             .lock_scroll_footer(71.)
     );
     app.init_resource::<Responses>()
-        .add_systems(Update, respond.in_set(GuiSystems::Respond));
+        .add_systems(Update, respond);
     let header = app
         .world()
         .get::<GuiScrollState>(view)
@@ -494,7 +494,7 @@ fn typed_pull_release_observers_receive_directional_target_only_events() {
     let (mut app, _owner, list, view, _footer_list, _footer_view) = fixture();
     app.init_resource::<TypedPullSeen>()
         .init_resource::<TypedPullMessages>()
-        .add_systems(Update, read_typed_pull_messages.in_set(GuiSystems::Respond));
+        .add_systems(Update, read_typed_pull_messages);
     app.world_mut().entity_mut(view).observe(down).observe(up);
     let parent = app
         .world()
@@ -561,7 +561,7 @@ fn ecs_controller_snapshots_match_native_pages_and_observe_indirect_changes_befo
         .entity;
     app.insert_resource(Source(header))
         .init_resource::<Seen>()
-        .add_systems(Update, observe.in_set(GuiSystems::Respond));
+        .add_systems(Update, observe);
     let mut query = SystemState::<GuiQuery>::new(app.world_mut());
     assert!(query.get(app.world()).unwrap().controllers(owner).is_none());
     assert!(

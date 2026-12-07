@@ -81,7 +81,7 @@ fn ecs_post_layout_commands_share_one_cursor_and_do_not_replay_early_commands() 
         .unwrap()
         .play_generation();
     app.insert_resource(Target(owner))
-        .add_systems(Update, play.in_set(crate::GuiSystems::PostLayout));
+        .add_systems(crate::GuiSchedule::AfterLayout, play);
     send(&mut app, owner, |object: &mut crate::GuiObjectMut| {
         object.play_transition_with_options(
             "t0",

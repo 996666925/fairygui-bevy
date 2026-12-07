@@ -14,7 +14,7 @@ fn fixture() -> (App, Entity) {
     .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
         std::time::Duration::ZERO,
     ))
-    .add_systems(Update, bind.in_set(GuiSystems::Initialize));
+    .add_systems(GuiSchedule::Initialize, bind);
     let handle: Handle<FuiAsset> = app
         .world()
         .resource::<AssetServer>()

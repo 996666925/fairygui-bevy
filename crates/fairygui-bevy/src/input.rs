@@ -1,5 +1,5 @@
 //! Pointer targets, independent captures and exclusive widget gesture owners.
-//! Read `GuiInputState` after `GuiSystems::Input` to arbitrate game input.
+//! Read `GuiInputState` in `Update` to arbitrate game input.
 mod actions;
 mod clicks;
 pub(crate) mod editing;
@@ -420,6 +420,7 @@ struct TouchCapture {
 }
 
 pub fn register(app: &mut App) {
+    crate::schedule::install(app);
     app.init_resource::<GuiInputSettings>()
         .init_resource::<crate::GuiPopupState>()
         .init_resource::<crate::properties::InitialNativeValues<crate::GuiText>>()
@@ -427,9 +428,9 @@ pub fn register(app: &mut App) {
         .init_resource::<GuiInputState>()
         .add_message::<bevy::input::touch::TouchInput>()
         .add_systems(
-            Update,
+            crate::GuiInputSchedule,
             (
-                // Apply component edits before the current pointer/keyboard input,
+                // Apply component edits before the current pointer routing,
                 // using the same controller/property precedence as later passes.
                 crate::runtime::sync_ui_config,
                 crate::properties::sync,
@@ -448,12 +449,8 @@ pub fn register(app: &mut App) {
                 .chain()
                 .in_set(crate::GuiSystems::Input),
         )
-        .configure_sets(
-            Update,
-            (crate::GuiSystems::Input, crate::GuiSystems::Publish).chain(),
-        )
         .add_systems(
-            Update,
+            crate::GuiInputSchedule,
             (
                 crate::runtime::commit_combo_clicks,
                 crate::popup::sync_popup_state,
@@ -467,7 +464,7 @@ pub fn register(app: &mut App) {
     editing::register(app);
     text_selection::install(app);
     app.add_systems(
-        Update,
+        crate::GuiUpdateSchedule,
         masks::sync
             .in_set(crate::GuiSystems::Sync)
             .after(crate::runtime::sync_stage_hierarchy),

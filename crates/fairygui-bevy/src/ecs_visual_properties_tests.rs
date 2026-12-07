@@ -64,7 +64,7 @@ fn delayed_image_owner_applies_color_and_mask_before_initialize_without_changing
     }
     let (mut app, owner, asset) = fixture("Basics", "pic", false);
     app.init_resource::<Seen>()
-        .add_systems(Update, inspect.in_set(GuiSystems::Initialize));
+        .add_systems(crate::GuiSchedule::Initialize, inspect);
     app.world_mut().entity_mut(owner).insert((
         GuiColor(Color::srgb(0.2, 0.6, 1.)),
         GuiImageFill {

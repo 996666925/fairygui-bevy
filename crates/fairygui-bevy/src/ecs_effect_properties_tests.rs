@@ -66,7 +66,7 @@ fn delayed_owner_effects_are_available_before_initialize_and_view_edits_survive(
     }
     let (mut app, owner, asset) = fixture(false);
     app.init_resource::<Seen>()
-        .add_systems(Update, inspect.in_set(GuiSystems::Initialize));
+        .add_systems(crate::GuiSchedule::Initialize, inspect);
     app.world_mut().entity_mut(owner).insert((
         GuiBlendMode(Some(BlendMode::Multiply)),
         GuiColorFilter(Some(ColorFilterParams {

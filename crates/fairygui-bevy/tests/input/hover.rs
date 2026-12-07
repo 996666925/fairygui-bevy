@@ -228,10 +228,9 @@ fn leave(mut event: On<GuiRollOut>, mut seen: ResMut<Seen>) {
 #[test]
 fn hover_observers_get_direct_targets_and_independent_stops_on_each_changed_node() {
     let mut f = fixture(false);
-    f.app.init_resource::<Seen>().add_systems(
-        Update,
-        fairygui_bevy::runtime::emit_gui_events.after(GuiSystems::Input),
-    );
+    f.app
+        .init_resource::<Seen>()
+        .add_systems(Update, fairygui_bevy::runtime::emit_gui_events);
     for view in f.views {
         f.app
             .world_mut()

@@ -289,7 +289,7 @@ fn automatic_text_size_and_relations_are_current_before_the_first_initialize() {
     let (mut app, owner, _, font) = fixture();
     load_font(&mut app, &font);
     app.init_resource::<Initial>()
-        .add_systems(Update, inspect.in_set(GuiSystems::Initialize));
+        .add_systems(crate::GuiSchedule::Initialize, inspect);
     let asset = app
         .world()
         .get::<FairyGuiRoot>(owner)
@@ -348,8 +348,8 @@ fn initialize_and_post_layout_text_edits_measure_in_the_same_frame_without_an_en
         .id();
     app.insert_resource(Target(root))
         .init_resource::<Observed>()
-        .add_systems(Update, initialize.in_set(GuiSystems::Initialize))
-        .add_systems(Update, post_layout.in_set(GuiSystems::PostLayout));
+        .add_systems(crate::GuiSchedule::Initialize, initialize)
+        .add_systems(crate::GuiSchedule::AfterLayout, post_layout);
     app.update();
     assert!(app.world().resource::<Observed>().0);
     let mut queries = SystemState::<GuiQuery>::new(app.world_mut());

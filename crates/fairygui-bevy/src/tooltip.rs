@@ -26,7 +26,7 @@ impl GuiTooltipSettings {
 }
 
 /// Direct tooltip access from systems and observers. Requests change immediately;
-/// pending assets materialize during Sync, including calls from PostLayout.
+/// pending assets materialize during Sync, including calls from AfterLayout.
 /// GuiTooltipState is the published ECS snapshot. Like GuiMut, this parameter
 /// mutably borrows GuiRuntime: use a ParamSet when both are needed in one system.
 #[derive(SystemParam)]
@@ -340,7 +340,7 @@ fn tooltip_position(mut point: Vec2, size: Vec2, viewport: Vec2) -> Vec2 {
 }
 
 /// Owner lifecycle runs before this barrier. Requests made after a component
-/// reinsertion must not adopt the previous instance during PostLayout projection.
+/// reinsertion must not adopt the previous instance during AfterLayout projection.
 pub(crate) fn prepare_owner_tooltips(mut runtime: NonSendMut<GuiRuntime>) {
     if let Some(Request::View {
         wait_for_owner_sync,

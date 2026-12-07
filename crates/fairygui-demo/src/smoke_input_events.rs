@@ -24,7 +24,7 @@ fn prevent_enter(event: On<GuiEnter>, log: Res<Log>, mut input: GuiInput) {
 pub(super) fn install(app: &mut App) {
     app.add_observer(prevent_enter)
         .init_resource::<Log>()
-        .add_systems(Update, observe.in_set(GuiSystems::Respond));
+        .add_systems(Update, observe);
 }
 #[derive(Default)]
 pub(super) struct State {

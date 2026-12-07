@@ -20,7 +20,7 @@ fn delayed_root_opaque_is_ready_before_initialize_and_direct_edits_preserve_visi
     .init_resource::<ButtonInput<MouseButton>>()
     .add_message::<bevy::input::mouse::MouseWheel>()
     .init_resource::<Seen>()
-    .add_systems(Update, inspect.in_set(GuiSystems::Initialize));
+    .add_systems(crate::GuiSchedule::Initialize, inspect);
     let asset = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let owner = app
         .world_mut()

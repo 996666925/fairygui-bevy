@@ -65,7 +65,7 @@ mod tests {
         ))
         .init_resource::<ButtonInput<MouseButton>>()
         .add_message::<bevy::input::mouse::MouseWheel>()
-        .add_systems(Update, bind.after(GuiSystems::Sync));
+        .add_systems(GuiSchedule::AfterSync, bind);
         let package = fairygui_bevy::core::package::FuiPackage::parse(
             "Basics",
             include_bytes!("../assets/ui/Basics.fui"),

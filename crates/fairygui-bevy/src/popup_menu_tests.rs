@@ -65,6 +65,7 @@ fn named_action_waits_toggles_closes_then_publishes_payload_and_can_reopen_in_re
         }
     }
     let (mut app, package, _) = fixture();
+    crate::schedule::install(&mut app);
     let item = MenuItem {
         checkable: true,
         ..MenuItem::action("toggle", "Toggle", 73)
@@ -79,17 +80,11 @@ fn named_action_waits_toggles_closes_then_publishes_payload_and_can_reopen_in_re
         .1;
     app.add_message::<GuiMenuAction>()
         .init_resource::<Received>()
-        .configure_sets(
-            Update,
-            (
-                crate::GuiSystems::Publish,
-                crate::GuiSystems::Respond,
-                crate::GuiSystems::Sync,
-            )
-                .chain(),
+        .add_systems(
+            crate::GuiInputSchedule,
+            emit_menu_actions.in_set(crate::GuiSystems::Publish),
         )
-        .add_systems(Update, emit_menu_actions.in_set(crate::GuiSystems::Publish))
-        .add_systems(Update, receive.in_set(crate::GuiSystems::Respond));
+        .add_systems(Update, receive);
     {
         let mut gui = app.world_mut().non_send_mut::<GuiRuntime>();
         gui.store

@@ -47,7 +47,7 @@ fn root_waits_for_assets_builds_with_an_object_budget_and_publishes_one_complete
     }
     let (mut app, asset) = app();
     app.init_resource::<Initialized>()
-        .add_systems(Update, initialize.in_set(crate::GuiSystems::Initialize));
+        .add_systems(crate::GuiSchedule::Initialize, initialize);
     let window = app
         .world_mut()
         .spawn((
@@ -340,7 +340,7 @@ fn list_and_tree_rows_are_built_under_the_root_budget_and_ready_during_initializ
     ] {
         let (mut app, asset) = package_app(bytes, package_name);
         app.init_resource::<Seen>()
-            .add_systems(Update, initialize.in_set(crate::GuiSystems::Initialize));
+            .add_systems(crate::GuiSchedule::Initialize, initialize);
         let owner = app
             .world_mut()
             .spawn(FairyGuiRoot::new(asset, item).with_build_budget(1))

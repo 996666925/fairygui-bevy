@@ -182,10 +182,8 @@ struct Seen(Vec<(Entity, Option<Entity>)>);
 #[test]
 fn typed_observers_receive_one_fallback_click_on_the_current_ancestor_path() {
     let (mut app, _) = setup();
-    app.init_resource::<Seen>().add_systems(
-        Update,
-        fairygui_bevy::runtime::emit_gui_events.after(GuiSystems::Input),
-    );
+    app.init_resource::<Seen>()
+        .add_systems(Update, fairygui_bevy::runtime::emit_gui_events);
     let (root_view, root) = target(&mut app, 0);
     let (parent_view, parent) = target(&mut app, 1);
     let (pressed_view, pressed) = target(&mut app, 3);

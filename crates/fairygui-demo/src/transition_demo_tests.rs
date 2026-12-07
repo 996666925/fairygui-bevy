@@ -17,10 +17,7 @@ fn fixture(index: usize) -> (App, Entity, Entity) {
     .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
         std::time::Duration::from_millis(25),
     ))
-    .add_systems(
-        Update,
-        demos::initialize_demo_roots.in_set(GuiSystems::Initialize),
-    );
+    .add_systems(GuiSchedule::Initialize, demos::initialize_demo_roots);
     install(&mut app);
     let package = fairygui_bevy::core::FuiPackage::parse(
         "Transition",
@@ -220,7 +217,7 @@ fn stale_completion_and_replaced_views_cannot_close_a_new_sample() {
             .is_some()
     );
     // An already accepted completion can still be pending when another
-    // observer restarts this same instance before the Respond cleanup.
+    // observer restarts this same instance before the Update cleanup.
     app.world_mut()
         .get_mut::<Playback<BossT0Label>>(view)
         .unwrap()

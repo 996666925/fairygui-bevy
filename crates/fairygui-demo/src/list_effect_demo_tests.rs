@@ -15,8 +15,8 @@ fn visible_mail_rows_start_once_with_native_stagger_and_offscreen_rows_remain_un
     .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
         std::time::Duration::from_millis(100),
     ))
-    .add_systems(Update, initialize.in_set(GuiSystems::Initialize))
-    .add_systems(Update, play.in_set(GuiSystems::PostLayout));
+    .add_systems(GuiSchedule::Initialize, initialize)
+    .add_systems(GuiSchedule::AfterLayout, play);
     fn initialize(mut commands: Commands, roots: Query<Entity, Added<GuiRootView>>, gui: GuiQuery) {
         for owner in &roots {
             if let Some(list) = gui.child_by_name(owner, "mailList") {

@@ -49,10 +49,8 @@ fn main() {
         ))
         .add_systems(Startup, setup)
         .add_systems(
-            Update,
-            (synchronize, update_status)
-                .chain()
-                .in_set(GuiSystems::PostLayout),
+            GuiSchedule::AfterLayout,
+            (synchronize, update_status).chain(),
         );
     if smoke {
         app.add_systems(PostUpdate, verify.after(bevy::ui::UiSystems::Layout));

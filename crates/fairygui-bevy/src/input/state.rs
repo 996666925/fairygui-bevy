@@ -51,7 +51,7 @@ impl GuiPointerCapture {
     }
 }
 
-/// Read-only GUI ownership after Input, before PostLayout and at Sync end.
+/// Read-only GUI ownership after Input, before AfterLayout and at Sync end.
 /// Captures are ordered left mouse, right mouse, then ascending touch ID. Stale,
 /// hidden or modal-blocked views are excluded; unchanged snapshots retain their
 /// change tick. Application code never needs to resolve a native object ID.

@@ -187,7 +187,7 @@ fn initialize_input_settings_project_hint_color_password_and_readonly_without_ch
         .asset
         .clone();
     app.init_resource::<Seen>()
-        .add_systems(Update, initialize.in_set(GuiSystems::Initialize));
+        .add_systems(crate::GuiSchedule::Initialize, initialize);
     let owner = app
         .world_mut()
         .spawn((FairyGuiRoot::new(asset, "Demo_Text"), FreshInputPage))

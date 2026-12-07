@@ -109,8 +109,8 @@ fn initialize_and_ecs_resizing_allocate_group_space_before_post_layout() {
     .init_resource::<ButtonInput<MouseButton>>()
     .add_message::<bevy::input::mouse::MouseWheel>()
     .init_resource::<Visits>()
-    .add_systems(Update, initialize.in_set(GuiSystems::Initialize))
-    .add_systems(Update, post_layout.in_set(GuiSystems::PostLayout));
+    .add_systems(crate::GuiSchedule::Initialize, initialize)
+    .add_systems(crate::GuiSchedule::AfterLayout, post_layout);
     let asset = app
         .world_mut()
         .resource_mut::<Assets<FuiAsset>>()

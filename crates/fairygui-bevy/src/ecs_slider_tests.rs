@@ -135,7 +135,7 @@ fn slider_properties_wait_for_assets_and_initialize_fractional_geometry_on_the_f
     }
     let (mut app, owner, handle, _) = fixture(false);
     app.init_resource::<Initial>()
-        .add_systems(Update, inspect.in_set(GuiSystems::Initialize));
+        .add_systems(crate::GuiSchedule::Initialize, inspect);
     let mut settings = GuiSliderState::new(-2., 2., -0.5);
     settings.change_on_click = false;
     app.world_mut().entity_mut(owner).insert(settings);
