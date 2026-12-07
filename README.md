@@ -1460,7 +1460,9 @@ Cooldown 演示使用生成绑定和两条独立的原生循环补间（0→100 
 `seek`、`finish`、`set_breakpoint` 和 `stop`，根／窗口拥有者与实际视图实体均可使用。
 运行中还可直接调用 `set_duration`、`set_delay`、`set_ease`、
 `set_ease_overshoot_or_amplitude`、`set_ease_period`、`set_repeat(repeat, yoyo)`
-和 `set_snapping`。这些修改保留起止值、已播放时间、暂停和完成状态，
+和 `set_snapping`。取整遵循原版 `Math.round`：半整数向正方向取整，
+例如 `-10.5 → -10`，数值补间和路径均采用同一规则。
+这些修改保留起止值、已播放时间、暂停和完成状态，
 下一次推进或 `seek` 才按新配置采样，不会重建补间或立即改变当前显示。
 `GuiTweenState::snapping()` 可查询取整配置。时长和延迟必须是非负有限数，
 缓动参数必须是有限数；无效值返回 false 并保留配置。

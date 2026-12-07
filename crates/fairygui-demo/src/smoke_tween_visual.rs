@@ -13,6 +13,7 @@ struct State {
     actors: Vec<Entity>,
     views: Vec<Entity>,
     shake_samples: Vec<Vec2>,
+    snapping_owner: Option<Entity>,
 }
 #[derive(Resource, Default)]
 struct Done(Vec<(Entity, GuiTweenProperty, bool)>);
@@ -492,6 +493,93 @@ fn drive(
             assert!(gui.tweens(graph).is_none());
             assert_eq!(done.0.len(), 10);
             assert!(done.0.last().unwrap().2);
+            let host = commands
+                .spawn(
+                    FairyGuiRoot::from_type(ObjectType::Component)
+                        .with_parent(state.panel.unwrap())
+                        .with_position(Vec2::new(700., 320.))
+                        .with_size(Vec2::splat(200.)),
+                )
+                .id();
+            state.snapping_owner = Some(
+                commands
+                    .spawn((
+                        FairyGuiRoot::from_type(ObjectType::Graph)
+                            .with_parent(host)
+                            .with_position(Vec2::new(-11., -21.))
+                            .with_size(Vec2::splat(64.)),
+                        GuiGraph {
+                            kind: GraphType::Rect,
+                            fill_color: Color::srgb(0., 1., 0.),
+                            ..default()
+                        },
+                    ))
+                    .id(),
+            );
+            next = true;
+        }
+        22 if elapsed >= 8 => {
+            let owner = state.snapping_owner.unwrap();
+            let view = gui.view(owner).unwrap();
+            state.views.push(view);
+            commands.entity(view).observe(completed);
+            assert!(edit.get_mut(owner).unwrap().tween_with_options(
+                GuiTweenTarget::Path(GPath::new(&[
+                    PathPoint::bezier(-11., -21., Point::new(-10.5, -20.5)),
+                    PathPoint::straight(-10., -20.),
+                ])),
+                GuiTweenOptions {
+                    duration: 1.,
+                    ease: 0,
+                    repeat: 1,
+                    yoyo: true,
+                    snapping: true,
+                    ..default()
+                },
+            ));
+            let mut tween = edit.tween_mut(owner, GuiTweenProperty::Xy).unwrap();
+            tween.set_paused(true);
+            tween.seek(0.5);
+            next = true;
+        }
+        23 if elapsed >= 8 => {
+            let owner = state.snapping_owner.unwrap();
+            assert_eq!(
+                gui.transform(owner).unwrap().position(),
+                Vec2::new(-10., -20.)
+            );
+            let node = nodes.get(gui.view(owner).unwrap()).unwrap();
+            assert_eq!(node.left, Val::Px(-10.));
+            assert_eq!(node.top, Val::Px(-20.));
+            commands
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk("target/fairygui-demo-negative-snapping.png"));
+            edit.tween_mut(owner, GuiTweenProperty::Xy)
+                .unwrap()
+                .seek(1.5);
+            next = true;
+        }
+        24 if elapsed >= 8 => {
+            let owner = state.snapping_owner.unwrap();
+            assert_eq!(
+                gui.transform(owner).unwrap().position(),
+                Vec2::new(-10., -20.)
+            );
+            assert_eq!(done.0.len(), 10);
+            edit.tween_mut(owner, GuiTweenProperty::Xy)
+                .unwrap()
+                .finish();
+            next = true;
+        }
+        25 if elapsed >= 8 => {
+            let owner = state.snapping_owner.unwrap();
+            assert_eq!(
+                gui.transform(owner).unwrap().position(),
+                Vec2::new(-11., -21.)
+            );
+            assert_eq!(done.0.len(), 11);
+            assert!(done.0.last().unwrap().2);
+            let graph = state.actors[0];
             // Active shake is disposed with its hierarchy without another completion.
             edit.get_mut(graph).unwrap().tween_with_options(
                 GuiTweenTarget::Shake { amplitude: 40. },
@@ -504,16 +592,16 @@ fn drive(
             commands.entity(state.panel.unwrap()).despawn();
             next = true;
         }
-        22 if elapsed >= 8 => {
+        26 if elapsed >= 8 => {
             assert!(
                 state
                     .views
                     .iter()
                     .all(|&entity| existing.get(entity).is_err())
             );
-            assert_eq!(done.0.len(), 10);
+            assert_eq!(done.0.len(), 11);
             println!(
-                "demo smoke PASSED: native quadratic/cubic path samples, image/graph/text color tweens, rendered positions, paused seek, final values, native shake motion/paused seek/return/disposal, custom elastic overshoot, paused yoyo breakpoint, isolated spline connections, live tween configuration and typed completion status"
+                "demo smoke PASSED: native quadratic/cubic path samples, image/graph/text color tweens, rendered positions, paused seek, final values, native shake motion/paused seek/return/disposal, custom elastic overshoot, paused yoyo breakpoint, isolated spline connections, live tween configuration, native negative-coordinate snapping and typed completion status"
             );
             exit.write(AppExit::Success);
             next = true;

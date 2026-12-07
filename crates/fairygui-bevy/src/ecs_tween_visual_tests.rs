@@ -259,3 +259,64 @@ fn coincident_path_anchors_use_native_origin_until_final_sample() {
     advance(&mut app, 0.5);
     assert_eq!(position(&app, view), Vec2::new(40., 30.));
 }
+
+#[test]
+fn snapped_negative_positions_and_curves_use_native_half_ties() {
+    for path in [false, true] {
+        let (mut app, owner, view) = fixture(ObjectType::Graph);
+        app.world_mut()
+            .gui_mut(owner)
+            .unwrap()
+            .set_position(Vec2::new(-11., -21.));
+        let target = if path {
+            GuiTweenTarget::Path(GPath::new(&[
+                PathPoint::bezier(-11., -21., Point::new(-10.5, -20.5)),
+                PathPoint::straight(-10., -20.),
+            ]))
+        } else {
+            GuiTweenTarget::Position(Vec2::new(-10., -20.))
+        };
+        assert!(app.world_mut().gui_mut(owner).unwrap().tween_with_options(
+            target,
+            GuiTweenOptions {
+                duration: 1.,
+                ease: 0,
+                repeat: 1,
+                yoyo: true,
+                snapping: true,
+                ..default()
+            }
+        ));
+        let mut state = SystemState::<crate::GuiMut>::new(app.world_mut());
+        {
+            let mut edit = state.get_mut(app.world_mut()).unwrap();
+            let mut tween = edit.tween_mut(owner, GuiTweenProperty::Xy).unwrap();
+            tween.set_paused(true);
+            tween.seek(0.5);
+        }
+        state.apply(app.world_mut());
+        app.update();
+        assert_eq!(position(&app, view), Vec2::new(-10., -20.), "path {path}");
+        let node = app.world().get::<Node>(view).unwrap();
+        assert_eq!(node.left, Val::Px(-10.));
+        assert_eq!(node.top, Val::Px(-20.));
+        {
+            let mut edit = state.get_mut(app.world_mut()).unwrap();
+            edit.tween_mut(view, GuiTweenProperty::Xy)
+                .unwrap()
+                .seek(1.5);
+        }
+        state.apply(app.world_mut());
+        app.update();
+        assert_eq!(position(&app, view), Vec2::new(-10., -20.));
+        {
+            let mut edit = state.get_mut(app.world_mut()).unwrap();
+            let mut tween = edit.tween_mut(owner, GuiTweenProperty::Xy).unwrap();
+            tween.set_snapping(false);
+            tween.seek(1.5);
+        }
+        state.apply(app.world_mut());
+        app.update();
+        assert_eq!(position(&app, view), Vec2::new(-10.5, -20.5));
+    }
+}

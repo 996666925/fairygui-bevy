@@ -523,7 +523,7 @@ impl Tween {
         if let Some(path) = &self.path {
             let point = path.point_at(progress);
             let (x, y) = if self.snapping {
-                (point.x.round(), point.y.round())
+                (snap(point.x), snap(point.y))
             } else {
                 (point.x, point.y)
             };
@@ -540,7 +540,7 @@ impl Tween {
             let end = self.end_value.field(index);
             let mut field = start + (end - start) * progress;
             if self.snapping {
-                field = field.round();
+                field = snap(field);
             }
             self.value.set_field(index, field);
         }
@@ -582,6 +582,22 @@ impl Tween {
                 store.set_control_color(owner, crate::color::Color::from_argb(value.color()), None);
             }
         }
+    }
+}
+
+// Native Math.round breaks half ties toward positive infinity and preserves -0.
+// Comparing the fraction avoids rounding x + 0.5 to an integer prematurely in f32.
+fn snap(value: f32) -> f32 {
+    let lower = value.floor();
+    let rounded = if value - lower < 0.5 {
+        lower
+    } else {
+        lower + 1.0
+    };
+    if rounded == 0.0 {
+        0.0_f32.copysign(value)
+    } else {
+        rounded
     }
 }
 
@@ -920,6 +936,10 @@ impl TweenManager {
             .retain(|tween| tween.target != Some((owner, property)));
     }
 }
+
+#[cfg(test)]
+#[path = "tween_snapping_tests.rs"]
+mod snapping_tests;
 
 #[cfg(test)]
 #[path = "tween_breakpoint_tests.rs"]
