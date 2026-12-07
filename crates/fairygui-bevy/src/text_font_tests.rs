@@ -915,3 +915,88 @@ fn editable_buffer_initializes_mirrors_user_edits_and_accepts_model_and_translat
             .allow_newlines
     );
 }
+
+#[test]
+fn registered_bitmap_font_copy_is_used_by_plain_and_rich_text() {
+    for rich in [false, true] {
+        let (mut app, _, root) = fixture();
+        let (first, canonical) = add_foreign(&mut app);
+        let package = app
+            .world()
+            .resource::<Assets<FuiAsset>>()
+            .get(&first)
+            .unwrap()
+            .package
+            .clone();
+        let second = app
+            .world_mut()
+            .resource_mut::<Assets<FuiAsset>>()
+            .add(FuiAsset {
+                package: package.clone(),
+                res_key: "second/Basics".into(),
+            });
+        let first_in_assets = app
+            .world()
+            .resource::<Assets<FuiAsset>>()
+            .iter()
+            .find(|(_, asset)| asset.package.id() == package.id())
+            .unwrap()
+            .0;
+        let selected = if first_in_assets == first.id() {
+            second
+        } else {
+            first
+        };
+        app.world_mut()
+            .non_send_mut::<GuiRuntime>()
+            .register_package(selected.clone(), &package);
+        let prefix = app
+            .world()
+            .resource::<Assets<FuiAsset>>()
+            .get(&selected)
+            .unwrap()
+            .res_key
+            .split('/')
+            .next()
+            .unwrap()
+            .to_owned();
+        let owner = child(&app, root, "n10");
+        {
+            let mut runtime = app.world_mut().non_send_mut::<GuiRuntime>();
+            runtime.store_mut().set_object_font(owner, Some(&canonical));
+            runtime.store_mut().set_object_ubb_enabled(owner, rich);
+            runtime
+                .store_mut()
+                .set_object_text(owner, if rich { "[b]123[/b]" } else { "123" });
+        }
+        app.update();
+        app.update();
+        let entity = view(&app, owner);
+        let mut query = app.world_mut().query::<(Entity, &ImageNode, &ChildOf)>();
+        let glyphs: Vec<_> = query
+            .iter(app.world())
+            .filter(|(_, _, parent)| parent.parent() == entity)
+            .map(|(entity, image, _)| (entity, image.image.id()))
+            .collect();
+        assert!(!glyphs.is_empty());
+        for (_, image) in &glyphs {
+            let path = app
+                .world()
+                .resource::<AssetServer>()
+                .get_path(*image)
+                .unwrap();
+            assert!(
+                path.to_string().starts_with(&format!("{prefix}/")),
+                "wrong font source: {path}"
+            );
+        }
+        for _ in 0..3 {
+            app.update();
+        }
+        assert!(
+            glyphs
+                .iter()
+                .all(|(entity, _)| app.world().get_entity(*entity).is_ok())
+        );
+    }
+}

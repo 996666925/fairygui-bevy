@@ -122,25 +122,12 @@ pub(super) fn raster_font_with_presence(
 /// glyph item indices and atlas paths must be interpreted in that same package.
 fn font_source<'a>(
     asset: Option<&'a FuiAsset>,
-    assets: &'a Assets<FuiAsset>,
+    packages: templates::PackageAssets<'a, '_>,
     name: &str,
 ) -> Option<(&'a FuiAsset, usize)> {
     let (source, index) = if name.starts_with("ui://") {
-        if let Some((asset, index)) = asset.and_then(|asset| {
-            asset
-                .package
-                .resolve_local_url(name)
-                .map(|index| (asset, index))
-        }) {
-            (asset, index)
-        } else {
-            assets.iter().find_map(|(_, source)| {
-                source
-                    .package
-                    .resolve_local_url(name)
-                    .map(|index| (source, index))
-            })?
-        }
+        let (_, source, index) = packages.resolve(name)?;
+        (source, index)
     } else {
         let asset = asset?;
         (asset, asset.package.item_index_by_name(name)?)
@@ -150,11 +137,11 @@ fn font_source<'a>(
 
 pub(super) fn resolve_bitmap_font<'a>(
     asset: Option<&'a FuiAsset>,
-    assets: &'a Assets<FuiAsset>,
+    packages: templates::PackageAssets<'a, '_>,
     name: &str,
     context: &fairygui_core::package::ResourceContext,
 ) -> Option<(&'a FuiAsset, BitmapFontData)> {
-    let (source, index) = font_source(asset, assets, name)?;
+    let (source, index) = font_source(asset, packages, name)?;
     let font = source
         .package
         .load_bitmap_font(index, &context.load_context(&source.package))
@@ -165,7 +152,7 @@ pub(super) fn resolve_bitmap_font<'a>(
 fn binding(
     object: &fairygui_core::GObject,
     asset: Option<&FuiAsset>,
-    assets: &Assets<FuiAsset>,
+    packages: templates::PackageAssets<'_, '_>,
     font: Option<&Handle<Font>>,
     text: &str,
     server: &AssetServer,
@@ -177,7 +164,7 @@ fn binding(
     let bitmap = data
         .font
         .as_deref()
-        .and_then(|name| font_source(asset, assets, name))
+        .and_then(|name| font_source(asset, packages, name))
         .map(|(source, item)| BitmapSource {
             package_id: source.package.id().into(),
             res_key: source.res_key.clone(),
@@ -271,18 +258,19 @@ pub(super) fn spawn_text(
     owner: GObjectId,
     object: &fairygui_core::GObject,
     asset: Option<&FuiAsset>,
-    assets: &Assets<FuiAsset>,
+    packages: templates::PackageAssets<'_, '_>,
     asset_server: &AssetServer,
     image_assets: crate::atlas::ImageResources<'_>,
     font: Option<&Handle<Font>>,
     text: &str,
     editing: bool,
 ) -> Vec<Entity> {
+    let assets = packages.assets;
     let data = object.control().as_text_field().unwrap();
     let input_text = matches!(object.control(), ControlData::TextInput(_))
         .then(|| fairygui_core::text::input::normalize_input_lines(text, !data.single_line));
     let text = input_text.as_deref().unwrap_or(text);
-    let selected = binding(object, asset, assets, font, text, asset_server, None)
+    let selected = binding(object, asset, packages, font, text, asset_server, None)
         .for_input_focus(editing && matches!(object.control(), ControlData::TextInput(_)));
     if matches!(object.control(), ControlData::TextInput(_)) {
         commands.entity(entity).insert(InputPresentation);
@@ -294,7 +282,7 @@ pub(super) fn spawn_text(
         && let Some((source, bitmap)) = data
             .font
             .as_deref()
-            .and_then(|name| resolve_bitmap_font(asset, assets, name, object.resource_context()))
+            .and_then(|name| resolve_bitmap_font(asset, packages, name, object.resource_context()))
     {
         if data.ubb_enabled || data.html_enabled {
             bitmap_rich_text::spawn(
@@ -425,7 +413,7 @@ pub(crate) fn sync_text_fonts(
         let next = binding(
             object,
             asset,
-            &assets,
+            runtime.package_assets(&assets),
             runtime.font.as_ref(),
             &text,
             &asset_server,
@@ -519,7 +507,7 @@ pub(crate) fn sync_text_fonts(
             owner.0,
             object,
             asset,
-            &assets,
+            runtime.package_assets(&assets),
             &asset_server,
             image_assets.resources(),
             runtime.font.as_ref(),

@@ -85,7 +85,12 @@ pub(crate) fn sync_input_prompts(
             .is_none_or(|font| !font.editing())
             .then(|| {
                 input.text_field.font.as_deref().and_then(|name| {
-                    text_fonts::resolve_bitmap_font(own, &assets, name, object.resource_context())
+                    text_fonts::resolve_bitmap_font(
+                        own,
+                        runtime.package_assets(&assets),
+                        name,
+                        object.resource_context(),
+                    )
                 })
             })
             .flatten();

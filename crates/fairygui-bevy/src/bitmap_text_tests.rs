@@ -239,7 +239,7 @@ fn plain_bitmap_underlines_follow_native_lines_color_alpha_resize_empty_and_disp
             let asset = assets.get(&gui.asset_handle_for(owner).unwrap()).unwrap();
             let (_, font) = text_fonts::resolve_bitmap_font(
                 Some(asset),
-                assets,
+                gui.package_assets(assets),
                 data.font.as_deref().unwrap(),
                 object.resource_context(),
             )
@@ -338,5 +338,49 @@ fn plain_bitmap_underlines_follow_native_lines_color_alpha_resize_empty_and_disp
                 .iter()
                 .all(|&e| app.world().get_entity(e).is_err())
         );
+    }
+}
+
+#[test]
+fn initial_bitmap_glyphs_use_registered_font_even_with_a_duplicate_owner_asset() {
+    let (mut app, root) = fixture();
+    let owner = id(&app, root, "n2");
+    let original = app
+        .world()
+        .non_send::<GuiRuntime>()
+        .asset_handle_for(owner)
+        .unwrap();
+    let package = app
+        .world()
+        .resource::<Assets<FuiAsset>>()
+        .get(&original)
+        .unwrap()
+        .package
+        .clone();
+    let duplicate = app
+        .world_mut()
+        .resource_mut::<Assets<FuiAsset>>()
+        .add(FuiAsset {
+            package,
+            res_key: "duplicate/Basics".into(),
+        });
+    {
+        let mut gui = app.world_mut().non_send_mut::<GuiRuntime>();
+        gui.object_assets.insert(owner, duplicate);
+        gui.store_mut()
+            .set_object_font(owner, Some("ui://BitmapText/HitNumber"));
+        gui.store_mut().set_object_text(owner, "123");
+    }
+    app.update();
+    let parts = glyphs(&app, owner);
+    assert_eq!(parts.len(), 3);
+    for part in parts {
+        let image = app.world().get::<ImageNode>(part).unwrap();
+        let path = app
+            .world()
+            .resource::<AssetServer>()
+            .get_path(image.image.id())
+            .unwrap();
+        assert!(path.to_string().starts_with("bitmap/Basics"), "{path}");
     }
 }

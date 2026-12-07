@@ -3266,7 +3266,7 @@ fn spawn_object(
             object,
             gobject,
             asset,
-            assets,
+            package_assets,
             asset_server,
             image_assets,
             font,
@@ -4054,7 +4054,12 @@ pub(crate) fn sync_dirty(
         };
         let content = text_fonts::display_text(gobject, &runtime.translate(&data.text));
         let Some((font_asset, font)) = data.font.as_deref().and_then(|name| {
-            text_fonts::resolve_bitmap_font(asset, &assets, name, gobject.resource_context())
+            text_fonts::resolve_bitmap_font(
+                asset,
+                runtime.package_assets(&assets),
+                name,
+                gobject.resource_context(),
+            )
         }) else {
             continue;
         };

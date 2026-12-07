@@ -9,7 +9,7 @@ pub(super) struct ResolvedTemplate {
     pub handle: Handle<FuiAsset>,
 }
 
-/// Package URL selection shared by initial view creation and later Loader updates.
+/// Package URL selection shared by view creation, loaders and bitmap fonts.
 #[derive(Clone, Copy)]
 pub(super) struct PackageAssets<'a, 'r> {
     pub assets: &'a Assets<FuiAsset>,
@@ -43,17 +43,23 @@ impl<'a> PackageAssets<'a, '_> {
 }
 
 impl GuiRuntime {
-    pub(super) fn resolve_package_asset<'a>(
-        &self,
+    pub(super) fn package_assets<'a, 'r>(
+        &'r self,
         assets: &'a Assets<FuiAsset>,
-        url: &str,
-    ) -> Option<(bevy::asset::AssetId<FuiAsset>, &'a FuiAsset, usize)> {
+    ) -> PackageAssets<'a, 'r> {
         PackageAssets {
             assets,
             registry: &self.registry,
             handles: &self.package_handles,
         }
-        .resolve(url)
+    }
+
+    pub(super) fn resolve_package_asset<'a>(
+        &self,
+        assets: &'a Assets<FuiAsset>,
+        url: &str,
+    ) -> Option<(bevy::asset::AssetId<FuiAsset>, &'a FuiAsset, usize)> {
+        self.package_assets(assets).resolve(url)
     }
 
     /// Resolve a local resource name or either native ui:// URL form. Pool

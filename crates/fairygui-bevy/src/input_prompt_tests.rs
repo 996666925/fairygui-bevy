@@ -345,3 +345,61 @@ fn prompt_translation_bitmap_switch_pooling_and_disposal_reclaim_only_owned_view
     assert!(app.world().get_entity(entity).is_err());
     assert!(app.world().get_entity(last).is_err());
 }
+
+#[test]
+fn bitmap_prompt_uses_registered_package_instead_of_the_owner_copy() {
+    let (mut app, _, input, entity) = fixture();
+    let original = app
+        .world()
+        .non_send::<GuiRuntime>()
+        .asset_handle_for(input)
+        .unwrap();
+    let package = app
+        .world()
+        .resource::<Assets<FuiAsset>>()
+        .get(&original)
+        .unwrap()
+        .package
+        .clone();
+    let duplicate = app
+        .world_mut()
+        .resource_mut::<Assets<FuiAsset>>()
+        .add(FuiAsset {
+            package,
+            res_key: "duplicate/Basics".into(),
+        });
+    {
+        let mut assets = app.world_mut().resource_mut::<Assets<FuiAsset>>();
+        assets.get_mut(&original).unwrap().res_key = "selected/Basics".into();
+    }
+    // Keep the object's own copy different from the registered font package.
+    {
+        let mut runtime = app.world_mut().non_send_mut::<GuiRuntime>();
+        runtime.object_assets.insert(input, duplicate);
+        runtime
+            .store_mut()
+            .set_object_font(input, Some("ui://BitmapText/HitNumber"));
+        runtime
+            .store_mut()
+            .set_input_prompt(input, Some("[b]123[/b]"));
+    }
+    app.update();
+    let prompt = prompt(&app, entity);
+    let glyphs = app.world().get::<Children>(prompt).unwrap();
+    let paths: Vec<_> = glyphs
+        .iter()
+        .filter_map(|entity| {
+            let image = app.world().get::<ImageNode>(entity)?;
+            app.world()
+                .resource::<AssetServer>()
+                .get_path(image.image.id())
+        })
+        .collect();
+    assert_eq!(paths.len(), 3);
+    assert!(
+        paths
+            .iter()
+            .all(|path| path.to_string().starts_with("selected/Basics")),
+        "{paths:?}"
+    );
+}

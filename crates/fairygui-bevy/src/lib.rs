@@ -422,6 +422,9 @@ impl Plugin for FairyGuiPlugin {
                 runtime::sync_loader_components,
                 runtime::sync_loader_status,
                 runtime::cleanup_retained_popups,
+                // ECS roots register packages after the Advance snapshot.
+                // Refresh before preparing or spawning their first text views.
+                runtime::text_measure::sync_assets,
                 runtime::spawn_pending_roots,
                 ecs::sync_gui_objects,
                 properties::sync,

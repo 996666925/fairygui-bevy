@@ -417,3 +417,161 @@ fn automatic_height_keeps_width_and_fixed_text_keeps_exported_bounds() {
         );
     }
 }
+
+#[test]
+fn bitmap_measurement_refreshes_registration_without_asset_changes_and_waits_for_selected_copy() {
+    let (mut app, _, _, _) = fixture();
+    let package = FuiPackage::parse(
+        "BitmapText",
+        include_bytes!("../../fairygui-core/tests/fixtures/BitmapText.fui"),
+    )
+    .unwrap();
+    let first = app
+        .world_mut()
+        .resource_mut::<Assets<FuiAsset>>()
+        .add(FuiAsset {
+            package: package.clone(),
+            res_key: "first/Basics".into(),
+        });
+    let second = app
+        .world_mut()
+        .resource_mut::<Assets<FuiAsset>>()
+        .add(FuiAsset {
+            package: package.clone(),
+            res_key: "second/Basics".into(),
+        });
+    app.update();
+    let first_in_assets = app
+        .world()
+        .resource::<Assets<FuiAsset>>()
+        .iter()
+        .find(|(_, asset)| asset.package.id() == package.id())
+        .unwrap()
+        .0;
+    let selected = if first_in_assets == first.id() {
+        second
+    } else {
+        first
+    };
+    let expected = app
+        .world()
+        .resource::<Assets<FuiAsset>>()
+        .get(&selected)
+        .unwrap()
+        .res_key
+        .clone();
+    let revision = app
+        .world()
+        .non_send::<GuiRuntime>()
+        .text_measurer
+        .borrow()
+        .revision;
+    app.world_mut()
+        .non_send_mut::<GuiRuntime>()
+        .register_package(selected.clone(), &package);
+    app.update();
+    let resolve = |app: &App| {
+        let runtime = app.world().non_send::<GuiRuntime>();
+        let measure = runtime.text_measurer.borrow();
+        text_fonts::resolve_bitmap_font(
+            None,
+            templates::PackageAssets {
+                assets: &measure.packages,
+                registry: &measure.package_registry,
+                handles: &measure.package_handles,
+            },
+            "ui://BitmapText/HitNumber",
+            &default(),
+        )
+        .map(|(source, _)| source.res_key.clone())
+    };
+    assert_eq!(resolve(&app).as_deref(), Some(expected.as_str()));
+    assert!(
+        app.world()
+            .non_send::<GuiRuntime>()
+            .text_measurer
+            .borrow()
+            .revision
+            > revision
+    );
+    let removed = app
+        .world_mut()
+        .resource_mut::<Assets<FuiAsset>>()
+        .remove(selected.id())
+        .unwrap();
+    app.update();
+    assert_eq!(
+        resolve(&app),
+        None,
+        "do not fall back to an unregistered duplicate"
+    );
+    app.world_mut()
+        .resource_mut::<Assets<FuiAsset>>()
+        .insert(selected.id(), removed)
+        .unwrap();
+    app.update();
+    assert_eq!(resolve(&app).as_deref(), Some(expected.as_str()));
+}
+
+#[test]
+fn new_ecs_root_registers_its_bitmap_package_before_first_view_measurement() {
+    let (mut app, _, _, _) = fixture();
+    let package = FuiPackage::parse(
+        "BitmapText",
+        include_bytes!("../../fairygui-core/tests/fixtures/BitmapText.fui"),
+    )
+    .unwrap();
+    let first = app
+        .world_mut()
+        .resource_mut::<Assets<FuiAsset>>()
+        .add(FuiAsset {
+            package: package.clone(),
+            res_key: "first/Basics".into(),
+        });
+    let second = app
+        .world_mut()
+        .resource_mut::<Assets<FuiAsset>>()
+        .add(FuiAsset {
+            package: package.clone(),
+            res_key: "second/Basics".into(),
+        });
+    let first_in_assets = app
+        .world()
+        .resource::<Assets<FuiAsset>>()
+        .iter()
+        .find(|(_, asset)| asset.package.id() == package.id())
+        .unwrap()
+        .0;
+    let selected = if first_in_assets == first.id() {
+        second
+    } else {
+        first
+    };
+    let expected = app
+        .world()
+        .resource::<Assets<FuiAsset>>()
+        .get(&selected)
+        .unwrap()
+        .res_key
+        .clone();
+    // No explicit register_package call: root materialization must update the snapshot.
+    let owner = app
+        .world_mut()
+        .spawn(FairyGuiRoot::new(selected, "Demo_Text"))
+        .id();
+    app.update();
+    assert!(app.world().get::<GuiRootView>(owner).is_some());
+    let runtime = app.world().non_send::<GuiRuntime>();
+    let measure = runtime.text_measurer.borrow();
+    let (_, source, _) = (templates::PackageAssets {
+        assets: &measure.packages,
+        registry: &measure.package_registry,
+        handles: &measure.package_handles,
+    })
+    .resolve("ui://BitmapText/HitNumber")
+    .unwrap();
+    assert_eq!(
+        source.res_key, expected,
+        "first-frame measurement must share the root's registered source"
+    );
+}

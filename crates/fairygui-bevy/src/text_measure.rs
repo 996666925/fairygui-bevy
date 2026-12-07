@@ -29,6 +29,11 @@ pub(crate) struct TextMeasurer {
     fonts: Assets<Font>,
     font_handles: HashMap<bevy::asset::AssetId<Font>, Handle<Font>>,
     packages: Assets<FuiAsset>,
+    package_registry: fairygui_core::package::PackageRegistry,
+    // Cloned assets have their own IDs; retain the registered copy explicitly.
+    package_handles: HashMap<String, Handle<FuiAsset>>,
+    // Registration can change even when the asset collection does not.
+    registered_handles: HashMap<String, Handle<FuiAsset>>,
     images: HashMap<bevy::asset::AssetId<Image>, UVec2>,
     atlases: HashMap<bevy::asset::AssetId<crate::atlas::LayaAtlas>, crate::atlas::LayaAtlas>,
     server: Option<AssetServer>,
@@ -194,8 +199,14 @@ impl TextMeasurer {
                 0.,
             ));
         }
-        let asset = self.packages.iter().find_map(|(_, asset)| {
-            (Some(asset.package.id()) == object.source_package_id()).then_some(asset)
+        let asset = object.source_package_id().and_then(|id| {
+            if self.package_registry.get_by_id(id).is_some() {
+                self.packages.get(self.package_handles.get(id)?)
+            } else {
+                self.packages
+                    .iter()
+                    .find_map(|(_, asset)| (asset.package.id() == id).then_some(asset))
+            }
         });
         let parsed = if data.ubb_enabled || data.html_enabled {
             crate::text::parse_for(data, text)
@@ -210,7 +221,16 @@ impl TextMeasurer {
         };
         // Bitmap measurement shares the same native layout used to draw glyphs.
         if let Some((_, font)) = data.font.as_deref().and_then(|name| {
-            text_fonts::resolve_bitmap_font(asset, &self.packages, name, object.resource_context())
+            text_fonts::resolve_bitmap_font(
+                asset,
+                templates::PackageAssets {
+                    assets: &self.packages,
+                    registry: &self.package_registry,
+                    handles: &self.package_handles,
+                },
+                name,
+                object.resource_context(),
+            )
         }) {
             if !data.ubb_enabled && !data.html_enabled {
                 let result = fairygui_core::bitmap_text::layout_bitmap_text(
@@ -522,14 +542,29 @@ pub(crate) fn sync_assets(
             measure.font_handles.insert(id, handle);
         }
     }
-    if packages.is_changed() {
+    if packages.is_changed() || measure.registered_handles != runtime.package_handles {
         measure.packages = Assets::default();
+        measure.package_registry = fairygui_core::package::PackageRegistry::new();
+        measure.package_handles.clear();
+        measure.registered_handles = runtime.package_handles.clone();
         measure.revision = measure.revision.wrapping_add(1);
-        for (_, package) in packages.iter() {
-            measure.packages.add(FuiAsset {
+        for package in runtime.registry.packages() {
+            measure.package_registry.add(package.clone(), package.id());
+        }
+        for (id, package) in packages.iter() {
+            let handle = measure.packages.add(FuiAsset {
                 package: package.package.clone(),
                 res_key: package.res_key.clone(),
             });
+            if runtime
+                .package_handles
+                .get(package.package.id())
+                .is_some_and(|selected| selected.id() == id)
+            {
+                measure
+                    .package_handles
+                    .insert(package.package.id().into(), handle);
+            }
         }
     }
     if let Some(images) = images.filter(|images| images.is_changed()) {
