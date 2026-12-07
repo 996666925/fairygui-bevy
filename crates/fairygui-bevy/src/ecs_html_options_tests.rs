@@ -21,7 +21,7 @@ fn fixture(loaded: bool) -> (App, Entity, Handle<FuiAsset>) {
     let handle = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(handle.clone(), "Label"))
+        .spawn(GuiView::new(handle.clone(), "Label"))
         .id();
     if loaded {
         load(&mut app, &handle);
@@ -94,7 +94,7 @@ fn owner_options_wait_for_assets_and_reparse_nested_links_without_replacing_the_
         options.clone(),
     ));
     app.update();
-    assert!(app.world().get::<GuiRootView>(owner).is_none());
+    assert!(app.world().get::<GuiReady>(owner).is_none());
     load(&mut app, &handle);
     app.update();
     let title = child(&mut app, owner, "title");
@@ -216,7 +216,7 @@ fn options_stay_local_and_survive_plain_text_and_ubb_backend_switches() {
     let other = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::new(handle, "Label"),
+            GuiView::new(handle, "Label"),
             GuiText::new("[url=other]Other[/url]"),
             GuiTextFormat {
                 ubb_enabled: true,

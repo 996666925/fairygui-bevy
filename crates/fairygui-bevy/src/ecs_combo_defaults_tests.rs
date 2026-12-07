@@ -9,7 +9,7 @@ fn global_combo_defaults_apply_before_initialize_and_preserve_existing_edits() {
     struct Seen(Vec<i32>);
     app.init_resource::<Seen>().add_systems(
         crate::GuiSchedule::Initialize,
-        |gui: GuiQuery, roots: Query<Entity, Added<GuiRootView>>, mut seen: ResMut<Seen>| {
+        |gui: GuiQuery, roots: Query<Entity, Added<GuiReady>>, mut seen: ResMut<Seen>| {
             for root in &roots {
                 seen.0
                     .push(gui.combo_box(root).unwrap().visible_item_count());
@@ -33,11 +33,11 @@ fn global_combo_defaults_apply_before_initialize_and_preserve_existing_edits() {
         .visible_item_count = 2;
     let second = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "ComboBox"))
+        .spawn(GuiView::new(asset.clone(), "ComboBox"))
         .id();
     let plain = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::ComboBox))
+        .spawn(GuiView::from_type(ObjectType::ComboBox))
         .id();
     app.update();
     assert_eq!(snapshot(&mut app, first).visible_item_count(), 6);
@@ -61,7 +61,7 @@ fn pending_and_async_roots_use_current_defaults_and_allow_owner_overrides() {
         .combo_box
         .visible_item_count = 3;
     app.update();
-    assert!(app.world().get::<GuiRootView>(pending).is_none());
+    assert!(app.world().get::<GuiReady>(pending).is_none());
     app.world_mut()
         .resource_mut::<GuiConfig>()
         .combo_box
@@ -71,14 +71,14 @@ fn pending_and_async_roots_use_current_defaults_and_allow_owner_overrides() {
     assert_eq!(snapshot(&mut app, pending).visible_item_count(), 5);
     let asynchronous = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "ComboBox").with_build_budget(1))
+        .spawn(GuiView::new(asset.clone(), "ComboBox").with_build_budget(1))
         .id();
     let mut requested = GuiComboBoxState::new(vec!["One".into()], vec!["1".into()]);
     requested.visible_item_count = 7;
     let overridden = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::new(asset, "ComboBox").with_build_budget(1),
+            GuiView::new(asset, "ComboBox").with_build_budget(1),
             requested,
         ))
         .id();
@@ -88,8 +88,8 @@ fn pending_and_async_roots_use_current_defaults_and_allow_owner_overrides() {
             .combo_box
             .visible_item_count = 8;
         app.update();
-        if app.world().get::<GuiRootView>(asynchronous).is_some()
-            && app.world().get::<GuiRootView>(overridden).is_some()
+        if app.world().get::<GuiReady>(asynchronous).is_some()
+            && app.world().get::<GuiReady>(overridden).is_some()
         {
             break;
         }

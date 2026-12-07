@@ -43,14 +43,15 @@ fn main() {
 
 fn setup(mut commands: Commands) {
     commands.spawn(Camera2d);
+    commands.spawn(FairyGuiRoot::default());
     let panel = commands
         .spawn((
-            FairyGuiRoot::from_type(ObjectType::Component).with_window_size(),
+            GuiView::from_type(ObjectType::Component).with_window_size(),
             GuiName::new("panel"),
         ))
         .id();
     commands.spawn((
-        FairyGuiRoot::from_type(ObjectType::Text)
+        GuiView::from_type(ObjectType::Text)
             .with_parent(panel)
             .with_position(Vec2::new(36., 36.))
             .with_size(Vec2::new(700., 48.)),
@@ -63,7 +64,7 @@ fn setup(mut commands: Commands) {
     ));
     let button = commands
         .spawn((
-            FairyGuiRoot::from_type(ObjectType::Button)
+            GuiView::from_type(ObjectType::Button)
                 .with_parent(panel)
                 .with_position(Vec2::new(36., 120.))
                 .with_size(Vec2::new(230., 64.)),
@@ -72,7 +73,7 @@ fn setup(mut commands: Commands) {
         ))
         .id();
     commands.spawn((
-        FairyGuiRoot::from_type(ObjectType::Graph)
+        GuiView::from_type(ObjectType::Graph)
             .with_parent(button)
             .with_size(Vec2::new(230., 64.)),
         GuiGraph {
@@ -83,7 +84,7 @@ fn setup(mut commands: Commands) {
         },
     ));
     commands.spawn((
-        FairyGuiRoot::from_type(ObjectType::Text)
+        GuiView::from_type(ObjectType::Text)
             .with_parent(button)
             .with_size(Vec2::new(230., 64.)),
         GuiText::new("Click to increment"),
@@ -98,7 +99,7 @@ fn setup(mut commands: Commands) {
         },
     ));
     commands.spawn((
-        FairyGuiRoot::from_type(ObjectType::Text)
+        GuiView::from_type(ObjectType::Text)
             .with_parent(panel)
             .with_position(Vec2::new(36., 220.))
             .with_size(Vec2::new(300., 48.)),
@@ -115,7 +116,7 @@ fn setup(mut commands: Commands) {
 
 fn bind(
     mut commands: Commands,
-    buttons: Query<&GuiRootView, (With<IncrementButton>, Added<GuiRootView>)>,
+    buttons: Query<&GuiReady, (With<IncrementButton>, Added<GuiReady>)>,
 ) {
     for view in &buttons {
         commands.entity(view.0).observe(increment);
@@ -142,8 +143,8 @@ fn smoke(
         Query<&mut GuiText, With<Counter>>,
         Query<&mut GuiName, With<Counter>>,
     )>,
-    owners: Query<(Entity, &FairyGuiRoot)>,
-    buttons: Query<&GuiRootView, With<IncrementButton>>,
+    owners: Query<(Entity, &GuiView)>,
+    buttons: Query<&GuiReady, With<IncrementButton>>,
     references: Query<&GObjectRef>,
     nodes: Query<&ComputedNode>,
     mut commands: Commands,

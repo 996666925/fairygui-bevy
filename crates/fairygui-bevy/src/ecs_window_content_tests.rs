@@ -198,21 +198,21 @@ fn content_root_aliases_update_declarative_mounts_and_remain_reusable() {
         .id();
     let first = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::Component).with_size(Vec2::new(320., 240.)))
+        .spawn(GuiView::from_type(ObjectType::Component).with_size(Vec2::new(320., 240.)))
         .id();
     let second = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::Component).with_size(Vec2::new(450., 350.)))
+        .spawn(GuiView::from_type(ObjectType::Component).with_size(Vec2::new(450., 350.)))
         .id();
     app.update();
-    let first_view = app.world().get::<GuiRootView>(first).unwrap().0;
-    let second_view = app.world().get::<GuiRootView>(second).unwrap().0;
+    let first_view = app.world().get::<GuiReady>(first).unwrap().0;
+    let second_view = app.world().get::<GuiReady>(second).unwrap().0;
     assert!(assign(&mut app, owner, Some(first)));
     for _ in 0..3 {
         app.update();
     }
     assert_eq!(
-        app.world().get::<FairyGuiRoot>(first).unwrap().parent,
+        app.world().get::<GuiView>(first).unwrap().parent,
         Some(owner)
     );
     assert_eq!(
@@ -227,8 +227,8 @@ fn content_root_aliases_update_declarative_mounts_and_remain_reusable() {
     for _ in 0..3 {
         app.update();
     }
-    assert!(!app.world().get::<FairyGuiRoot>(first).unwrap().active);
-    assert_eq!(app.world().get::<FairyGuiRoot>(first).unwrap().parent, None);
+    assert!(!app.world().get::<GuiView>(first).unwrap().active);
+    assert_eq!(app.world().get::<GuiView>(first).unwrap().parent, None);
     assert_eq!(
         app.world().get::<Visibility>(first_view),
         Some(&Visibility::Hidden)
@@ -238,13 +238,13 @@ fn content_root_aliases_update_declarative_mounts_and_remain_reusable() {
     for _ in 0..3 {
         app.update();
     }
-    assert!(!app.world().get::<FairyGuiRoot>(second).unwrap().active);
+    assert!(!app.world().get::<GuiView>(second).unwrap().active);
     assert!(app.world().get::<ChildOf>(second_view).is_none());
     assert!(assign(&mut app, owner, Some(first_view)));
     for _ in 0..3 {
         app.update();
     }
-    assert!(app.world().get::<FairyGuiRoot>(first).unwrap().active);
+    assert!(app.world().get::<GuiView>(first).unwrap().active);
     assert_eq!(
         app.world().get::<ChildOf>(first_view).unwrap().parent(),
         app.world().get::<GuiWindowState>(owner).unwrap().view()
@@ -257,11 +257,11 @@ fn content_mount_projection_preserves_newer_application_parent_and_active_edits(
     let owner = app.world_mut().spawn(FairyGuiWindow::empty()).id();
     let other = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::Component))
+        .spawn(GuiView::from_type(ObjectType::Component))
         .id();
     let content = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::Component))
+        .spawn(GuiView::from_type(ObjectType::Component))
         .id();
     app.update();
     let mut service = SystemState::<GuiMut>::new(app.world_mut());
@@ -273,17 +273,17 @@ fn content_mount_projection_preserves_newer_application_parent_and_active_edits(
     );
     // A newer application write before deferred projection must win.
     {
-        let mut source = app.world_mut().get_mut::<FairyGuiRoot>(content).unwrap();
+        let mut source = app.world_mut().get_mut::<GuiView>(content).unwrap();
         source.parent = Some(other);
         source.active = false;
     }
     service.apply(app.world_mut());
-    let source = app.world().get::<FairyGuiRoot>(content).unwrap();
+    let source = app.world().get::<GuiView>(content).unwrap();
     assert_eq!(source.parent, Some(other));
     assert!(!source.active);
     app.update();
     assert_eq!(
-        app.world().get::<FairyGuiRoot>(content).unwrap().parent,
+        app.world().get::<GuiView>(content).unwrap().parent,
         Some(other)
     );
 }
@@ -295,7 +295,7 @@ fn content_mount_projection_uses_the_latest_window_assignment_in_one_batch() {
     let second = app.world_mut().spawn(FairyGuiWindow::empty()).id();
     let content = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::Component))
+        .spawn(GuiView::from_type(ObjectType::Component))
         .id();
     app.update();
     let mut service = SystemState::<GuiMut>::new(app.world_mut());
@@ -310,10 +310,10 @@ fn content_mount_projection_uses_the_latest_window_assignment_in_one_batch() {
         app.update();
     }
     assert_eq!(
-        app.world().get::<FairyGuiRoot>(content).unwrap().parent,
+        app.world().get::<GuiView>(content).unwrap().parent,
         Some(second)
     );
-    let content_view = app.world().get::<GuiRootView>(content).unwrap().0;
+    let content_view = app.world().get::<GuiReady>(content).unwrap().0;
     assert_eq!(
         app.world().get::<ChildOf>(content_view).unwrap().parent(),
         app.world().get::<GuiWindowState>(second).unwrap().view()
@@ -324,7 +324,7 @@ fn content_mount_projection_uses_the_latest_window_assignment_in_one_batch() {
 fn content_mount_projection_preserves_newer_detachment_visibility_edits() {
     let (mut app, _) = app(false);
     let owner = app.world_mut().spawn(FairyGuiWindow::empty()).id();
-    let mut source = FairyGuiRoot::from_type(ObjectType::Component);
+    let mut source = GuiView::from_type(ObjectType::Component);
     source.active = false;
     let content = app.world_mut().spawn(source).id();
     app.update();
@@ -337,16 +337,16 @@ fn content_mount_projection_preserves_newer_detachment_visibility_edits() {
             .set_window_content(owner, None)
     );
     {
-        let mut source = app.world_mut().get_mut::<FairyGuiRoot>(content).unwrap();
+        let mut source = app.world_mut().get_mut::<GuiView>(content).unwrap();
         source.parent = None;
         source.active = true;
     }
     service.apply(app.world_mut());
     app.update();
-    let source = app.world().get::<FairyGuiRoot>(content).unwrap();
+    let source = app.world().get::<GuiView>(content).unwrap();
     assert!(source.active);
     assert_eq!(source.parent, None);
-    let view = app.world().get::<GuiRootView>(content).unwrap().0;
+    let view = app.world().get::<GuiReady>(content).unwrap().0;
     assert!(app.world().get::<GuiDisplay>(view).unwrap().on_stage());
     assert!(app.world().get::<ChildOf>(view).is_none());
 }
@@ -358,7 +358,7 @@ fn latest_content_assignment_after_an_application_edit_overrides_that_earlier_ed
     let second = app.world_mut().spawn(FairyGuiWindow::empty()).id();
     let content = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::Component))
+        .spawn(GuiView::from_type(ObjectType::Component))
         .id();
     app.update();
     let mut service = SystemState::<GuiMut>::new(app.world_mut());
@@ -368,10 +368,7 @@ fn latest_content_assignment_after_an_application_edit_overrides_that_earlier_ed
             .unwrap()
             .set_window_content(first, Some(content))
     );
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(content)
-        .unwrap()
-        .active = false;
+    app.world_mut().get_mut::<GuiView>(content).unwrap().active = false;
     assert!(
         service
             .get_mut(app.world_mut())
@@ -380,7 +377,7 @@ fn latest_content_assignment_after_an_application_edit_overrides_that_earlier_ed
     );
     service.apply(app.world_mut());
     app.update();
-    let source = app.world().get::<FairyGuiRoot>(content).unwrap();
+    let source = app.world().get::<GuiView>(content).unwrap();
     assert!(source.active);
     assert_eq!(source.parent, Some(second));
 }
@@ -391,7 +388,7 @@ fn content_projection_cannot_retarget_a_replaced_root_source() {
     let owner = app.world_mut().spawn(FairyGuiWindow::empty()).id();
     let content = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::Component))
+        .spawn(GuiView::from_type(ObjectType::Component))
         .id();
     app.update();
     let mut service = SystemState::<GuiMut>::new(app.world_mut());
@@ -401,15 +398,11 @@ fn content_projection_cannot_retarget_a_replaced_root_source() {
             .unwrap()
             .set_window_content(owner, Some(content))
     );
-    *app.world_mut().get_mut::<FairyGuiRoot>(content).unwrap() =
-        FairyGuiRoot::new(asset, "WindowB");
+    *app.world_mut().get_mut::<GuiView>(content).unwrap() = GuiView::new(asset, "WindowB");
     service.apply(app.world_mut());
     app.update();
-    assert_eq!(
-        app.world().get::<FairyGuiRoot>(content).unwrap().parent,
-        None
-    );
-    let view = app.world().get::<GuiRootView>(content).unwrap().0;
+    assert_eq!(app.world().get::<GuiView>(content).unwrap().parent, None);
+    let view = app.world().get::<GuiReady>(content).unwrap().0;
     assert!(app.world().get::<ChildOf>(view).is_none());
 }
 
@@ -419,17 +412,17 @@ fn exclusive_world_content_assignment_updates_mounts_before_returning() {
     let owner = app.world_mut().spawn(FairyGuiWindow::empty()).id();
     let content = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::Component))
+        .spawn(GuiView::from_type(ObjectType::Component))
         .id();
     app.update();
     assert!(app.world_mut().gui_set_window_content(owner, Some(content)));
     assert_eq!(
-        app.world().get::<FairyGuiRoot>(content).unwrap().parent,
+        app.world().get::<GuiView>(content).unwrap().parent,
         Some(owner)
     );
     app.update();
     assert!(app.world_mut().gui_set_window_content(owner, None));
-    let source = app.world().get::<FairyGuiRoot>(content).unwrap();
+    let source = app.world().get::<GuiView>(content).unwrap();
     assert_eq!(source.parent, None);
     assert!(!source.active);
     let missing = app.world_mut().spawn_empty().id();

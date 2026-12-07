@@ -58,12 +58,9 @@ fn drive(
                 state.panels.push(
                     commands
                         .spawn(
-                            FairyGuiRoot::new(
-                                assets.load("ui/ModalWaiting.fui"),
-                                "WindowModalWaiting",
-                            )
-                            .with_position(Vec2::new(x, 150.))
-                            .with_size(Vec2::new(300., 300.)),
+                            GuiView::new(assets.load("ui/ModalWaiting.fui"), "WindowModalWaiting")
+                                .with_position(Vec2::new(x, 150.))
+                                .with_size(Vec2::new(300., 300.)),
                         )
                         .id(),
                 );
@@ -227,7 +224,7 @@ fn drive(
                 state.buttons.push(
                     commands
                         .spawn((
-                            FairyGuiRoot::new(assets.load("ui/Basics.fui"), "Button1")
+                            GuiView::new(assets.load("ui/Basics.fui"), "Button1")
                                 .with_position(Vec2::new(70. + index as f32 * 380., 530.))
                                 .with_size(Vec2::new(160., 60.)),
                             GuiText::new(format!("Group pivot {pivot}")),
@@ -243,7 +240,7 @@ fn drive(
                 // backgrounds/title, then measure their common group bounds.
                 commands.queue(move |world: &mut World| {
                     let mut runtime = world.non_send_mut::<GuiRuntime>();
-                    let root = runtime.ecs_root_object(owner).unwrap();
+                    let root = runtime.view_object(owner).unwrap();
                     let store = runtime.store_mut();
                     let members = store.object(root).unwrap().children().to_vec();
                     let group = store.create(fairygui_core::package::ObjectType::Group);
@@ -416,7 +413,7 @@ fn drive(
                 state.loader_panels.push(
                     commands
                         .spawn(
-                            FairyGuiRoot::new(assets.load("ui/Basics.fui"), "Demo_Loader")
+                            GuiView::new(assets.load("ui/Basics.fui"), "Demo_Loader")
                                 .with_position(Vec2::new(x, 180.))
                                 .with_size(Vec2::new(360., 260.)),
                         )

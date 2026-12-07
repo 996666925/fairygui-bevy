@@ -26,7 +26,7 @@ fn exported_button_instance_styles_and_selection_are_projected_on_the_first_fram
             .unwrap(),
             res_key: "ui/ButtonInstance".into(),
         });
-    let owner = app.world_mut().spawn(FairyGuiRoot::new(asset, "Main")).id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
     app.update();
     for (name, value, selected, size, color) in [
         ("common", "COMMON", false, 24., Color::srgb_u8(51, 153, 204)),
@@ -128,7 +128,7 @@ fn fixture(loaded: bool) -> (App, Entity, Handle<FuiAsset>) {
     let asset = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "Button2"))
+        .spawn(GuiView::new(asset.clone(), "Button2"))
         .id();
     if loaded {
         load(&mut app, &asset);
@@ -160,7 +160,7 @@ fn child(app: &mut App, owner: Entity, name: &str) -> Entity {
         .unwrap()
 }
 fn view(app: &App, owner: Entity) -> Entity {
-    app.world().get::<GuiRootView>(owner).unwrap().0
+    app.world().get::<GuiReady>(owner).unwrap().0
 }
 
 #[test]
@@ -310,7 +310,7 @@ fn ecs_related_controller_and_page_apply_before_selection_and_retain_identity_af
 fn delayed_owner_settings_select_before_initialize_and_keep_base_title_and_icon() {
     #[derive(Resource, Default)]
     struct Seen(bool);
-    fn inspect(roots: Query<Entity, Added<GuiRootView>>, gui: GuiQuery, mut seen: ResMut<Seen>) {
+    fn inspect(roots: Query<Entity, Added<GuiReady>>, gui: GuiQuery, mut seen: ResMut<Seen>) {
         for owner in &roots {
             assert_eq!(gui.button_settings(owner).unwrap().mode, ButtonMode::Check);
             assert_eq!(gui.text(owner), Some("Base"));
@@ -462,7 +462,7 @@ fn direct_fire_click_updates_selection_once_without_click_or_popup_and_retains_f
     }
     let (mut app, owner, asset) = fixture(true);
     let button = view(&app, owner);
-    let mut source = FairyGuiRoot::new(asset, "Component12");
+    let mut source = GuiView::new(asset, "Component12");
     source.active = false;
     let popup = app.world_mut().spawn(source).id();
     app.world_mut()

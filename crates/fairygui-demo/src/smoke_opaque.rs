@@ -76,7 +76,7 @@ fn drive(
             state.owners.push(
                 commands
                     .spawn(
-                        FairyGuiRoot::new(asset.clone(), "Demo_Graph")
+                        GuiView::new(asset.clone(), "Demo_Graph")
                             .with_position(Vec2::new(300., 180.))
                             .with_size(Vec2::new(300., 200.)),
                     )

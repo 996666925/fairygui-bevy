@@ -27,12 +27,9 @@ fn fixture() -> (App, Entity, GObjectId, Entity, GObjectId, Entity) {
             package,
             res_key: "ui/PullToRefresh".into(),
         });
-    let owner = app
-        .world_mut()
-        .spawn(FairyGuiRoot::new(handle, "Main"))
-        .id();
+    let owner = app.world_mut().spawn(GuiView::new(handle, "Main")).id();
     app.update();
-    let root = app.world().get::<GuiRootInstance>(owner).unwrap().object;
+    let root = app.world().get::<GuiViewState>(owner).unwrap().object;
     let runtime = app.world().non_send::<GuiRuntime>();
     let first = runtime.store().child_by_name(root, "list1").unwrap();
     let second = runtime.store().child_by_name(root, "list2").unwrap();
@@ -186,7 +183,7 @@ fn ecs_ordinary_list_configuration_errors_preserve_content_and_virtual_mode() {
         .unwrap()
         .items()
         .to_vec();
-    let root = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let root = app.world().get::<GuiReady>(owner).unwrap().0;
     app.world_mut().entity_mut(root).insert(titles(10));
     app.update();
     assert_eq!(

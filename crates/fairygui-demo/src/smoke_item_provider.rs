@@ -90,11 +90,7 @@ pub(super) fn install(app: &mut App) {
                 .before(PickingSystems::ProcessInput),
         );
 }
-fn bind(
-    mut commands: Commands,
-    roots: Query<(Entity, &FairyGuiRoot), Added<GuiRootView>>,
-    gui: GuiQuery,
-) {
+fn bind(mut commands: Commands, roots: Query<(Entity, &GuiView), Added<GuiReady>>, gui: GuiQuery) {
     for (root, source) in &roots {
         if !source
             .asset
@@ -181,7 +177,7 @@ fn drive(
             state.owner = Some(
                 commands
                     .spawn((
-                        FairyGuiRoot::new(assets.load("ui/Chat.fui"), "Main"),
+                        GuiView::new(assets.load("ui/Chat.fui"), "Main"),
                         chat_demo::ChatFixture,
                     ))
                     .id(),

@@ -29,7 +29,7 @@ fn fixture() -> (App, Entity) {
             .unwrap(),
             res_key: "ui/TextTemplate".into(),
         });
-    let owner = app.world_mut().spawn(FairyGuiRoot::new(asset, "Main")).id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
     app.update();
     (app, owner)
 }
@@ -263,13 +263,13 @@ fn owner_variables_wait_for_assets_and_translation_precedes_expansion() {
     let owner = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::new(handle.clone(), "Label"),
+            GuiView::new(handle.clone(), "Label"),
             GuiText::new("!welcome!"),
             GuiTextVars::new([("name", "中文")]),
         ))
         .id();
     app.update();
-    assert!(app.world().get::<GuiRootView>(owner).is_none());
+    assert!(app.world().get::<GuiReady>(owner).is_none());
     let mut table = crate::core::translation::TranslationTable::new();
     table.set("welcome", "Welcome {name}!");
     app.world_mut()

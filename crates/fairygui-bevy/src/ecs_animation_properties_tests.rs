@@ -7,7 +7,7 @@ use bevy::{ecs::system::SystemState, prelude::*};
 fn delayed_owner_properties_and_timeline_metadata_are_available_at_initialize() {
     #[derive(Resource, Default)]
     struct Seen(bool);
-    fn inspect(roots: Query<Entity, Added<GuiRootView>>, gui: GuiQuery, mut seen: ResMut<Seen>) {
+    fn inspect(roots: Query<Entity, Added<GuiReady>>, gui: GuiQuery, mut seen: ResMut<Seen>) {
         for owner in &roots {
             let animation = gui.animation(owner).unwrap();
             assert!(!animation.playing && !animation.is_ended());

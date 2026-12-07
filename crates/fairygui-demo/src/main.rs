@@ -369,7 +369,7 @@ fn keep_close_button_on_top(
 }
 
 fn fit_fullscreen_demo_roots(
-    roots: Query<(&GuiRootView, &FairyGuiRoot), Added<GuiRootView>>,
+    roots: Query<(Entity, &GuiView), Added<GuiReady>>,
     windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
     mut transforms: Query<&mut GuiTransform>,
 ) {
@@ -385,7 +385,7 @@ fn fit_fullscreen_demo_roots(
         {
             continue;
         }
-        let Ok(mut transform) = transforms.get_mut(view.0) else {
+        let Ok(mut transform) = transforms.get_mut(view) else {
             continue;
         };
         // Supersede generic centering on this root's first materialized frame.
@@ -398,6 +398,7 @@ fn fit_fullscreen_demo_roots(
 
 fn setup_camera(mut commands: Commands) {
     commands.spawn(Camera2d);
+    commands.spawn(FairyGuiRoot::default());
 }
 
 /// 加载主菜单。资产是异步的，因此每帧检查一次。
@@ -407,7 +408,7 @@ fn boot_menu(
     asset_server: Res<AssetServer>,
     windows: Query<&Window>,
     gui: GuiQuery,
-    roots: Query<&GuiRootInstance>,
+    roots: Query<&GuiViewState>,
     mut demo: ResMut<Demo>,
 ) {
     if demo.menu.is_some() {
@@ -416,14 +417,10 @@ fn boot_menu(
 
     if demo.menu_owner.is_none() {
         let handle = asset_server.load::<FuiAsset>(MENU_PACKAGE);
-        demo.menu_owner = Some(
-            commands
-                .spawn(FairyGuiRoot::new(handle.clone(), MENU_ITEM))
-                .id(),
-        );
+        demo.menu_owner = Some(commands.spawn(GuiView::new(handle.clone(), MENU_ITEM)).id());
         let close_owner = commands
             .spawn((
-                FairyGuiRoot::new(handle.clone(), CLOSE_ITEM),
+                GuiView::new(handle.clone(), CLOSE_ITEM),
                 GuiDisplay::hidden(),
             ))
             .id();
@@ -479,7 +476,7 @@ fn open_pending_demo(
     assets: Res<Assets<FuiAsset>>,
     windows: Query<&Window>,
     gui: GuiQuery,
-    roots: Query<&GuiRootInstance>,
+    roots: Query<&GuiViewState>,
     mut demo: ResMut<Demo>,
     mut controller: ResMut<demos::DemoController>,
 ) {
@@ -534,7 +531,7 @@ fn open_pending_demo(
         demo.loading = None;
         return;
     }
-    let mut source = FairyGuiRoot::new(handle.clone(), "Main");
+    let mut source = GuiView::new(handle.clone(), "Main");
     if matches!(name.as_str(), "Chat" | "Guide" | "Joystick") {
         source = source.with_position(Vec2::ZERO).with_window_size();
     }

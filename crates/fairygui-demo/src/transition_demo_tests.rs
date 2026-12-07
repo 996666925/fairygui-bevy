@@ -33,7 +33,7 @@ fn fixture(index: usize) -> (App, Entity, Entity) {
         });
     let menu = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "Main"))
+        .spawn(GuiView::new(asset.clone(), "Main"))
         .id();
     app.world_mut().resource_mut::<DemoController>().root_owner = Some(menu);
     let name = [
@@ -47,14 +47,14 @@ fn fixture(index: usize) -> (App, Entity, Entity) {
     let owner = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::new(asset, name),
+            GuiView::new(asset, name),
             DemoRootKind::TransitionSample { index },
         ))
         .id();
     for _ in 0..3 {
         app.update();
     }
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     (app, owner, view)
 }
 fn edit(app: &mut App, owner: Entity, f: impl FnOnce(&mut GuiTransitionMut<'_, '_, '_>)) {

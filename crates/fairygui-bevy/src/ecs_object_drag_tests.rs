@@ -52,12 +52,12 @@ fn fixture() -> (App, Entity, Entity, Entity, Entity) {
         });
     let page = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "Demo_Drag&Drop"))
+        .spawn(GuiView::new(asset, "Demo_Drag&Drop"))
         .id();
     app.update();
     app.update();
     let runtime = app.world().non_send::<GuiRuntime>();
-    let root = app.world().get::<GuiRootInstance>(page).unwrap().object;
+    let root = app.world().get::<GuiViewState>(page).unwrap().object;
     let control = runtime.store().child_by_name(root, "a").unwrap();
     let bounds = runtime.store().child_by_name(root, "bounds").unwrap();
     let control = runtime.entity_of(control).unwrap();
@@ -186,22 +186,20 @@ fn draggable_threshold_native_start_events_rounding_state_ticks_and_release_supp
 fn draggable_owner_configuration_drives_view_motion_and_projects_state_to_both_entities() {
     for window_owner in [false, true] {
         let (mut app, window, page, _, _) = fixture();
-        let asset = app.world().get::<FairyGuiRoot>(page).unwrap().asset.clone();
+        let asset = app.world().get::<GuiView>(page).unwrap().asset.clone();
         let owner = if window_owner {
             let mut source = crate::FairyGuiWindow::new(asset, "Button1");
             source.center_on_create = false;
             source.draggable = false;
             app.world_mut().spawn(source).id()
         } else {
-            app.world_mut()
-                .spawn(FairyGuiRoot::new(asset, "Button1"))
-                .id()
+            app.world_mut().spawn(GuiView::new(asset, "Button1")).id()
         };
         app.world_mut()
             .entity_mut(owner)
             .insert((GuiDraggable::default(), crate::GuiOpaque(true)));
         app.update();
-        let view = app.world().get::<crate::GuiRootView>(owner).unwrap().0;
+        let view = app.world().get::<crate::GuiReady>(owner).unwrap().0;
         assert_eq!(
             app.world().get::<GuiObjectDragState>(owner),
             Some(&GuiObjectDragState::default())
@@ -241,12 +239,12 @@ fn draggable_owner_configuration_drives_view_motion_and_projects_state_to_both_e
 #[test]
 fn draggable_owner_waits_for_assets_rebuilds_and_yields_to_view_configuration() {
     let (mut app, _, page, _, _) = fixture();
-    let asset = app.world().get::<FairyGuiRoot>(page).unwrap().asset.clone();
+    let asset = app.world().get::<GuiView>(page).unwrap().asset.clone();
     let pending = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let owner = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::new(pending.clone(), "Button1"),
+            GuiView::new(pending.clone(), "Button1"),
             GuiDraggable {
                 bounds: Some(GuiDragBounds::Stage(fairygui_core::Rect::new(
                     10., 20., 500., 400.,
@@ -269,7 +267,7 @@ fn draggable_owner_waits_for_assets_rebuilds_and_yields_to_view_configuration() 
         .insert(pending.id(), loaded)
         .unwrap();
     app.update();
-    let view = app.world().get::<crate::GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<crate::GuiReady>(owner).unwrap().0;
     let object = app.world().get::<GObjectRef>(view).unwrap().0;
     let expected = Some(fairygui_core::Rect::new(10., 20., 500., 400.));
     assert_eq!(
@@ -286,18 +284,22 @@ fn draggable_owner_waits_for_assets_rebuilds_and_yields_to_view_configuration() 
     );
     app.world_mut().entity_mut(view).remove::<GuiDraggable>();
     app.update();
-    assert_eq!(
-        app.world().non_send::<GuiRuntime>().object_drag_bindings[&object].bounds,
-        expected
+    assert!(
+        !app.world()
+            .non_send::<GuiRuntime>()
+            .object_drag_bindings
+            .contains_key(&object)
     );
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
-        .unwrap()
-        .item_name = "Button2".into();
+    app.world_mut().entity_mut(owner).insert(GuiDraggable {
+        bounds: Some(GuiDragBounds::Stage(fairygui_core::Rect::new(
+            10., 20., 500., 400.,
+        ))),
+    });
+    app.world_mut().get_mut::<GuiView>(owner).unwrap().item_name = "Button2".into();
     app.update();
-    let new_view = app.world().get::<crate::GuiRootView>(owner).unwrap().0;
-    assert_ne!(new_view, view);
-    assert!(app.world().get_entity(view).is_err());
+    let new_view = app.world().get::<crate::GuiReady>(owner).unwrap().0;
+    assert_eq!(new_view, view);
+    assert!(app.world().get_entity(view).is_ok());
     let new = app.world().get::<GObjectRef>(new_view).unwrap().0;
     assert_eq!(
         app.world().non_send::<GuiRuntime>().object_drag_bindings[&new].bounds,
@@ -316,7 +318,7 @@ fn draggable_owner_waits_for_assets_rebuilds_and_yields_to_view_configuration() 
             .non_send::<GuiRuntime>()
             .object_drag_eligible(new)
     );
-    app.world_mut().entity_mut(owner).remove::<FairyGuiRoot>();
+    app.world_mut().entity_mut(owner).remove::<GuiView>();
     app.update();
     assert!(app.world().get::<GuiObjectDragState>(owner).is_none());
 }
@@ -376,15 +378,13 @@ fn draggable_bounds_accept_root_and_window_owners_and_reject_stale_templates() {
             .unwrap()
             .resolution
             .set(12000., 12000.);
-        let asset = app.world().get::<FairyGuiRoot>(page).unwrap().asset.clone();
+        let asset = app.world().get::<GuiView>(page).unwrap().asset.clone();
         let owner = if window_bounds {
             let mut source = crate::FairyGuiWindow::new(asset, "WindowA");
             source.center_on_create = false;
             app.world_mut().spawn(source).id()
         } else {
-            app.world_mut()
-                .spawn(FairyGuiRoot::new(asset, "Button1"))
-                .id()
+            app.world_mut().spawn(GuiView::new(asset, "Button1")).id()
         };
         app.update();
         {
@@ -433,10 +433,10 @@ fn draggable_bounds_accept_root_and_window_owners_and_reject_stale_templates() {
                 .remove::<crate::FairyGuiWindow>()
                 .insert(source);
         } else {
-            let source = app.world().get::<FairyGuiRoot>(owner).unwrap().clone();
+            let source = app.world().get::<GuiView>(owner).unwrap().clone();
             app.world_mut()
                 .entity_mut(owner)
-                .remove::<FairyGuiRoot>()
+                .remove::<GuiView>()
                 .insert(source);
         }
         use bevy::ecs::system::RunSystemOnce;
@@ -468,16 +468,13 @@ fn draggable_hidden_offstage_modal_and_reparented_sources_stop_without_resuming(
                 }
             }
             1 => {
-                app.world_mut()
-                    .get_mut::<FairyGuiRoot>(page)
-                    .unwrap()
-                    .active = false;
+                app.world_mut().get_mut::<GuiView>(page).unwrap().active = false;
             }
             2 => {
                 app.world_mut().get_mut::<Window>(window).unwrap().focused = false;
             }
             3 => {
-                let handle = app.world().get::<FairyGuiRoot>(page).unwrap().asset.clone();
+                let handle = app.world().get::<GuiView>(page).unwrap().asset.clone();
                 app.world_mut()
                     .insert_resource(crate::GuiGlobalWaitSettings::new(handle, "WindowA"));
                 app.world_mut()
@@ -643,7 +640,7 @@ fn draggable_touch_owner_excludes_second_finger_and_reports_cancel_end_once() {
 fn draggable_distinct_controls_can_move_under_independent_fingers() {
     let (mut app, window, page, first, _) = fixture();
     let runtime = app.world().non_send::<GuiRuntime>();
-    let root = app.world().get::<GuiRootInstance>(page).unwrap().object;
+    let root = app.world().get::<GuiViewState>(page).unwrap().object;
     let second = runtime.store().child_by_name(root, "d").unwrap();
     let second = runtime.entity_of(second).unwrap();
     app.world_mut()
@@ -758,13 +755,10 @@ fn draggable_and_proxy_sources_reserve_their_press_before_ancestor_scrolling() {
                 package,
                 res_key: "ui/ListEffect".into(),
             });
-        let owner = app
-            .world_mut()
-            .spawn(FairyGuiRoot::new(handle, "Main"))
-            .id();
+        let owner = app.world_mut().spawn(GuiView::new(handle, "Main")).id();
         app.update();
         let runtime = app.world().non_send::<GuiRuntime>();
-        let root = app.world().get::<GuiRootInstance>(owner).unwrap().object;
+        let root = app.world().get::<GuiViewState>(owner).unwrap().object;
         let list = runtime.store().child_by_name(root, "mailList").unwrap();
         let view = runtime.entity_of(list).unwrap();
         app.world_mut()

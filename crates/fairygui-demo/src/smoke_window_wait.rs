@@ -138,10 +138,7 @@ fn drive(
             gui_edit.edit(menu, |object: &mut GuiObjectMut| object.set_visible(false));
             state.page = Some(
                 commands
-                    .spawn(FairyGuiRoot::new(
-                        assets.load("ui/ModalWaiting.fui"),
-                        "Main",
-                    ))
+                    .spawn(GuiView::new(assets.load("ui/ModalWaiting.fui"), "Main"))
                     .id(),
             );
             next = true;

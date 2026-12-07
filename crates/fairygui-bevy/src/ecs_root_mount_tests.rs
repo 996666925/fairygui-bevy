@@ -42,13 +42,13 @@ fn load_parent(app: &mut App, handle: &Handle<FuiAsset>) {
         .unwrap();
 }
 fn view(app: &App, owner: Entity) -> Entity {
-    app.world().get::<GuiRootView>(owner).unwrap().0
+    app.world().get::<GuiReady>(owner).unwrap().0
 }
 fn object(app: &App, owner: Entity) -> GObjectId {
-    app.world().get::<GuiRootInstance>(owner).unwrap().object
+    app.world().get::<GuiViewState>(owner).unwrap().object
 }
-fn mount(app: &App, owner: Entity) -> GuiRootMountState {
-    *app.world().get::<GuiRootMountState>(owner).unwrap()
+fn mount(app: &App, owner: Entity) -> GuiMountState {
+    *app.world().get::<GuiMountState>(owner).unwrap()
 }
 fn child(app: &mut App, owner: Entity, name: &str) -> Entity {
     SystemState::<GuiQuery>::new(app.world_mut())
@@ -66,7 +66,7 @@ fn pending_parent_keeps_a_ready_child_off_stage_then_mounts_before_its_first_ini
     struct Initial(bool);
     #[allow(clippy::type_complexity)]
     fn inspect(
-        roots: Query<(Entity, &FairyGuiRoot), (With<Nested>, Added<GuiRootView>)>,
+        roots: Query<(Entity, &GuiView), (With<Nested>, Added<GuiReady>)>,
         gui: GuiQuery,
         mut initial: ResMut<Initial>,
     ) {
@@ -82,7 +82,7 @@ fn pending_parent_keeps_a_ready_child_off_stage_then_mounts_before_its_first_ini
             assert_eq!(gui.slider(owner).unwrap().value(), 0.25);
             assert_eq!(
                 gui.root_mount(owner),
-                Some(&GuiRootMountState::Mounted {
+                Some(&GuiMountState::Mounted {
                     parent: source.parent
                 })
             );
@@ -94,12 +94,12 @@ fn pending_parent_keeps_a_ready_child_off_stage_then_mounts_before_its_first_ini
         .add_systems(crate::GuiSchedule::Initialize, inspect);
     let parent = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(pending.clone(), "Main").with_position(Vec2::new(50., 40.)))
+        .spawn(GuiView::new(pending.clone(), "Main").with_position(Vec2::new(50., 40.)))
         .id();
     let owner = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::new(ready, "Slider_HZ")
+            GuiView::new(ready, "Slider_HZ")
                 .with_parent(parent)
                 .with_position(Vec2::new(17., 23.))
                 .with_size(Vec2::new(200., 30.)),
@@ -112,8 +112,8 @@ fn pending_parent_keeps_a_ready_child_off_stage_then_mounts_before_its_first_ini
     for _ in 0..3 {
         app.update();
     }
-    assert_eq!(mount(&app, owner), GuiRootMountState::WaitingForParent);
-    assert!(app.world().get::<GuiRootView>(owner).is_none());
+    assert_eq!(mount(&app, owner), GuiMountState::WaitingForParent);
+    assert!(app.world().get::<GuiReady>(owner).is_none());
     assert!(
         !app.world()
             .non_send::<GuiRuntime>()
@@ -138,7 +138,7 @@ fn pending_parent_keeps_a_ready_child_off_stage_then_mounts_before_its_first_ini
     let tick = app
         .world()
         .entity(owner)
-        .get_ref::<GuiRootMountState>()
+        .get_ref::<GuiMountState>()
         .unwrap()
         .last_changed();
     app.update();
@@ -146,7 +146,7 @@ fn pending_parent_keeps_a_ready_child_off_stage_then_mounts_before_its_first_ini
     assert_eq!(
         app.world()
             .entity(owner)
-            .get_ref::<GuiRootMountState>()
+            .get_ref::<GuiMountState>()
             .unwrap()
             .last_changed(),
         tick
@@ -158,18 +158,18 @@ fn owners_and_control_views_support_retained_moves_detach_restore_and_top_level_
     let (mut app, ready, _) = fixture();
     let a = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(ready.clone(), "Demo_Button"))
+        .spawn(GuiView::new(ready.clone(), "Demo_Button"))
         .id();
     let b = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(ready.clone(), "Demo_Button").with_position(Vec2::new(500., 0.)))
+        .spawn(GuiView::new(ready.clone(), "Demo_Button").with_position(Vec2::new(500., 0.)))
         .id();
     app.update();
     let container = view(&app, b);
     let owner = app
         .world_mut()
         .spawn(
-            FairyGuiRoot::new(ready, "Slider_HZ")
+            GuiView::new(ready, "Slider_HZ")
                 .with_parent(a)
                 .with_position(Vec2::new(10., 20.)),
         )
@@ -177,10 +177,7 @@ fn owners_and_control_views_support_retained_moves_detach_restore_and_top_level_
     app.update();
     let nested = view(&app, owner);
     let native = object(&app, owner);
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
-        .unwrap()
-        .parent = Some(container);
+    app.world_mut().get_mut::<GuiView>(owner).unwrap().parent = Some(container);
     app.update();
     assert_eq!(object(&app, owner), native);
     assert_eq!(view(&app, owner), nested);
@@ -190,31 +187,25 @@ fn owners_and_control_views_support_retained_moves_detach_restore_and_top_level_
     );
     assert_eq!(
         mount(&app, owner),
-        GuiRootMountState::Mounted {
+        GuiMountState::Mounted {
             parent: Some(container)
         }
     );
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
-        .unwrap()
-        .active = false;
+    app.world_mut().get_mut::<GuiView>(owner).unwrap().active = false;
     app.update();
-    assert_eq!(mount(&app, owner), GuiRootMountState::Detached);
+    assert_eq!(mount(&app, owner), GuiMountState::Detached);
     assert!(app.world().get::<ChildOf>(nested).is_none());
     assert_eq!(
         app.world().get::<Visibility>(nested),
         Some(&Visibility::Hidden)
     );
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
-        .unwrap()
-        .active = true;
+    app.world_mut().get_mut::<GuiView>(owner).unwrap().active = true;
     app.update();
     assert_eq!(
         app.world().get::<ChildOf>(nested).unwrap().parent(),
         container
     );
-    app.world_mut().get_mut::<FairyGuiRoot>(b).unwrap().active = false;
+    app.world_mut().get_mut::<GuiView>(b).unwrap().active = false;
     app.update();
     assert_eq!(view(&app, owner), nested);
     assert!(
@@ -223,7 +214,7 @@ fn owners_and_control_views_support_retained_moves_detach_restore_and_top_level_
             .store()
             .is_on_stage(native)
     );
-    app.world_mut().get_mut::<FairyGuiRoot>(b).unwrap().active = true;
+    app.world_mut().get_mut::<GuiView>(b).unwrap().active = true;
     app.update();
     assert!(
         app.world()
@@ -231,10 +222,7 @@ fn owners_and_control_views_support_retained_moves_detach_restore_and_top_level_
             .store()
             .is_on_stage(native)
     );
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
-        .unwrap()
-        .parent = None;
+    app.world_mut().get_mut::<GuiView>(owner).unwrap().parent = None;
     app.update();
     assert_eq!(view(&app, owner), nested);
     assert!(app.world().get::<ChildOf>(nested).is_none());
@@ -251,17 +239,17 @@ fn declared_cycles_and_leaf_parents_stay_off_stage_and_recover_when_fixed() {
     let (mut app, ready, _) = fixture();
     let a = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(ready.clone(), "Demo_Button"))
+        .spawn(GuiView::new(ready.clone(), "Demo_Button"))
         .id();
     let b = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(ready.clone(), "Slider_HZ").with_parent(a))
+        .spawn(GuiView::new(ready.clone(), "Slider_HZ").with_parent(a))
         .id();
-    app.world_mut().get_mut::<FairyGuiRoot>(a).unwrap().parent = Some(b);
+    app.world_mut().get_mut::<GuiView>(a).unwrap().parent = Some(b);
     app.update();
     for owner in [a, b] {
-        assert_eq!(mount(&app, owner), GuiRootMountState::ParentCycle);
-        assert!(app.world().get::<GuiRootView>(owner).is_none());
+        assert_eq!(mount(&app, owner), GuiMountState::ParentCycle);
+        assert!(app.world().get::<GuiReady>(owner).is_none());
         assert!(
             !app.world()
                 .non_send::<GuiRuntime>()
@@ -269,16 +257,16 @@ fn declared_cycles_and_leaf_parents_stay_off_stage_and_recover_when_fixed() {
                 .is_on_stage(object(&app, owner))
         );
     }
-    app.world_mut().get_mut::<FairyGuiRoot>(a).unwrap().parent = None;
+    app.world_mut().get_mut::<GuiView>(a).unwrap().parent = None;
     app.update();
     assert_eq!(
         app.world().get::<ChildOf>(view(&app, b)).unwrap().parent(),
         view(&app, a)
     );
     let leaf = child(&mut app, a, "n8");
-    app.world_mut().get_mut::<FairyGuiRoot>(b).unwrap().parent = Some(leaf);
+    app.world_mut().get_mut::<GuiView>(b).unwrap().parent = Some(leaf);
     app.update();
-    assert_eq!(mount(&app, b), GuiRootMountState::InvalidParent);
+    assert_eq!(mount(&app, b), GuiMountState::InvalidParent);
     assert!(
         !app.world()
             .non_send::<GuiRuntime>()
@@ -287,15 +275,12 @@ fn declared_cycles_and_leaf_parents_stay_off_stage_and_recover_when_fixed() {
     );
     // A component in the root's own subtree is a cycle too.
     let grip = child(&mut app, b, "grip");
-    app.world_mut().get_mut::<FairyGuiRoot>(b).unwrap().parent = Some(grip);
+    app.world_mut().get_mut::<GuiView>(b).unwrap().parent = Some(grip);
     app.update();
-    assert_eq!(mount(&app, b), GuiRootMountState::ParentCycle);
-    app.world_mut().get_mut::<FairyGuiRoot>(b).unwrap().parent = Some(a);
+    assert_eq!(mount(&app, b), GuiMountState::ParentCycle);
+    app.world_mut().get_mut::<GuiView>(b).unwrap().parent = Some(a);
     app.update();
-    assert_eq!(
-        mount(&app, b),
-        GuiRootMountState::Mounted { parent: Some(a) }
-    );
+    assert_eq!(mount(&app, b), GuiMountState::Mounted { parent: Some(a) });
 }
 
 #[test]
@@ -303,28 +288,28 @@ fn destroying_a_parent_reclaims_nested_views_and_owner_targets_rebuild_after_rep
     let (mut app, ready, _) = fixture();
     let parent = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(ready.clone(), "Demo_Button"))
+        .spawn(GuiView::new(ready.clone(), "Demo_Button"))
         .id();
     let nested = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(ready.clone(), "Slider_HZ").with_parent(parent))
+        .spawn(GuiView::new(ready.clone(), "Slider_HZ").with_parent(parent))
         .id();
     app.update();
     let old = view(&app, nested);
     let old_object = object(&app, nested);
     app.world_mut()
-        .get_mut::<FairyGuiRoot>(parent)
+        .get_mut::<GuiView>(parent)
         .unwrap()
         .item_name = "Demo_Controller".into();
     app.update();
-    assert!(app.world().get_entity(old).is_err());
+    assert!(app.world().get_entity(old).is_ok());
     assert!(
         !app.world()
             .non_send::<GuiRuntime>()
             .store()
             .contains(old_object)
     );
-    assert_ne!(view(&app, nested), old);
+    assert_eq!(view(&app, nested), old);
     assert_eq!(
         app.world()
             .get::<ChildOf>(view(&app, nested))
@@ -336,8 +321,8 @@ fn destroying_a_parent_reclaims_nested_views_and_owner_targets_rebuild_after_rep
     app.world_mut().despawn(parent);
     app.update();
     assert!(app.world().get_entity(replacement_view).is_err());
-    assert_eq!(mount(&app, nested), GuiRootMountState::WaitingForParent);
-    assert!(app.world().get::<GuiRootView>(nested).is_none());
+    assert!(app.world().get_entity(nested).is_err());
+    assert!(app.world().get::<GuiReady>(nested).is_none());
     let retained_count = app.world().non_send::<GuiRuntime>().store().len();
     for _ in 0..3 {
         app.update();
@@ -346,7 +331,9 @@ fn destroying_a_parent_reclaims_nested_views_and_owner_targets_rebuild_after_rep
         app.world().non_send::<GuiRuntime>().store().len(),
         retained_count
     );
-    app.world_mut().despawn(nested);
+    if app.world().get_entity(nested).is_ok() {
+        app.world_mut().despawn(nested);
+    }
     app.update();
     assert_eq!(app.world().non_send::<GuiRuntime>().store().len(), 0);
 }
@@ -359,23 +346,21 @@ fn moving_a_child_before_its_parent_is_destroyed_preserves_the_child_and_its_app
     let (mut app, ready, _) = fixture();
     let parent = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(ready.clone(), "Demo_Button"))
+        .spawn(GuiView::new(ready.clone(), "Demo_Button"))
         .id();
     let next = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(ready.clone(), "Demo_Controller"))
+        .spawn(GuiView::new(ready.clone(), "Demo_Controller"))
         .id();
     let nested = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(ready, "Slider_HZ").with_parent(parent))
+        .spawn(GuiView::new(ready, "Slider_HZ").with_parent(parent))
         .id();
     app.update();
     let retained = view(&app, nested);
     app.world_mut().entity_mut(retained).insert(Keep);
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(nested)
-        .unwrap()
-        .parent = Some(next);
+    app.world_mut().get_mut::<GuiView>(nested).unwrap().parent = Some(next);
+    app.world_mut().entity_mut(nested).insert(ChildOf(next));
     app.world_mut().despawn(parent);
     app.update();
     assert_eq!(view(&app, nested), retained);
@@ -384,10 +369,11 @@ fn moving_a_child_before_its_parent_is_destroyed_preserves_the_child_and_its_app
         app.world().get::<ChildOf>(retained).unwrap().parent(),
         view(&app, next)
     );
-    app.world_mut().entity_mut(nested).remove::<FairyGuiRoot>();
+    app.world_mut().entity_mut(nested).remove::<GuiView>();
     app.update();
-    assert!(app.world().get_entity(retained).is_err());
-    assert!(app.world().get::<GuiRootMountState>(nested).is_none());
+    assert!(app.world().get_entity(retained).is_ok());
+    assert!(app.world().get::<GObjectRef>(retained).is_none());
+    assert!(app.world().get::<GuiMountState>(nested).is_none());
 }
 
 #[test]
@@ -395,24 +381,18 @@ fn newly_created_owner_chains_mount_regardless_of_creation_order() {
     let (mut app, ready, _) = fixture();
     let leaf = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(ready.clone(), "Slider_HZ"))
+        .spawn(GuiView::new(ready.clone(), "Slider_HZ"))
         .id();
     let middle = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(ready.clone(), "Component1"))
+        .spawn(GuiView::new(ready.clone(), "Component1"))
         .id();
     let top = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(ready, "Demo_Button"))
+        .spawn(GuiView::new(ready, "Demo_Button"))
         .id();
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(leaf)
-        .unwrap()
-        .parent = Some(middle);
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(middle)
-        .unwrap()
-        .parent = Some(top);
+    app.world_mut().get_mut::<GuiView>(leaf).unwrap().parent = Some(middle);
+    app.world_mut().get_mut::<GuiView>(middle).unwrap().parent = Some(top);
     for _ in 0..3 {
         app.update();
     }
@@ -447,7 +427,7 @@ fn window_owner_mounts_inherit_hidden_state_and_destruction() {
         .id();
     let nested = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(ready, "Slider_HZ").with_parent(window))
+        .spawn(GuiView::new(ready, "Slider_HZ").with_parent(window))
         .id();
     app.update();
     let window_view = app.world().get::<GuiWindowState>(window).unwrap().view();
@@ -470,6 +450,7 @@ fn window_owner_mounts_inherit_hidden_state_and_destruction() {
     );
     app.world_mut().despawn(window);
     app.update();
-    assert!(app.world().get_entity(nested_view).is_err());
-    assert!(app.world().get::<GuiRootView>(nested).is_none());
+    assert!(app.world().get_entity(nested_view).is_ok());
+    assert!(app.world().get::<GObjectRef>(nested_view).is_none());
+    assert!(app.world().get::<GuiReady>(nested).is_none());
 }

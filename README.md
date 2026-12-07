@@ -22,14 +22,22 @@ Cargo workspace，按「平台无关核心」与「Bevy 适配层」分层：
 
 ## 创建控件与类型化绑定
 
+`FairyGuiRoot` 是整个 UI 的舞台，`GuiView` 是包内组件或原生控件实例。
+一个舞台可以承载多个 View；当前每个 `FairyGuiPlugin` 运行时支持一个舞台。
+Root 默认跟随主窗口的逻辑尺寸，可用 `with_window(window)` 指定输入和尺寸来源，
+或用 `with_size(size)` 设置固定视口、`with_position(position)` 设置舞台位置。
+所有未指定父节点的 View 自动挂到显式 Root 下；不创建显式 Root 也能单独使用 View。
+
+`commands.spawn(GuiView::...)` 返回的实体就是最终控件实体。资产异步加载完成后，
+运行时将 `GObjectRef`、`GuiTransform` 等组件添加到原实体，初始化阶段添加 `GuiReady`。
+替换资源会重建原生对象及导出子控件，保留 View 实体、业务组件、显式属性和 observer。
+
 简单控件也可以直接用 ECS 创建，不需要 `.fui`：
 
 ```rust,ignore
-let panel = commands.spawn(
-    FairyGuiRoot::from_type(ObjectType::Component).with_window_size(),
-).id();
+let panel = commands.spawn(FairyGuiRoot::default()).id();
 commands.spawn((
-    FairyGuiRoot::from_type(ObjectType::Text)
+    GuiView::from_type(ObjectType::Text)
         .with_parent(panel)
         .with_position(Vec2::new(24., 24.))
         .with_size(Vec2::new(300., 40.)),
@@ -40,7 +48,7 @@ commands.spawn((
 
 `from_type` 使用原生控件默认值，`GuiGraph`、`GuiIcon`、`GuiTextInputSettings` 等组件
 可直接配置图形、外部图片和输入框。位置、窗口尺寸跟随、父节点挂载、可见状态、
-事件和销毁回收与资源创建的根节点共用同一套机制；`asset`、`item_name` 和
+事件和销毁回收与资源创建的 View 共用同一套机制；`asset`、`item_name` 和
 `build_budget` 在指定 `object_type` 时不参与创建。跨包字体／内嵌图片可使用完整 `ui://` 地址。
 示例：`cargo run -p fairygui-demo --example plain_ui`。
 
@@ -70,7 +78,7 @@ commands.entity(panel.n0.entity()).observe(open_window);
 // 导出子组件保持自己的类型，可继续绑定其内部字段：
 let button = panel.n0.bind(&gui)?;
 button.c_button.select(&mut controllers, ui::basics::Button1ButtonPage::Down)?;
-// FairyGuiRoot / FairyGuiWindow 可使用生成的 ITEM_NAME，无需手写资源名。
+// GuiView / FairyGuiWindow 可使用生成的 ITEM_NAME，无需手写资源名。
 let template = ui::basics::WindowA::ITEM_NAME;
 ```
 
@@ -252,7 +260,8 @@ use fairygui_bevy::prelude::*;
 struct Menu;
 
 fn spawn_menu(mut commands: Commands, assets: Res<AssetServer>) {
-    commands.spawn((Menu, FairyGuiRoot::new(assets.load("ui/MainMenu.fui"), "Main")));
+    commands.spawn(FairyGuiRoot::default());
+    commands.spawn((Menu, GuiView::new(assets.load("ui/MainMenu.fui"), "Main")));
 }
 ```
 
@@ -266,22 +275,22 @@ fn spawn_menu(mut commands: Commands, assets: Res<AssetServer>) {
 
 ```rust,ignore
 commands.spawn(
-    FairyGuiRoot::new(assets.load("ui/Chat.fui"), "Main")
+    GuiView::new(assets.load("ui/Chat.fui"), "Main")
         .with_size(Vec2::new(800., 600.))
         .with_position(Vec2::new(100., 50.)),
 );
 ```
 
-尺寸和位置使用逻辑像素。之后也可修改根组件上的 `size` / `position`
+尺寸和位置使用逻辑像素。之后也可修改 `GuiView` 上的 `size` / `position`
 （类型均为 `Option<Vec2>`），保留当前实体并更新关联布局；未改变的配置不会覆盖
-命令或动画的结果。默认 `None` 保留导出值，已创建后改回 `None` 保留当前值。
-拥有者上的属性组件在创建配置之后应用。当前实际几何请读取 `GuiTransform`。
+直接操作或动画的结果。默认 `None` 保留导出值，已创建后改回 `None` 保留当前值。
+实体上的属性组件在创建配置之后应用。当前实际几何请读取 `GuiTransform`。
 
 需要根界面跟随窗口尺寸时，直接使用：
 
 ```rust,ignore
 commands.spawn(
-    FairyGuiRoot::new(assets.load("ui/Chat.fui"), "Main")
+    GuiView::new(assets.load("ui/Chat.fui"), "Main")
         .with_window_size()
         .with_position(Vec2::ZERO),
 );
@@ -297,15 +306,15 @@ commands.spawn(
 
 ```rust,ignore
 commands.spawn(
-    FairyGuiRoot::new(assets.load("ui/Basics.fui"), "Demo_Window")
+    GuiView::new(assets.load("ui/Basics.fui"), "Demo_Window")
         .with_build_budget(32),
 );
 ```
 
 `build_budget: Some(n)` 限制每次 Update 构建的对象数量，包含内联叶对象、
-嵌套组件、导出的列表/树数据项及其内部列表；0 按 1 处理，默认 `None` 同步构建。`GuiRootBuildProgress` 在拥有者上
-提供 `constructed` / `total`，`GuiRootMountState::Building` 表示正在构建。
-完成后才添加 `GuiRootInstance`、生成视图并进入 `Initialize`，中间对象不进入舞台。
+嵌套组件、导出的列表/树数据项及其内部列表；0 按 1 处理，默认 `None` 同步构建。`GuiBuildProgress` 在拥有者上
+提供 `constructed` / `total`，`GuiMountState::Building` 表示正在构建。
+完成后才添加 `GuiViewState`、生成视图并进入 `Initialize`，中间对象不进入舞台。
 完成的进度快照保留；移除、销毁或替换模板会回收正在构建的全部对象。
 构建中修改预算保留进度，改为 `None` 则在本次更新完成剩余构建；
 尺寸、位置、窗口跟随和挂载目标使用完成时的最新配置。
@@ -323,28 +332,29 @@ commands.spawn(
 
 ```rust,ignore
 let child = commands.spawn(
-    FairyGuiRoot::new(assets.load("ui/Basics.fui"), "Slider_HZ")
+    GuiView::new(assets.load("ui/Basics.fui"), "Slider_HZ")
         .with_parent(container_entity)
         .with_position(Vec2::new(20., 60.))
         .with_size(Vec2::new(240., 30.)),
 ).id();
 ```
 
-`parent` 接受 `FairyGuiRoot` / `FairyGuiWindow` 拥有者或带 `GObjectRef` 的容器视图。
+`parent` 接受 `GuiView` / `FairyGuiWindow` 拥有者或带 `GObjectRef` 的容器视图。
 位置在父节点局部坐标中；父变换、透明度、裁剪、舞台状态与输入规则自然作用于子树，
 事件沿同一逻辑层级冒泡。父资产或父视图尚未就绪时等待，期间不会生成独立可见界面。
-`GuiRootMountState`（或 `gui.root_mount(owner)`）提供等待资产、构建中、等待父目标、已挂载、
+`GuiMountState`（或 `gui.root_mount(owner)`）提供等待资产、构建中、等待父目标、已挂载、
 主动撤下、无效父节点、循环挂载与创建失败状态；叶对象不能作父节点。
 
-修改 `FairyGuiRoot.parent` 可保留现有模型、视图及业务组件换父，设为 `None` 可提升为
-独立界面；`active=false` 撤下子树，恢复后挂回配置的父节点。删除子拥有者或移除根组件
-只回收该子树；删除父界面会一并回收仍挂载的子树，留下的子拥有者等待父目标。
-父拥有者替换模板后，子实例会重建并重新挂载；直接引用旧父视图时需改为新的视图实体。
-若要保留子实例，应在删除旧父的同帧先修改子根的 `parent` 或将其设为 inactive。
-这不会自动给根拥有者添加 Bevy `ChildOf`；拥有者的业务生命周期由应用管理。
-`--smoke-root-mount` 验证实际窗口中的局部坐标、换父、裁剪、隐藏恢复、冒泡与销毁。
+修改 `GuiView.parent` 可以换父，位置使用新父节点的局部坐标。设为 `None` 后挂回
+显式 Root（若未创建 Root 则作为独立界面）。`active=false` 暂停挂载并保留实例。
+逻辑层级投影为 Bevy 的 `ChildOf`，销毁父实体会递归销毁其实体子树。
+如果要在立即销毁父实体前保留某个 View，先把它的 `parent` 和 `ChildOf` 都移到新父实体，
+或先完成一次 UI 同步再销毁父实体。移除 `GuiView` 本身则只清理生成的原生对象、
+渲染组件及子控件，保留业务实体。
+父 View 替换模板时，嵌套 View 在原实体上重建；引用导出子控件的父目标需要重新查找。
 
-运行时会在所有者实体上添加 `GuiRootView`，指向根视图实体。
+`GuiReady` 表示实例完成物化；对于 `GuiView` 和 `FairyGuiRoot`，其中的实体就是自身。
+`FairyGuiWindow` 的控制实体仍通过它指向窗口表面。
 `GuiQuery` 只读取 ECS 组件，可按名称或路径找到控件实体并直接挂载业务组件和 observer：
 
 ```rust,ignore
@@ -385,7 +395,7 @@ app.add_systems(GuiSchedule::Initialize, bind_menu);
 控件上的只读 `GuiObjectInfo` 提供名称、类型、父节点及有序子节点，排除渲染辅助实体，
 隐藏或暂离舞台的控件仍可查询。数据在 `GuiSchedule::AfterSync` 更新；Update 阶段读取
 上一帧的快照，Initialize 可查询本帧新建的根及其逻辑控件。高级模型操作可通过
-`GuiRootInstance` 获取底层对象 ID 和 root handle。
+`GuiViewState` 获取底层对象 ID 和 root handle。
 
 `GuiTransform` 提供控件的逻辑位置、未缩放尺寸、缩放、轴心、旋转与斜切；
 可用 `Query<&GuiTransform>` 查询视图实体，或用 `gui.transform(root_or_view)` 读取。
@@ -438,7 +448,7 @@ fn reorder(mut gui: GuiMut, button: Entity, sibling: Entity) {
 按钮的 `linkedPopup` 使用实体引用组件，按下时自动切换普通弹层或窗口：
 
 ```rust,ignore
-let mut source = FairyGuiRoot::new(assets.load("ui/Basics.fui"), "Component12");
+let mut source = GuiView::new(assets.load("ui/Basics.fui"), "Component12");
 source.active = false;
 let popup = commands.spawn(source).id();
 commands.entity(button).insert(GuiButtonPopup(Some(popup)));
@@ -494,7 +504,7 @@ fn render_order(mut containers: Query<&mut GuiRenderOrder>, view: Entity) {
 | `AfterLayout` | 读取 FairyGUI 逻辑布局、装饰已生成的列表行 |
 | `AfterSync` | 读取最终快照和已投影的组件；这里的修改下一帧同步 |
 
-这些调度每帧运行；只初始化一次时用 `Added<GuiRootView>` 或自己的标记组件。
+这些调度每帧运行；只初始化一次时用 `Added<GuiReady>` 或自己的标记组件。
 `AfterLayout` 和 `AfterSync` 均早于 Bevy 的 PostUpdate，物理布局测量应使用
 `PostUpdate` 并排在 `bevy::ui::UiSystems::Layout` 之后。
 
@@ -743,7 +753,7 @@ fn on_drop(event: On<GuiDrop>) {
 }
 ```
 
-源和目标组件可添加在控件视图、`FairyGuiRoot` 或 `FairyGuiWindow` 拥有者上，
+源和目标组件可添加在控件视图、`GuiView` 或 `FairyGuiWindow` 拥有者上，
 拥有者配置等待资源并跟随模板替换；同一对象的视图配置优先，移除后恢复拥有者配置。
 释放时最近的目标祖先接收一次 `GuiDrop`，事件发给声明 `GuiDropTarget` 的实体，
 可直接在拥有者上绑定 observer。`GuiDrop.source` 与 `GuiDragState.source()` 仍为实际源视图；
@@ -847,7 +857,7 @@ fn configure_scroll(mut panes: Query<&mut GuiScrollSettings>) {
 配置修改不主动移动视口或重启补间；位置与播放状态仍从只读 `GuiScrollState` 查询。
 `inertia_disabled = true` 使后续拖动松手不再按速度继续滑行，越界回弹和条目/分页吸附仍生效；
 切换开关不会中断已开始的动画，也不会取消当前拖动。
-也可在 `FairyGuiRoot` 加载前附加设置组件，或使用直接方法 `set_scroll_settings`。
+也可在 `GuiView` 加载前附加设置组件，或使用直接方法 `set_scroll_settings`。
 `page_controller` 设置当前父对象上的分页控制器名称，`None` 解绑；无效名称保留旧绑定。
 绑定本身不移动视口、不切换控制器页；后续控制器切页驱动分页，滚动也会更新控制器。
 移动容器会保留原控制器身份，修改其他滚动设置不会误绑新父节点的同名控制器。
@@ -1073,7 +1083,7 @@ fn move_button(mut transforms: Query<&mut GuiTransform>, target: Entity) {
 
 这些属性保留上次模型值，只写入业务实际修改的字段，输入、关联、控制器和动画的结果
 会同步回组件。未变化时保留组件变更标记。修改控件的视图实体；根创建前的位置、尺寸
-用 `FairyGuiRoot` 的构造方法设置，其余初始属性可随拥有者一起挂载，资产就绪后应用。
+用 `GuiView` 的构造方法设置，其余初始属性可随拥有者一起挂载，资产就绪后应用。
 移除属性组件会恢复原生投影；移除拥有者会一起清理对应状态。
 
 FairyGUI 编辑器导出的多语言 XML 可直接配置到 `GuiConfig.translations`：
@@ -1468,7 +1478,7 @@ fn play(mut gui: GuiMut, target: Entity) {
 移除根／窗口配置会立即使拥有者别名失效，随后插回完全相同的配置也不会恢复旧绑定。
 直接服务等待新实例，可写属性与按钮弹层引用在新实例创建后继续生效。
 `GuiMut`、`GuiDrag`、`GuiInput` 都会读取根／窗口配置；同一系统若还需要
-`Query<&mut FairyGuiRoot>` 或 `Query<&mut FairyGuiWindow>`，通过 `ParamSet` 分开借用。
+`Query<&mut GuiView>` 或 `Query<&mut FairyGuiWindow>`，通过 `ParamSet` 分开借用。
 
 通过 `object.tween_with_options(target, GuiTweenOptions { .. })` 可设置延迟、缓动、
 重复次数、往返、取整和时间倍率；负数重复次数表示无限循环，正数表示额外重复次数。
@@ -1548,7 +1558,7 @@ Guide 示例通过 ECS 拥有可复用的 `GuideLayer`，用坐标查询对齐�
 0.5 秒补间移动反向遮罩窗口。点击高亮区域内的背包会撤下引导层；页面销毁会
 回收引导层和动画；窗口缩放时会重新对齐。`--smoke-guide` 验证实际开关、动画位置、
 遮罩穿透、复用、缩放和销毁。
-过渡方法还支持暂停/恢复、速度、反向播放和停止。临时界面也用 `FairyGuiRoot`
+过渡方法还支持暂停/恢复、速度、反向播放和停止。临时界面也用 `GuiView`
 实体管理；销毁所有者实体会自动回收对应 FairyGUI 对象树。
 列表、进度条、滑动条和按钮实体分别带有 `GuiListSelection`、`GuiProgressValue`、
 `GuiSliderValue`、`GuiButtonSelected` 查询组件。它们在事件发布前和同帧 Sync 后反映最新的控件状态；
@@ -1733,7 +1743,7 @@ fn register(app: &mut App) {
 
 注册支持 `ui://包名/条目名` 与 `ui://包ID条目ID`，同一资源优先匹配 ID 地址。
 注册可在插件和包加载前完成，替换注册只影响之后创建的视图。扩展挂在控件视图
-实体上，根拥有者可通过 `GuiRootView` 找到；`path` 使用精确子控件路径，空路径
+实体上，根拥有者可通过 `GuiReady` 找到；`path` 使用精确子控件路径，空路径
 绑定当前实体，`Option<Entity>` 允许缺失。必需路径缺失时不会插入半成品组件，
 `GuiExtensionState::error()` 提供原因，原生控件仍保留。
 
@@ -1853,7 +1863,7 @@ fn change_page(mut controls: Query<&mut GuiControllers>, view: Entity) {
 }
 
 commands.spawn((
-    FairyGuiRoot::new(asset_server.load("ui/Basics.fui"), "Demo_Controller"),
+    GuiView::new(asset_server.load("ui/Basics.fui"), "Demo_Controller"),
     GuiControllers::new([("c1", 1), ("c2", 0)]),
 ));
 ```
@@ -1899,7 +1909,7 @@ windows.get_mut(owner).unwrap().visible = true;
 资产就绪后插件创建原生窗口，按约定识别 `frame`、`content`、`closeButton` 与拖动区，
 默认在 `GuiInputSettings` 选择的窗口内居中。组件的 `visible`、`modal`、`draggable`
 可动态修改；`center_on_create = false` 保留导出位置。不要在同一实体上同时挂
-`FairyGuiRoot` 和 `FairyGuiWindow`，两者分别拥有独立界面。
+`GuiView` 和 `FairyGuiWindow`，两者分别拥有独立界面。
 
 显示、隐藏、模态与拖动开关直接修改 `FairyGuiWindow`；资产等待期间保留最新组件值。
 
@@ -1912,7 +1922,7 @@ let window = commands.spawn(
         .with_position(Vec2::new(100.0, 80.0)),
 ).id();
 let body = commands.spawn(
-    FairyGuiRoot::from_type(ObjectType::Component)
+    GuiView::from_type(ObjectType::Component)
         .with_parent(window)
         .with_size(Vec2::new(480.0, 320.0)),
 ).id();
@@ -1932,7 +1942,7 @@ let body = commands.spawn(
 旧内容只脱离窗口，不销毁，可以重新装回；窗口采用新内容尺寸，并为内容建立 Size 关系，
 之后修改窗口的 `GuiTransform.size` 会同步到内容。新内容的直接子组件 `frame` 用于查找
 `closeButton`、`dragArea` 和 `contentArea`，结果在同步后反映到 `GuiWindowState`。
-已存在于窗口下、但不属于旧内容的其他子对象会保留。如果内容来自 `FairyGuiRoot`，
+已存在于窗口下、但不属于旧内容的其他子对象会保留。如果内容来自 `GuiView`，
 会一并更新其 `parent` 和 `active` 配置，避免下一帧挂载同步把内容放回旧位置。
 同一批操作只同步最终挂载结果；调用后应用显式修改的挂载配置会保留。
 独占系统中可调用 `world.gui_set_window_content(window, Some(content))`，返回前即完成配置同步。
@@ -1952,7 +1962,7 @@ fn replace_content(mut gui: GuiMut, panel: Res<PanelEntity>, content: Res<Conten
 普通控件使用 `center(false)` 在逻辑父级内居中，无父级时使用 FairyGUI 视口；
 窗口的 `center_window(false)` 始终使用视口并按原版规则取整。传入 `true` 会添加
 水平和垂直居中关联，跟随目标尺寸变化；有逻辑父级的控件还会在自身尺寸变化时
-补偿位置，无父级的顶层 `FairyGuiRoot` 自身改尺寸后可再次调用 `center`。后续调用 `false`
+补偿位置，无父级的顶层 `GuiView` 自身改尺寸后可再次调用 `center`。后续调用 `false`
 不会删除已有关系，可用关系 API 显式移除。普通控件保留半像素位置，窗口初次
 居中取整后保留该偏移，后续关系驱动的位置允许半像素。方法立即执行，视口会在
 同步时跟随 `GuiInputSettings` 选择的 Bevy 窗口尺寸。
@@ -2431,7 +2441,7 @@ cargo run -p fairygui-core --bin dump_fui -- crates/fairygui-core/tests/fixtures
 | 特性 | 现状 |
 | --- | --- |
 | 骨骼动画 | 不支持。3D 装载器会给出告警并降级为普通容器 |
-| 分帧构建粒度 | `FairyGuiRoot::with_build_budget(n)` 按对象数分帧，子组件先完成再交给父组件；包含内联叶对象、跨包引用、分支和导出的列表/树数据项，嵌套项复用独立 FIFO 池，支持进度查询、预算修改及取消回收。单个容器的绑定、动态 Loader 内容、列表排版/滚动条准备和视图生成仍集中完成，数量预算不等同于固定帧耗时 |
+| 分帧构建粒度 | `GuiView::with_build_budget(n)` 按对象数分帧，子组件先完成再交给父组件；包含内联叶对象、跨包引用、分支和导出的列表/树数据项，嵌套项复用独立 FIFO 池，支持进度查询、预算修改及取消回收。单个容器的绑定、动态 Loader 内容、列表排版/滚动条准备和视图生成仍集中完成，数量预算不等同于固定帧耗时 |
 | 图片填充遮罩 | 横向、纵向与 90°/180°/360° 径向已接入 UI 材质，按原版起点、方向与进度裁剪纹理，保留布局尺寸；支持 Image、Loader 图片与序列帧内容。进度条使用填充模式时更新 `fillAmount`，不缩小图片。详见 [图片填充](docs/image-fill.md) |
 | 颜色滤镜 | 图片、文字、位图字形、内联图片、Loader 内容与图形使用统一离屏路径，在子树合成后应用亮度、对比度、饱和度与色相矩阵；支持嵌套滤镜、显式恒等滤镜隔离与组透明度，保留填充遮罩和九宫格几何。无渲染器时保留本地投影回退。详见 [颜色滤镜](docs/color-filters.md) 与 [离屏合成](docs/compositing.md) |
 | 混合模式 | 接入 Normal、Add、Multiply、Screen、Erase、Mask，支持父级继承、显式 Normal 覆盖与 reset；滤镜边界将混合和累积透明度转移到合成结果。Screen 遵循所查 Laya 版本的加法因子；其余枚举和边界限制见 [离屏合成](docs/compositing.md) |

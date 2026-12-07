@@ -1,5 +1,5 @@
 //! Declarative entity references for GButton.linkedPopup.
-use crate::{FairyGuiRoot, FairyGuiWindow, GObjectRef, GuiRuntime, runtime::edit};
+use crate::{FairyGuiWindow, GObjectRef, GuiRuntime, GuiView, runtime::edit};
 use bevy::{ecs::query::QueryState, prelude::*};
 use fairygui_core::{object::GObjectId, widget::ControlData};
 use std::collections::{HashMap, HashSet};
@@ -31,7 +31,7 @@ fn object(world: &World, entity: Entity) -> Option<GObjectId> {
         world.non_send::<GuiRuntime>(),
         entity,
         world.get::<GObjectRef>(entity),
-        world.get::<FairyGuiRoot>(entity),
+        world.get::<GuiView>(entity),
         world.get::<FairyGuiWindow>(entity),
     )
 }

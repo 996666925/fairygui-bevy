@@ -17,7 +17,7 @@ fn visible_mail_rows_start_once_with_native_stagger_and_offscreen_rows_remain_un
     ))
     .add_systems(GuiSchedule::Initialize, initialize)
     .add_systems(GuiSchedule::AfterLayout, play);
-    fn initialize(mut commands: Commands, roots: Query<Entity, Added<GuiRootView>>, gui: GuiQuery) {
+    fn initialize(mut commands: Commands, roots: Query<Entity, Added<GuiReady>>, gui: GuiQuery) {
         for owner in &roots {
             if let Some(list) = gui.child_by_name(owner, "mailList") {
                 commands.entity(list).insert((Pending, content()));
@@ -36,7 +36,7 @@ fn visible_mail_rows_start_once_with_native_stagger_and_offscreen_rows_remain_un
             package,
             res_key: "ui/ListEffect".into(),
         });
-    let owner = app.world_mut().spawn(FairyGuiRoot::new(asset, "Main")).id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
     app.update();
     let mut query = SystemState::<GuiQuery>::new(app.world_mut());
     let list = query

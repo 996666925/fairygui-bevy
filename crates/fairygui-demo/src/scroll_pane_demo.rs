@@ -19,7 +19,7 @@ struct Action {
 
 pub fn bind(
     mut commands: Commands,
-    pages: Query<(Entity, &FairyGuiRoot), Without<Bound>>,
+    pages: Query<(Entity, &GuiView), Without<Bound>>,
     rows: Query<(Entity, &GuiListRow), Without<RowBound>>,
     lists: Query<&List>,
     gui: GuiQuery,

@@ -10,7 +10,7 @@ use bevy::prelude::*;
 /// → `Initialize` → logical layout → `AfterLayout` → projection → `AfterSync`
 /// → Bevy `PostUpdate` (including UI layout and rendering preparation).
 ///
-/// Each schedule runs every frame. Use `Added<GuiRootView>` or your own marker to
+/// Each schedule runs every frame. Use `Added<GuiReady>` or your own marker to
 /// initialize a view once. Systems may use normal Bevy ordering, run conditions,
 /// commands and observers; commands are applied before the runtime continues.
 #[derive(ScheduleLabel, Debug, Clone, Copy, PartialEq, Eq, Hash)]

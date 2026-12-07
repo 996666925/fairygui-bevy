@@ -1,6 +1,6 @@
 use super::*;
 use crate::core::package::ObjectType;
-use crate::{FairyGuiPlugin, FairyGuiRoot, GuiProgressState, GuiWorldExt};
+use crate::{FairyGuiPlugin, GuiProgressState, GuiView, GuiWorldExt};
 
 #[derive(Resource, Default)]
 struct Completed(Vec<(GuiTweenProperty, f64)>);
@@ -28,12 +28,12 @@ fn fixture() -> (App, Entity) {
     ));
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::ProgressBar))
+        .spawn(GuiView::from_type(ObjectType::ProgressBar))
         .id();
     app.update();
     app.world_mut().gui_mut(owner).unwrap().set_progress(0.);
     app.update();
-    let view = app.world().get::<crate::GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<crate::GuiReady>(owner).unwrap().0;
     app.world_mut().entity_mut(view).observe(completed);
     (app, owner)
 }
@@ -45,7 +45,7 @@ fn advance(app: &mut App, seconds: f32) {
     app.update();
 }
 fn value(app: &App, owner: Entity) -> f64 {
-    let view = app.world().get::<crate::GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<crate::GuiReady>(owner).unwrap().0;
     app.world().get::<GuiProgressState>(view).unwrap().value()
 }
 #[test]
@@ -61,7 +61,7 @@ fn repeated_progress_uses_native_easing_and_preserves_raw_values_and_disposal() 
     ));
     advance(&mut app, 2.5);
     assert_eq!(value(&app, owner), 75.);
-    let view = app.world().get::<crate::GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<crate::GuiReady>(owner).unwrap().0;
     assert!(
         app.world()
             .get::<GuiProgressState>(view)
@@ -206,7 +206,7 @@ fn zero_duration_honors_delay_and_zero_speed_and_wrong_control_is_rejected() {
     assert_eq!(app.world().resource::<Completed>().0.len(), 1);
     let panel = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::Component))
+        .spawn(GuiView::from_type(ObjectType::Component))
         .id();
     app.update();
     assert!(

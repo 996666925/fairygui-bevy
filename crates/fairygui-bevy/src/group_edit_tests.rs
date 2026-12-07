@@ -33,14 +33,12 @@ fn fixture() -> (App, Scene, Handle<FuiAsset>) {
         });
     let owner = app
         .world_mut()
-        .spawn(
-            FairyGuiRoot::new(asset.clone(), "WindowModalWaiting").with_size(Vec2::new(400., 300.)),
-        )
+        .spawn(GuiView::new(asset.clone(), "WindowModalWaiting").with_size(Vec2::new(400., 300.)))
         .id();
     app.update();
     let alternate = {
         let mut runtime = app.world_mut().non_send_mut::<GuiRuntime>();
-        let parent = runtime.ecs_root_object(owner).unwrap();
+        let parent = runtime.view_object(owner).unwrap();
         let store = runtime.store_mut();
         let group = store.create(ObjectType::Group);
         store.set_name(group, "alternate_group");
@@ -184,11 +182,11 @@ fn group_edits_reject_invalid_targets_and_cycles_and_query_direct_siblings_in_or
     let pending = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let pending = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(pending, "WindowModalWaiting"))
+        .spawn(GuiView::new(pending, "WindowModalWaiting"))
         .id();
     let foreign = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "WindowModalWaiting"))
+        .spawn(GuiView::new(asset, "WindowModalWaiting"))
         .id();
     let ordinary = app.world_mut().spawn_empty().id();
     let stale = app.world_mut().spawn_empty().id();

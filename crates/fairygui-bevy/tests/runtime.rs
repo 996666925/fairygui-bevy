@@ -12,7 +12,7 @@ const MAIN_MENU: &[u8] = include_bytes!("../../fairygui-core/tests/fixtures/Main
 const BAG: &[u8] = include_bytes!("../../fairygui-core/tests/fixtures/Bag.fui");
 
 fn transition_fixture(item: &str) -> (App, fairygui_core::object::GObjectId, Entity) {
-    use fairygui_bevy::{FairyGuiPlugin, FairyGuiRoot, GuiRootInstance};
+    use fairygui_bevy::{FairyGuiPlugin, GuiView, GuiViewState};
     let mut app = App::new();
     app.add_plugins((
         MinimalPlugins,
@@ -33,9 +33,9 @@ fn transition_fixture(item: &str) -> (App, fairygui_core::object::GObjectId, Ent
             package,
             res_key: "ui/Transition".into(),
         });
-    let owner = app.world_mut().spawn(FairyGuiRoot::new(asset, item)).id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, item)).id();
     app.update();
-    let root = app.world().get::<GuiRootInstance>(owner).unwrap().object;
+    let root = app.world().get::<GuiViewState>(owner).unwrap().object;
     let view = app
         .world()
         .non_send::<GuiRuntime>()

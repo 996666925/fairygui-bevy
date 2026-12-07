@@ -23,7 +23,7 @@ fn fixture() -> (App, Entity, Vec<Entity>) {
         });
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "Demo_Button"))
+        .spawn(GuiView::new(asset, "Demo_Button"))
         .id();
     app.update();
     let children = SystemState::<GuiQuery>::new(app.world_mut())
@@ -58,19 +58,14 @@ fn assert_order(app: &mut App, owner: Entity, expected: &[Entity]) {
 
 fn mounted_siblings() -> (App, Entity, Entity, Entity) {
     let (mut app, parent, _) = fixture();
-    let asset = app
-        .world()
-        .get::<FairyGuiRoot>(parent)
-        .unwrap()
-        .asset
-        .clone();
+    let asset = app.world().get::<GuiView>(parent).unwrap().asset.clone();
     let first = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "Button1").with_parent(parent))
+        .spawn(GuiView::new(asset.clone(), "Button1").with_parent(parent))
         .id();
     let second = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "Button1").with_parent(parent))
+        .spawn(GuiView::new(asset, "Button1").with_parent(parent))
         .id();
     app.update();
     (app, parent, first, second)
@@ -92,30 +87,27 @@ fn swapping_rejects_stale_owners_and_missing_view_references_before_sync() {
     for system_param in [false, true] {
         for change in 0..6 {
             let (mut app, _, first, second) = mounted_siblings();
-            let first_view = app.world().get::<GuiRootView>(first).unwrap().0;
-            let second_view = app.world().get::<GuiRootView>(second).unwrap().0;
+
+            let second_view = app.world().get::<GuiReady>(second).unwrap().0;
             let first_index = app.world_mut().gui_mut(first).unwrap().child_index();
-            let second_index = app.world_mut().gui_mut(second).unwrap().child_index();
+
             let target = if change < 4 { second } else { second_view };
             match change {
                 0 => {
                     app.world_mut()
-                        .get_mut::<FairyGuiRoot>(second)
+                        .get_mut::<GuiView>(second)
                         .unwrap()
                         .item_name = "Button2".into()
                 }
                 1 => {
-                    app.world_mut().entity_mut(second).remove::<FairyGuiRoot>();
+                    app.world_mut().entity_mut(second).remove::<GuiView>();
                 }
                 2 => {
                     app.world_mut().despawn(second);
                 }
                 3 => {
                     let pending = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
-                    app.world_mut()
-                        .get_mut::<FairyGuiRoot>(second)
-                        .unwrap()
-                        .asset = pending;
+                    app.world_mut().get_mut::<GuiView>(second).unwrap().asset = pending;
                 }
                 4 => {
                     app.world_mut()
@@ -138,14 +130,7 @@ fn swapping_rejects_stale_owners_and_missing_view_references_before_sync() {
                 app.world_mut().gui_mut(first).unwrap().child_index(),
                 first_index
             );
-            if change < 4 {
-                // Explicit old views retain their identity until lifecycle cleanup.
-                assert_eq!(
-                    app.world_mut().gui_mut(second_view).unwrap().child_index(),
-                    second_index
-                );
-                assert!(swap(&mut app, first_view, second_view, system_param));
-            }
+            assert!(app.world_mut().gui_mut(second_view).is_none());
         }
     }
 }
@@ -153,8 +138,8 @@ fn swapping_rejects_stale_owners_and_missing_view_references_before_sync() {
 #[test]
 fn entity_swaps_publish_retained_order_and_accept_owner_view_combinations() {
     let (mut app, parent, first, second) = mounted_siblings();
-    let first_view = app.world().get::<GuiRootView>(first).unwrap().0;
-    let second_view = app.world().get::<GuiRootView>(second).unwrap().0;
+    let first_view = app.world().get::<GuiReady>(first).unwrap().0;
+    let second_view = app.world().get::<GuiReady>(second).unwrap().0;
     let mut expected = SystemState::<GuiQuery>::new(app.world_mut())
         .get(app.world())
         .unwrap()
@@ -180,11 +165,8 @@ fn entity_swaps_publish_retained_order_and_accept_owner_view_combinations() {
             );
             app.update();
             assert_order(&mut app, parent, &expected);
-            assert_eq!(app.world().get::<GuiRootView>(first).unwrap().0, first_view);
-            assert_eq!(
-                app.world().get::<GuiRootView>(second).unwrap().0,
-                second_view
-            );
+            assert_eq!(app.world().get::<GuiReady>(first).unwrap().0, first_view);
+            assert_eq!(app.world().get::<GuiReady>(second).unwrap().0, second_view);
         }
         assert!(!swap(&mut app, first, first_view, system_param));
         assert!(!swap(&mut app, first, parent, system_param));
@@ -192,7 +174,7 @@ fn entity_swaps_publish_retained_order_and_accept_owner_view_combinations() {
         let pending = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
         let unready = app
             .world_mut()
-            .spawn(FairyGuiRoot::new(pending, "Button1").with_parent(parent))
+            .spawn(GuiView::new(pending, "Button1").with_parent(parent))
             .id();
         assert!(!swap(&mut app, first, unready, system_param));
         assert_order(&mut app, parent, &expected);
@@ -301,31 +283,26 @@ fn direct_native_sorting_edits_are_published_without_stale_components_replaying(
 #[test]
 fn root_sorting_properties_wait_for_assets_and_remain_effective_across_parent_moves() {
     let (mut app, parent, _) = fixture();
-    let asset = app
-        .world()
-        .get::<FairyGuiRoot>(parent)
-        .unwrap()
-        .asset
-        .clone();
+    let asset = app.world().get::<GuiView>(parent).unwrap().asset.clone();
     let pending = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let child = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::new(pending.clone(), "Button1").with_parent(parent),
+            GuiView::new(pending.clone(), "Button1").with_parent(parent),
             GuiSortingOrder(9),
         ))
         .id();
     let other = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::new(asset, "Button1").with_parent(parent),
+            GuiView::new(asset, "Button1").with_parent(parent),
             GuiSortingOrder(2),
         ))
         .id();
     for _ in 0..3 {
         app.update();
     }
-    assert!(app.world().get::<GuiRootView>(child).is_none());
+    assert!(app.world().get::<GuiReady>(child).is_none());
     app.world_mut()
         .resource_mut::<Assets<FuiAsset>>()
         .insert(
@@ -341,8 +318,8 @@ fn root_sorting_properties_wait_for_assets_and_remain_effective_across_parent_mo
         )
         .unwrap();
     app.update();
-    let child_view = app.world().get::<GuiRootView>(child).unwrap().0;
-    let other_view = app.world().get::<GuiRootView>(other).unwrap().0;
+    let child_view = app.world().get::<GuiReady>(child).unwrap().0;
+    let other_view = app.world().get::<GuiReady>(other).unwrap().0;
     let mut query = SystemState::<GuiQuery>::new(app.world_mut());
     let gui = query.get(app.world()).unwrap();
     let children = gui.get(parent).unwrap().children();
@@ -357,21 +334,15 @@ fn root_sorting_properties_wait_for_assets_and_remain_effective_across_parent_mo
         app.world().get::<GuiSortingOrder>(child),
         Some(&GuiSortingOrder(1))
     );
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(child)
-        .unwrap()
-        .parent = Some(other_view);
+    app.world_mut().get_mut::<GuiView>(child).unwrap().parent = Some(other_view);
     app.update();
     assert_eq!(
         app.world().get::<ChildOf>(child_view).unwrap().parent(),
         other_view
     );
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(child)
-        .unwrap()
-        .parent = Some(parent);
+    app.world_mut().get_mut::<GuiView>(child).unwrap().parent = Some(parent);
     app.update();
-    assert_eq!(app.world().get::<GuiRootView>(child).unwrap().0, child_view);
+    assert_eq!(app.world().get::<GuiReady>(child).unwrap().0, child_view);
     assert_eq!(
         app.world().get::<GuiSortingOrder>(child_view),
         Some(&GuiSortingOrder(1))

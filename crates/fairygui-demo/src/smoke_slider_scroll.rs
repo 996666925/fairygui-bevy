@@ -85,12 +85,12 @@ fn drive(
             };
             gui_edit.edit(menu, |object: &mut GuiObjectMut| object.set_visible(false));
             let prefab = commands
-                .spawn(FairyGuiRoot::new(assets.load("ui/Basics.fui"), "Slider_HZ"))
+                .spawn(GuiView::new(assets.load("ui/Basics.fui"), "Slider_HZ"))
                 .id();
             commands.entity(prefab).insert(GuiDisplay::hidden());
             let page = commands
                 .spawn((
-                    FairyGuiRoot::new(assets.load("ui/ListEffect.fui"), "Main")
+                    GuiView::new(assets.load("ui/ListEffect.fui"), "Main")
                         .with_position(Vec2::new(200., 30.)),
                     list_effect_demo::Bound,
                 ))

@@ -14,7 +14,7 @@ use fairygui_core::widget::{ControlData, OverflowType};
 
 use crate::asset::FuiAsset;
 use crate::backend;
-use crate::ecs::GuiRootView;
+use crate::ecs::GuiReady;
 
 #[path = "drag_drop.rs"]
 pub(crate) mod ecs_drag_drop;
@@ -57,6 +57,8 @@ pub(crate) mod text_measure;
 pub(crate) mod tooltip;
 #[path = "tree_content.rs"]
 mod tree_content;
+#[path = "view.rs"]
+pub(crate) mod view;
 #[path = "windows.rs"]
 pub(crate) mod windows;
 
@@ -126,12 +128,13 @@ pub struct GuiConfig {
     pub content_scale_level: Option<i32>,
 }
 
-/// ECS-owned FairyGUI root. Create a named template from a requested `.fui`
-/// asset, or a plain native control through [`Self::from_type`].
-/// Removing the component removes the generated UI tree and its Bevy views.
+/// A package component or native control materialized on this same entity.
+/// Loading is asynchronous; `GuiReady` marks a complete, queryable subtree.
+/// Removing this source reclaims generated UI while preserving the entity and
+/// its application components. Use `crate::FairyGuiRoot` for the shared stage.
 #[derive(Component, Debug, Clone, PartialEq)]
-#[component(on_remove = invalidate_root_owner)]
-pub struct FairyGuiRoot {
+#[component(on_remove = invalidate_view_source)]
+pub struct GuiView {
     /// Plain native control created without a package. When present,
     /// asset/item_name/build_budget are unused.
     pub object_type: Option<fairygui_core::package::ObjectType>,
@@ -157,7 +160,7 @@ pub struct FairyGuiRoot {
     pub build_budget: Option<usize>,
 }
 
-impl FairyGuiRoot {
+impl GuiView {
     pub fn new(asset: Handle<FuiAsset>, item_name: impl Into<String>) -> Self {
         Self {
             object_type: None,
@@ -213,26 +216,26 @@ impl FairyGuiRoot {
     }
 }
 
-/// Runtime result attached to the entity that owns [`FairyGuiRoot`].
+/// Runtime result attached to the entity that owns [`GuiView`].
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct GuiRootInstance {
+pub struct GuiViewState {
     /// Stable `GuiRuntime` root slot for APIs that still require its handle.
     pub handle: usize,
     /// Authoritative root object in the FairyGUI object store.
     pub object: GObjectId,
 }
 
-/// Construction progress on an owner using FairyGuiRoot::with_build_budget.
+/// Construction progress on an owner using GuiView::with_build_budget.
 /// No root instance or views are published until the entire model is ready.
 /// The completed snapshot remains on the owner until its source is replaced.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct GuiRootBuildProgress {
+pub struct GuiBuildProgress {
     pub constructed: usize,
     pub total: usize,
 }
 
 #[derive(Debug)]
-struct EcsRootBinding {
+struct EcsViewBinding {
     object_type: Option<fairygui_core::package::ObjectType>,
     source_removed: bool,
     asset: Handle<FuiAsset>,
@@ -247,7 +250,7 @@ struct EcsRootBinding {
     builder: Option<fairygui_core::async_build::AsyncBuilder>,
 }
 
-fn invalidate_root_owner(
+fn invalidate_view_source(
     mut world: bevy::ecs::world::DeferredWorld,
     context: bevy::ecs::lifecycle::HookContext,
 ) {
@@ -255,7 +258,7 @@ fn invalidate_root_owner(
     // view handles until scheduled disposal. A same-template reinsertion is a
     // new owner instance and must never revive this binding.
     if let Some(mut runtime) = world.get_non_send_mut::<GuiRuntime>()
-        && let Some(binding) = runtime.ecs_roots.get_mut(&context.entity)
+        && let Some(binding) = runtime.ecs_views.get_mut(&context.entity)
     {
         binding.source_removed = true;
     }
@@ -630,7 +633,10 @@ pub struct GuiRuntime {
     store: ObjectStore,
     entities: HashMap<GObjectId, Entity>,
     roots: Vec<GuiRoot>,
-    ecs_roots: HashMap<Entity, EcsRootBinding>,
+    ecs_views: HashMap<Entity, EcsViewBinding>,
+    /// Application entities reused when materializing a native object.
+    source_entities: HashMap<GObjectId, Entity>,
+    stage_entity: Option<Entity>,
     content_mounts: HashMap<GObjectId, edit::ContentMount>,
     ecs_windows: HashMap<Entity, windows::Binding>,
     global_wait: global_wait::GlobalWait,
@@ -908,16 +914,22 @@ impl GuiRuntime {
 
     fn adopt_root(&mut self, handle: Handle<FuiAsset>, object: GObjectId) -> usize {
         self.remember_asset_tree(object, &handle);
+        // Native helpers share the explicit stage too, so later-created pages
+        // remain above earlier views in both rendering and pointer picking.
+        let stage = self.stage_entity.and(self.root_container());
+        if let Some(stage) = stage {
+            self.store.set_parent(object, Some(stage));
+        }
         self.roots.push(GuiRoot {
             handle: Some(handle),
             object,
             spawned: false,
-            attached: true,
+            attached: stage.is_none(),
         });
         self.roots.len() - 1
     }
 
-    fn dispose_root_binding(&mut self, commands: &mut Commands, mut binding: EcsRootBinding) {
+    fn dispose_root_binding(&mut self, commands: &mut Commands, mut binding: EcsViewBinding) {
         if let Some(builder) = &mut binding.builder {
             builder.cancel(&mut self.store);
         }
@@ -934,14 +946,14 @@ impl GuiRuntime {
             .filter(|id| self.store.contains(*id))
     }
 
-    /// Resolve the root currently owned by an ECS entity with [`FairyGuiRoot`].
-    pub fn ecs_root_object(&self, owner: Entity) -> Option<GObjectId> {
-        let handle = self.ecs_roots.get(&owner)?.handle?;
+    /// Resolve the root currently owned by an ECS entity with [`GuiView`].
+    pub fn view_object(&self, owner: Entity) -> Option<GObjectId> {
+        let handle = self.ecs_views.get(&owner)?.handle?;
         self.root_object(handle)
     }
 
-    pub(crate) fn ecs_root_source_matches(&self, owner: Entity, source: &FairyGuiRoot) -> bool {
-        self.ecs_roots.get(&owner).is_some_and(|binding| {
+    pub(crate) fn view_source_matches(&self, owner: Entity, source: &GuiView) -> bool {
+        self.ecs_views.get(&owner).is_some_and(|binding| {
             !binding.source_removed
                 && binding.object_type == source.object_type
                 && (source.object_type.is_some()
@@ -949,14 +961,18 @@ impl GuiRuntime {
         })
     }
 
+    pub(crate) fn has_view_source(&self, entity: Entity) -> bool {
+        self.ecs_views.contains_key(&entity)
+    }
+
     /// Resolve the manual root slot for an ECS-owned UI root.
-    pub fn ecs_root_handle(&self, owner: Entity) -> Option<usize> {
-        let handle = self.ecs_roots.get(&owner)?.handle?;
+    pub fn view_handle(&self, owner: Entity) -> Option<usize> {
+        let handle = self.ecs_views.get(&owner)?.handle?;
         self.root_object(handle).map(|_| handle)
     }
 
-    pub(crate) fn ecs_root_pending(&self, owner: Entity) -> bool {
-        self.ecs_roots
+    pub(crate) fn view_pending(&self, owner: Entity) -> bool {
+        self.ecs_views
             .get(&owner)
             .is_some_and(|binding| binding.handle.is_none() && !binding.failed)
     }
@@ -1171,13 +1187,7 @@ impl GuiRuntime {
         for (index, roots) in finished.into_iter().rev() {
             let build = self.pending_builds.remove(index);
             for object in roots {
-                self.remember_asset_tree(object, &build.handle);
-                self.roots.push(GuiRoot {
-                    handle: Some(build.handle.clone()),
-                    object,
-                    spawned: false,
-                    attached: true,
-                });
+                self.adopt_root(build.handle.clone(), object);
             }
         }
     }
@@ -1214,7 +1224,7 @@ impl GuiRuntime {
         // command addresses an entity already removed by its parent.
         for id in removed.into_iter().rev() {
             if let Some(entity) = self.entities.remove(&id) {
-                commands.entity(entity).despawn();
+                self.remove_view_entity(commands, id, entity);
             }
         }
     }
@@ -1548,7 +1558,7 @@ impl GuiRuntime {
         self.preserve_surviving_views(commands);
         for object in removed.into_iter().rev() {
             if let Some(entity) = self.entities.remove(&object) {
-                commands.entity(entity).despawn();
+                self.remove_view_entity(commands, object, entity);
             }
             self.pending_spawn.retain(|pending| *pending != object);
         }
@@ -2048,7 +2058,7 @@ impl GuiRuntime {
         for object in removed.into_iter().rev() {
             self.object_assets.remove(&object);
             if let Some(entity) = self.entities.remove(&object) {
-                commands.entity(entity).despawn();
+                self.remove_view_entity(commands, object, entity);
             }
             self.pending_spawn.retain(|pending| *pending != object);
         }
@@ -2393,6 +2403,7 @@ pub fn spawn_pending_roots(
             &mut commands,
             store,
             entities,
+            &runtime.source_entities,
             asset,
             templates::PackageAssets {
                 assets: &assets,
@@ -2421,42 +2432,42 @@ pub fn spawn_pending_roots(
 /// Unavailable assets remain pending without creating partial model objects.
 /// Component removal/despawn reclaims the root and all generated views.
 #[allow(clippy::too_many_arguments)]
-pub fn sync_ecs_roots(
+pub fn sync_ecs_views(
     mut commands: Commands,
-    changed: Query<(Entity, &FairyGuiRoot), Changed<FairyGuiRoot>>,
-    roots: Query<&FairyGuiRoot>,
+    changed: Query<(Entity, &GuiView), Changed<GuiView>>,
+    roots: Query<&GuiView>,
     entities: Query<()>,
-    mut removed: RemovedComponents<FairyGuiRoot>,
+    mut removed: RemovedComponents<GuiView>,
     assets: Res<Assets<FuiAsset>>,
     windows: Query<(Entity, &Window, Has<bevy::window::PrimaryWindow>)>,
     settings: Option<Res<crate::GuiInputSettings>>,
     mut runtime: NonSendMut<GuiRuntime>,
 ) {
     for owner in removed.read() {
-        if let Some(binding) = runtime.ecs_roots.remove(&owner) {
+        if let Some(binding) = runtime.ecs_views.remove(&owner) {
             runtime.dispose_root_binding(&mut commands, binding);
         }
         if entities.get(owner).is_ok() {
             commands.entity(owner).remove::<(
-                GuiRootInstance,
-                GuiRootView,
-                GuiRootBuildProgress,
-                root_mount::GuiRootMountState,
+                GuiViewState,
+                GuiReady,
+                GuiBuildProgress,
+                root_mount::GuiMountState,
             )>();
         }
     }
 
     for (owner, source) in &changed {
-        let unchanged = runtime.ecs_roots.get(&owner).is_some_and(|binding| {
+        let unchanged = runtime.ecs_views.get(&owner).is_some_and(|binding| {
             binding.object_type == source.object_type
                 && (source.object_type.is_some()
                     || binding.asset == source.asset && binding.item_name == source.item_name)
         });
         if unchanged {
-            let handle = runtime.ecs_roots[&owner].handle;
+            let handle = runtime.ecs_views[&owner].handle;
             if let Some(handle) = handle {
                 if let Some(object) = runtime.root_object(handle) {
-                    let binding = &runtime.ecs_roots[&owner];
+                    let binding = &runtime.ecs_views[&owner];
                     let position = (binding.position != source.position)
                         .then_some(source.position)
                         .flatten();
@@ -2465,38 +2476,36 @@ pub fn sync_ecs_roots(
                         .then_some(source.size)
                         .flatten();
                     apply_root_geometry(&mut runtime, object, position, size);
-                    let binding = runtime.ecs_roots.get_mut(&owner).unwrap();
+                    let binding = runtime.ecs_views.get_mut(&owner).unwrap();
                     binding.position = source.position;
                     binding.size = source.size;
                     binding.follow_window_size = source.follow_window_size;
-                    let active = runtime.ecs_roots[&owner].active;
+                    let active = runtime.ecs_views[&owner].active;
                     if active != source.active {
                         if source.parent.is_none() {
                             runtime.set_root_attached(handle, source.active);
                         }
-                        runtime.ecs_roots.get_mut(&owner).unwrap().active = source.active;
+                        runtime.ecs_views.get_mut(&owner).unwrap().active = source.active;
                     }
                     continue;
                 }
 
-                runtime.ecs_roots.get_mut(&owner).unwrap().handle = None;
-                commands
-                    .entity(owner)
-                    .remove::<(GuiRootInstance, GuiRootView)>();
+                runtime.ecs_views.get_mut(&owner).unwrap().handle = None;
+                commands.entity(owner).remove::<(GuiViewState, GuiReady)>();
             }
-            runtime.ecs_roots.get_mut(&owner).unwrap().active = source.active;
+            runtime.ecs_views.get_mut(&owner).unwrap().active = source.active;
             continue;
         }
 
-        if let Some(binding) = runtime.ecs_roots.remove(&owner) {
+        if let Some(binding) = runtime.ecs_views.remove(&owner) {
             runtime.dispose_root_binding(&mut commands, binding);
         }
         commands
             .entity(owner)
-            .remove::<(GuiRootInstance, GuiRootView, GuiRootBuildProgress)>();
-        runtime.ecs_roots.insert(
+            .remove::<(GuiViewState, GuiReady, GuiBuildProgress)>();
+        runtime.ecs_views.insert(
             owner,
-            EcsRootBinding {
+            EcsViewBinding {
                 object_type: source.object_type,
                 source_removed: false,
                 asset: source.asset.clone(),
@@ -2514,7 +2523,7 @@ pub fn sync_ecs_roots(
     }
 
     let stale: Vec<_> = runtime
-        .ecs_roots
+        .ecs_views
         .iter()
         .filter_map(|(&owner, binding)| {
             binding
@@ -2524,14 +2533,12 @@ pub fn sync_ecs_roots(
         })
         .collect();
     for owner in stale {
-        runtime.ecs_roots.get_mut(&owner).unwrap().handle = None;
-        commands
-            .entity(owner)
-            .remove::<(GuiRootInstance, GuiRootView)>();
+        runtime.ecs_views.get_mut(&owner).unwrap().handle = None;
+        commands.entity(owner).remove::<(GuiViewState, GuiReady)>();
     }
 
     let pending: Vec<_> = runtime
-        .ecs_roots
+        .ecs_views
         .iter()
         .filter_map(|(&owner, binding)| {
             (binding.handle.is_none() && !binding.failed).then_some(owner)
@@ -2541,7 +2548,7 @@ pub fn sync_ecs_roots(
         let Ok(source) = roots.get(owner) else {
             continue;
         };
-        if runtime.ecs_roots[&owner].failed {
+        if runtime.ecs_views[&owner].failed {
             continue;
         }
         let asset = assets.get(&source.asset);
@@ -2559,8 +2566,8 @@ pub fn sync_ecs_roots(
             Some(runtime.roots.len() - 1)
         } else {
             let asset = asset.unwrap();
-            if source.build_budget.is_some() || runtime.ecs_roots[&owner].builder.is_some() {
-                let builder = runtime.ecs_roots.get_mut(&owner).unwrap().builder.take();
+            if source.build_budget.is_some() || runtime.ecs_views[&owner].builder.is_some() {
+                let builder = runtime.ecs_views.get_mut(&owner).unwrap().builder.take();
                 let builder = builder.map_or_else(
                     || {
                         runtime.register_package(source.asset.clone(), &asset.package);
@@ -2582,12 +2589,12 @@ pub fn sync_ecs_roots(
                         &runtime.registry.load_context(&asset.package),
                         &runtime.registry,
                     );
-                    commands.entity(owner).insert(GuiRootBuildProgress {
+                    commands.entity(owner).insert(GuiBuildProgress {
                         constructed: builder.processed_objects(),
                         total: builder.planned_objects(),
                     });
                     if !done {
-                        runtime.ecs_roots.get_mut(&owner).unwrap().builder = Some(builder);
+                        runtime.ecs_views.get_mut(&owner).unwrap().builder = Some(builder);
                         continue;
                     }
                     builder
@@ -2608,13 +2615,14 @@ pub fn sync_ecs_roots(
                 item = %source.item_name,
                 "ECS FairyGUI root could not be created"
             );
-            runtime.ecs_roots.get_mut(&owner).unwrap().failed = true;
+            runtime.ecs_views.get_mut(&owner).unwrap().failed = true;
             continue;
         };
         runtime.set_root_attached(handle, source.active && source.parent.is_none());
         let object = runtime.root_object(handle).unwrap();
+        runtime.source_entities.insert(object, owner);
         apply_root_geometry(&mut runtime, object, source.position, source.size);
-        let binding = runtime.ecs_roots.get_mut(&owner).unwrap();
+        let binding = runtime.ecs_views.get_mut(&owner).unwrap();
         binding.handle = Some(handle);
         binding.active = source.active;
         binding.position = source.position;
@@ -2622,7 +2630,7 @@ pub fn sync_ecs_roots(
         binding.follow_window_size = source.follow_window_size;
         commands
             .entity(owner)
-            .insert(GuiRootInstance { handle, object });
+            .insert(GuiViewState { handle, object });
     }
 
     // Resolve the current window even when the root component has not changed.
@@ -2637,9 +2645,11 @@ pub fn sync_ecs_roots(
         let size = Vec2::new(window.width(), window.height());
         let viewport = fairygui_core::Size::new(size.x, size.y);
         runtime.viewport_size = Some(viewport);
-        runtime.set_root_size(viewport);
+        if runtime.stage_entity.is_none() {
+            runtime.set_root_size(viewport);
+        }
         let following: Vec<_> = runtime
-            .ecs_roots
+            .ecs_views
             .iter()
             .filter_map(|(owner, binding)| {
                 roots
@@ -2818,6 +2828,7 @@ pub fn spawn_pending_objects(
             &mut commands,
             &runtime.store,
             &mut runtime.entities,
+            &runtime.source_entities,
             asset,
             templates::PackageAssets {
                 assets: &assets,
@@ -2903,6 +2914,7 @@ fn spawn_object(
     commands: &mut Commands,
     store: &ObjectStore,
     entities: &mut HashMap<GObjectId, Entity>,
+    source_entities: &HashMap<GObjectId, Entity>,
     asset: Option<&FuiAsset>,
     package_assets: templates::PackageAssets<'_, '_>,
     object_assets: &HashMap<GObjectId, Handle<FuiAsset>>,
@@ -2958,34 +2970,45 @@ fn spawn_object(
         gobject.name().to_string()
     };
 
-    let mut entity = commands.spawn((
-        node,
-        // FairyGUI keeps logical fractional layout. Its optional pixelSnapping
-        // rounds parent-local coordinates before pivot compensation, not DPI.
-        bevy::ui::LayoutConfig {
-            use_rounding: false,
-        },
-        backend::transform_for(gobject),
-        GObjectRef(object),
-        Name::new(name),
-        // Bevy picking 在 PreUpdate 更新悬停状态，指针捕获由输入层维护。
-        bevy::picking::hover::Hovered::default(),
-        // 先收集所有 GUI 候选，输入层再检查像素遮罩、模态与可点击状态。
-        bevy::picking::Pickable {
-            should_block_lower: false,
-            is_hoverable: true,
-        },
-        bevy::ui::RelativeCursorPosition::default(),
-        if store.display_visible(object) {
-            Visibility::Inherited
-        } else {
-            Visibility::Hidden
-        },
-    ));
+    let target = source_entities.get(&object).copied();
+    if let Some(target) = target {
+        crate::view::begin_projection(commands, target);
+    }
+    let mut entity = match target {
+        Some(target) => commands.entity(target),
+        None => commands.spawn_empty(),
+    };
+    crate::view::insert(
+        &mut entity,
+        (
+            node,
+            // FairyGUI keeps logical fractional layout. Its optional pixelSnapping
+            // rounds parent-local coordinates before pivot compensation, not DPI.
+            bevy::ui::LayoutConfig {
+                use_rounding: false,
+            },
+            backend::transform_for(gobject),
+            GObjectRef(object),
+            Name::new(name),
+            // Bevy picking 在 PreUpdate 更新悬停状态，指针捕获由输入层维护。
+            bevy::picking::hover::Hovered::default(),
+            // 先收集所有 GUI 候选，输入层再检查像素遮罩、模态与可点击状态。
+            bevy::picking::Pickable {
+                should_block_lower: false,
+                is_hoverable: true,
+            },
+            bevy::ui::RelativeCursorPosition::default(),
+            if store.display_visible(object) {
+                Visibility::Inherited
+            } else {
+                Visibility::Hidden
+            },
+        ),
+    );
     let entity_id = entity.id();
 
     if let Some(selection) = store.list_selections(object) {
-        entity.insert(GuiListSelection(selection));
+        crate::view::insert(&mut entity, GuiListSelection(selection));
     }
     // 图片：直接以子区域方式引用图集纹理。
     if matches!(gobject.control(), ControlData::Image(_))
@@ -3011,7 +3034,7 @@ fn spawn_object(
             .item(index)
             .and_then(|item| crate::image_fill::ImageGrid::from_package(sprite, item))
         {
-            entity.insert(grid);
+            crate::view::insert(&mut entity, grid);
         }
 
         // 同步阶段的图片材质在采样后执行颜色矩阵；此处只提供初始外观。
@@ -3020,7 +3043,7 @@ fn spawn_object(
         // 有效不透明度乘进着色里：它沿祖先累积，容器变淡会带着子对象一起淡。
         let alpha = store.effective_alpha(object);
         image_node.color = backend::apply_alpha(tint, alpha);
-        entity.insert((image_node, BaseTint(tint)));
+        crate::view::insert(&mut entity, (image_node, BaseTint(tint)));
 
         // 该图片若带像素级命中数据，一并挂上供输入层使用。
         if let Some(data) = asset
@@ -3028,10 +3051,13 @@ fn spawn_object(
             .item(index)
             .and_then(|item| item.pixel_hit_test_data.clone())
         {
-            entity.insert((
-                PixelHitTest(std::sync::Arc::new(data)),
-                bevy::ui::RelativeCursorPosition::default(),
-            ));
+            crate::view::insert(
+                &mut entity,
+                (
+                    PixelHitTest(std::sync::Arc::new(data)),
+                    bevy::ui::RelativeCursorPosition::default(),
+                ),
+            );
         }
     }
 
@@ -3042,11 +3068,11 @@ fn spawn_object(
     {
         match area {
             fairygui_core::widget::HitTestArea::MaskChild { .. } => {
-                entity.insert(bevy::ui::RelativeCursorPosition::default());
+                crate::view::insert(&mut entity, bevy::ui::RelativeCursorPosition::default());
             }
             // 命中区域取自另一个子对象：容器自己让开。
             fairygui_core::widget::HitTestArea::Child { .. } => {
-                entity.insert(HitAreaFromChild);
+                crate::view::insert(&mut entity, HitAreaFromChild);
             }
             // 命中区域取自某个图片条目的像素数据：把数据挂到容器上，
             // 输入层会按它逐像素判定。
@@ -3058,10 +3084,13 @@ fn spawn_object(
                     .and_then(|item| item.pixel_hit_test_data.clone());
 
                 if let Some(pixel) = pixel {
-                    entity.insert((
-                        PixelHitTest(std::sync::Arc::new(pixel)),
-                        bevy::ui::RelativeCursorPosition::default(),
-                    ));
+                    crate::view::insert(
+                        &mut entity,
+                        (
+                            PixelHitTest(std::sync::Arc::new(pixel)),
+                            bevy::ui::RelativeCursorPosition::default(),
+                        ),
+                    );
                 } else {
                     tracing::warn!(
                         ?object,
@@ -3075,14 +3104,17 @@ fn spawn_object(
 
     // 滚动条的部件要读光标位置：轨道点击靠它判断该往哪个方向滚。
     if store.scroll_bar_of_part(object).is_some() {
-        entity.insert(bevy::ui::RelativeCursorPosition::default());
+        crate::view::insert(&mut entity, bevy::ui::RelativeCursorPosition::default());
     }
 
     if store.is_scroll_overlay(object) {
-        entity.insert((
-            ScrollBarOverlay,
-            bevy::ui::IgnoreScroll(bevy::math::BVec2::TRUE),
-        ));
+        crate::view::insert(
+            &mut entity,
+            (
+                ScrollBarOverlay,
+                bevy::ui::IgnoreScroll(bevy::math::BVec2::TRUE),
+            ),
+        );
     }
 
     // 序列帧：解析帧数据并挂上播放状态，此后只更新纹理子区域。
@@ -3103,7 +3135,7 @@ fn spawn_object(
             .item(index)
             .map_or(Vec2::ZERO, |item| Vec2::new(item.width, item.height));
         content::spawn_visual(&mut entity, object, image, size, None, None);
-        entity.insert(player);
+        crate::view::insert(&mut entity, player);
     }
 
     // 装载器：按地址取资源。支持包内资源与直接的文件路径两种形式。
@@ -3124,11 +3156,14 @@ fn spawn_object(
                     item.item_type == fairygui_core::package::PackageItemType::Component
                 })
             {
-                entity.insert(movie_sources::MovieSource {
-                    url: url.to_string(),
-                    visual: None,
-                    context: gobject.resource_context().clone(),
-                });
+                crate::view::insert(
+                    &mut entity,
+                    movie_sources::MovieSource {
+                        url: url.to_string(),
+                        visual: None,
+                        context: gobject.resource_context().clone(),
+                    },
+                );
             } else if let Some(index) = asset.package.resolve_local_url(url).map(|index| {
                 asset.package.resolve(
                     index,
@@ -3147,14 +3182,17 @@ fn spawn_object(
                     .item(index)
                     .map_or(Vec2::ZERO, |item| Vec2::new(item.width, item.height));
                 let visual = content::spawn_visual(&mut entity, object, image, size, None, None);
-                entity.insert((
-                    player,
-                    movie_sources::MovieSource {
-                        url: url.to_string(),
-                        visual: Some(visual),
-                        context: gobject.resource_context().clone(),
-                    },
-                ));
+                crate::view::insert(
+                    &mut entity,
+                    (
+                        player,
+                        movie_sources::MovieSource {
+                            url: url.to_string(),
+                            visual: Some(visual),
+                            context: gobject.resource_context().clone(),
+                        },
+                    ),
+                );
             } else {
                 match resolve_loader_url(
                     Some(asset),
@@ -3192,11 +3230,14 @@ fn spawn_object(
                             trim,
                             grid,
                         );
-                        entity.insert(movie_sources::MovieSource {
-                            url: url.to_string(),
-                            visual: Some(visual),
-                            context: gobject.resource_context().clone(),
-                        });
+                        crate::view::insert(
+                            &mut entity,
+                            movie_sources::MovieSource {
+                                url: url.to_string(),
+                                visual: Some(visual),
+                                context: gobject.resource_context().clone(),
+                            },
+                        );
                     }
                     None => {
                         tracing::debug!(url, "装载器地址无法解析，暂时留空");
@@ -3218,17 +3259,23 @@ fn spawn_object(
                 None,
                 None,
             );
-            entity.insert(movie_sources::MovieSource {
-                url: url.into(),
-                visual: Some(visual),
-                context: gobject.resource_context().clone(),
-            });
+            crate::view::insert(
+                &mut entity,
+                movie_sources::MovieSource {
+                    url: url.into(),
+                    visual: Some(visual),
+                    context: gobject.resource_context().clone(),
+                },
+            );
         } else {
-            entity.insert(movie_sources::MovieSource {
-                url: String::new(),
-                visual: None,
-                context: gobject.resource_context().clone(),
-            });
+            crate::view::insert(
+                &mut entity,
+                movie_sources::MovieSource {
+                    url: String::new(),
+                    visual: None,
+                    context: gobject.resource_context().clone(),
+                },
+            );
         }
     }
 
@@ -3238,7 +3285,7 @@ fn spawn_object(
         .component()
         .is_some_and(|data| data.overflow == OverflowType::Scroll)
     {
-        entity.insert(ScrollPosition::default());
+        crate::view::insert(&mut entity, ScrollPosition::default());
         if let Some(pane) = gobject
             .control()
             .component()
@@ -3292,6 +3339,7 @@ fn spawn_object(
             commands,
             store,
             entities,
+            source_entities,
             asset,
             package_assets,
             object_assets,
@@ -3313,6 +3361,9 @@ fn spawn_object(
         }
     }
 
+    if target.is_some() {
+        crate::view::finish_projection(commands, entity_id);
+    }
     Some(entity_id)
 }
 
@@ -4154,13 +4205,13 @@ pub fn sync_text_sizes(
 
 #[derive(Clone)]
 pub(crate) enum GuiOwnerTemplate {
-    Root(FairyGuiRoot),
+    View(GuiView),
     Window(windows::FairyGuiWindow),
 }
 impl GuiOwnerTemplate {
     pub(crate) fn same_template(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Root(a), Self::Root(b)) => {
+            (Self::View(a), Self::View(b)) => {
                 a.object_type == b.object_type
                     && (a.object_type.is_some() || a.asset == b.asset && a.item_name == b.item_name)
             }

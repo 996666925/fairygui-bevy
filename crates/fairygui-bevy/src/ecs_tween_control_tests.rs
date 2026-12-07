@@ -1,6 +1,6 @@
 use super::*;
 use crate::core::package::ObjectType;
-use crate::{FairyGuiPlugin, FairyGuiRoot, GuiQuery, GuiRootView, GuiWorldExt};
+use crate::{FairyGuiPlugin, GuiQuery, GuiReady, GuiView, GuiWorldExt};
 use bevy::ecs::system::SystemState;
 #[derive(Resource, Default)]
 struct Events(Vec<(Entity, GuiTweenProperty, bool)>);
@@ -26,10 +26,10 @@ fn fixture() -> (App, Entity, Entity) {
     ));
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::Component))
+        .spawn(GuiView::from_type(ObjectType::Component))
         .id();
     app.update();
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     app.world_mut().entity_mut(view).observe(complete);
     app.world_mut().gui_mut(owner).unwrap().tween_with_options(
         GuiTweenTarget::Rotation(100.),
@@ -140,7 +140,7 @@ fn replacements_pending_completions_stop_and_stale_owners_are_isolated() {
         .unwrap()
         .tween(GuiTweenTarget::Rotation(300.), 1., 0);
     // Removing a root configuration invalidates its alias immediately, before Sync.
-    app.world_mut().entity_mut(owner).remove::<FairyGuiRoot>();
+    app.world_mut().entity_mut(owner).remove::<GuiView>();
     let mut state = SystemState::<crate::GuiMut>::new(app.world_mut());
     assert!(
         state
@@ -150,6 +150,6 @@ fn replacements_pending_completions_stop_and_stale_owners_are_isolated() {
             .is_none()
     );
     app.update();
-    assert!(app.world().get_entity(view).is_err());
+    assert!(app.world().get_entity(view).is_ok());
     assert!(app.world().resource::<Events>().0.is_empty());
 }

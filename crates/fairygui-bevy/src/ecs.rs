@@ -7,7 +7,7 @@ use fairygui_core::package::ObjectType;
 
 use crate::GuiWindowState;
 use crate::list::GuiListState;
-use crate::runtime::{GObjectRef, GuiRootInstance, GuiRuntime};
+use crate::runtime::{GObjectRef, GuiRuntime, GuiViewState};
 
 #[cfg(test)]
 #[path = "ecs_scroll_tests.rs"]
@@ -145,10 +145,12 @@ impl GuiTransitions {
     }
 }
 
-/// Rendered root entity belonging to a [`crate::FairyGuiRoot`] owner.
-/// Available after `GuiSchedule::AfterSync`; removed when the root is replaced.
+/// A materialized UI, available in `GuiSchedule::Initialize`.
+/// For GuiView and FairyGuiRoot this contains the entity itself. Window
+/// controllers still point at their separately managed window surface.
+/// Removed during source replacement and inserted when the new object is ready.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct GuiRootView(pub Entity);
+pub struct GuiReady(pub Entity);
 
 /// Native refresh overlay. Sizes use logical pixels; source size is the
 /// exported size, independent of the current pull extent.
@@ -617,8 +619,8 @@ pub(crate) fn removal_status<T: Component>(
 /// Use `GuiSchedule::Initialize` to bind controls before their first layout.
 #[derive(SystemParam, Debug)]
 pub struct GuiQuery<'w, 's> {
-    mounts: Query<'w, 's, &'static crate::GuiRootMountState>,
-    roots: Query<'w, 's, &'static GuiRootView>,
+    mounts: Query<'w, 's, &'static crate::GuiMountState>,
+    roots: Query<'w, 's, &'static GuiReady>,
     objects: Query<'w, 's, &'static GuiObjectInfo>,
     transforms: Query<'w, 's, &'static GuiTransform>,
     pixel_snapping: Query<'w, 's, &'static crate::GuiPixelSnapping>,
@@ -703,7 +705,7 @@ impl GuiQuery<'_, '_> {
     pub fn button_settings(&self, entity: Entity) -> Option<&crate::GuiButtonSettings> {
         self.button_settings.get(self.view(entity)?).ok()
     }
-    pub fn root_mount(&self, owner: Entity) -> Option<&crate::GuiRootMountState> {
+    pub fn root_mount(&self, owner: Entity) -> Option<&crate::GuiMountState> {
         self.mounts.get(owner).ok()
     }
     /// Resolve a root owner to its view; control entities resolve to themselves.
@@ -1074,7 +1076,7 @@ pub(crate) fn sync_gui_objects(
         Option<&GuiSpace>,
         Option<&Name>,
     )>,
-    roots: Query<(Entity, &GuiRootInstance, Option<&GuiRootView>)>,
+    roots: Query<(Entity, &GuiViewState, Option<&GuiReady>)>,
 ) {
     for (entity, reference, current, space, debug_name) in &mut objects {
         if runtime.entity_of(reference.0) != Some(entity) {
@@ -1160,10 +1162,10 @@ pub(crate) fn sync_gui_objects(
     for (owner, instance, current) in &roots {
         match runtime.entity_of(instance.object) {
             Some(view) if current.map(|current| current.0) != Some(view) => {
-                commands.entity(owner).insert(GuiRootView(view));
+                commands.entity(owner).insert(GuiReady(view));
             }
             None if current.is_some() => {
-                commands.entity(owner).remove::<GuiRootView>();
+                commands.entity(owner).remove::<GuiReady>();
             }
             _ => {}
         }

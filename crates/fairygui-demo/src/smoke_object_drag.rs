@@ -86,7 +86,7 @@ fn drive(
             state.owner = Some(
                 commands
                     .spawn(
-                        FairyGuiRoot::new(server.load("ui/Basics.fui"), "Demo_Drag&Drop")
+                        GuiView::new(server.load("ui/Basics.fui"), "Demo_Drag&Drop")
                             .with_position(Vec2::new(40., 40.)),
                     )
                     .id(),

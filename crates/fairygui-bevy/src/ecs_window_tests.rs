@@ -218,7 +218,7 @@ fn ecs_windows_wait_for_assets_keep_hidden_views_and_dispose_on_owner_removal() 
     app.world_mut().entity_mut(owner).remove::<FairyGuiWindow>();
     app.update();
     assert!(app.world().get::<GuiWindowState>(owner).is_none());
-    assert!(app.world().get::<GuiRootView>(owner).is_none());
+    assert!(app.world().get::<GuiReady>(owner).is_none());
     assert!(app.world().get_entity(state.view()).is_err());
     assert!(app.world().get_entity(frame).is_err());
     assert_eq!(app.world().non_send::<GuiRuntime>().window_count(), 0);

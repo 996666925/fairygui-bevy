@@ -14,7 +14,7 @@ fn app() -> App {
 }
 
 fn view(app: &App, owner: Entity) -> Entity {
-    app.world().get::<GuiRootView>(owner).unwrap().0
+    app.world().get::<GuiReady>(owner).unwrap().0
 }
 
 fn path(app: &mut App, owner: Entity, path: &str) -> Option<Entity> {
@@ -38,7 +38,7 @@ fn names_make_native_nested_controls_discoverable_on_the_first_frame() {
     let panel = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::from_type(ObjectType::Component),
+            GuiView::from_type(ObjectType::Component),
             GuiName::new("panel"),
             Name::new("application owner"),
         ))
@@ -46,14 +46,14 @@ fn names_make_native_nested_controls_discoverable_on_the_first_frame() {
     let button = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::from_type(ObjectType::Button).with_parent(panel),
+            GuiView::from_type(ObjectType::Button).with_parent(panel),
             GuiName::new("确认"),
         ))
         .id();
     let title = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::from_type(ObjectType::Text).with_parent(button),
+            GuiView::from_type(ObjectType::Text).with_parent(button),
             GuiName::new("title"),
             GuiText::new("确认"),
         ))
@@ -74,10 +74,7 @@ fn names_make_native_nested_controls_discoverable_on_the_first_frame() {
     assert_eq!(gui.name(decoration), None);
     assert_eq!(gui.child_by_name(panel, "decoration"), None);
     assert_eq!(app.world().get::<Name>(pv).unwrap().as_str(), "panel");
-    assert_eq!(
-        app.world().get::<Name>(panel).unwrap().as_str(),
-        "application owner"
-    );
+    assert_eq!(app.world().get::<Name>(panel).unwrap().as_str(), "panel");
     assert_eq!(
         app.world().get::<Name>(decoration).unwrap().as_str(),
         "decoration"
@@ -90,12 +87,12 @@ fn renaming_from_owner_view_and_native_code_updates_paths_without_replaying_old_
     let mut app = app();
     let panel = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::Component))
+        .spawn(GuiView::from_type(ObjectType::Component))
         .id();
     let child = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::from_type(ObjectType::Graph).with_parent(panel),
+            GuiView::from_type(ObjectType::Graph).with_parent(panel),
             GuiName::new("before"),
         ))
         .id();
@@ -184,7 +181,7 @@ fn removed_name_components_keep_native_names_and_bevy_names_do_not_rename_contro
     let owner = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::from_type(ObjectType::Graph),
+            GuiView::from_type(ObjectType::Graph),
             GuiName::new("retained"),
         ))
         .id();
@@ -197,7 +194,7 @@ fn removed_name_components_keep_native_names_and_bevy_names_do_not_rename_contro
         .insert(Name::new("debug only"));
     app.update();
     assert_eq!(native_name(&app, entity), "retained");
-    assert!(app.world().get::<GuiName>(owner).is_none());
+    assert!(app.world().get::<GuiName>(owner).is_some());
     assert_eq!(
         app.world().get::<GuiName>(entity).unwrap().value(),
         "retained"
@@ -215,7 +212,7 @@ fn pending_package_and_window_names_survive_loading_hiding_and_source_replacemen
     let root = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::new(asset.clone(), "Button1"),
+            GuiView::new(asset.clone(), "Button1"),
             GuiName::new("package root"),
         ))
         .id();
@@ -227,8 +224,8 @@ fn pending_package_and_window_names_survive_loading_hiding_and_source_replacemen
         ))
         .id();
     app.update();
-    assert!(app.world().get::<GuiRootView>(root).is_none());
-    assert!(app.world().get::<GuiRootView>(window).is_none());
+    assert!(app.world().get::<GuiReady>(root).is_none());
+    assert!(app.world().get::<GuiReady>(window).is_none());
     let package = FuiPackage::parse(
         "Basics",
         include_bytes!("../../fairygui-core/tests/fixtures/Basics.fui"),
@@ -285,7 +282,7 @@ fn pending_package_and_window_names_survive_loading_hiding_and_source_replacemen
 
     app.world_mut()
         .entity_mut(root)
-        .insert(FairyGuiRoot::from_type(ObjectType::Graph));
+        .insert(GuiView::from_type(ObjectType::Graph));
     app.world_mut()
         .get_mut::<GuiName>(root)
         .unwrap()
@@ -297,7 +294,7 @@ fn pending_package_and_window_names_survive_loading_hiding_and_source_replacemen
         "an invalidated owner must not edit the old view"
     );
     app.update();
-    assert!(app.world().get_entity(rv).is_err());
+    assert!(app.world().get_entity(rv).is_ok());
     assert_eq!(native_name(&app, view(&app, root)), "replacement");
     assert!(
         app.world()
@@ -318,7 +315,7 @@ fn initialize_and_post_layout_name_edits_are_visible_before_the_same_frame_finis
     let mut app = app();
     app.add_systems(
         crate::GuiSchedule::Initialize,
-        |mut names: Query<&mut GuiName, (With<Rename>, Added<GuiRootView>)>| {
+        |mut names: Query<&mut GuiName, (With<Rename>, Added<GuiReady>)>| {
             for mut name in &mut names {
                 name.set("initialized");
             }
@@ -326,7 +323,7 @@ fn initialize_and_post_layout_name_edits_are_visible_before_the_same_frame_finis
     );
     app.add_systems(
         crate::GuiSchedule::AfterLayout,
-        |gui: GuiQuery, mut names: Query<(&GuiRootView, &mut GuiName), With<Rename>>| {
+        |gui: GuiQuery, mut names: Query<(&GuiReady, &mut GuiName), With<Rename>>| {
             for (view, mut name) in &mut names {
                 assert_eq!(gui.name(view.0), Some("initialized"));
                 name.set("post layout");
@@ -336,7 +333,7 @@ fn initialize_and_post_layout_name_edits_are_visible_before_the_same_frame_finis
     let owner = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::from_type(ObjectType::Graph),
+            GuiView::from_type(ObjectType::Graph),
             GuiName::new("initial"),
             Rename,
         ))

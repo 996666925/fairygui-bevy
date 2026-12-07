@@ -144,6 +144,57 @@ impl<T: Property> FromWorld for PropertyQuery<T> {
     }
 }
 
+// Track user-authored properties separately from default native projections.
+// Source replacement can then discard old defaults without losing live edits.
+#[derive(Component, Default)]
+struct AuthoredProperties(Vec<bevy::ecs::component::ComponentId>);
+#[derive(Resource, Default)]
+struct PropertyCleanups(std::collections::HashMap<std::any::TypeId, fn(&mut World, Entity)>);
+fn clear_property<T: Property>(world: &mut World, entity: Entity) {
+    let id = world.component_id::<T>();
+    let authored = world
+        .get::<AuthoredProperties>(entity)
+        .is_some_and(|properties| id.is_some_and(|id| properties.0.contains(&id)))
+        || world.get::<T>(entity).is_some_and(|value| {
+            world
+                .get::<NativeValue<T>>(entity)
+                .is_none_or(|native| *value != native.value)
+        });
+    if authored && let Some(id) = id {
+        if world.get::<AuthoredProperties>(entity).is_none() {
+            world
+                .entity_mut(entity)
+                .insert(AuthoredProperties::default());
+        }
+        let mut properties = world.get_mut::<AuthoredProperties>(entity).unwrap();
+        if !properties.0.contains(&id) {
+            properties.0.push(id);
+        }
+    }
+    if let Ok(mut entity) = world.get_entity_mut(entity) {
+        if !authored {
+            entity.remove::<T>();
+        }
+        entity.remove::<(NativeValue<T>, AppliedWriteTick<T>)>();
+    }
+}
+pub(crate) fn clear_source_properties(
+    world: &mut World,
+    entity: Entity,
+) -> Vec<bevy::ecs::component::ComponentId> {
+    let cleanups: Vec<_> = world
+        .get_resource::<PropertyCleanups>()
+        .map(|registry| registry.0.values().copied().collect())
+        .unwrap_or_default();
+    for cleanup in cleanups {
+        cleanup(world, entity);
+    }
+    world
+        .get::<AuthoredProperties>(entity)
+        .map(|p| p.0.clone())
+        .unwrap_or_default()
+}
+
 /// Apply only fields changed by application code, then publish the current
 /// model value. Input, animation and relation changes never replay old writes.
 pub(crate) fn sync(world: &mut World) {
@@ -222,6 +273,12 @@ fn snapshot<T: Property>(world: &World, object: GObjectId) -> Option<T> {
 
 pub(crate) fn sync_property<T: Property>(world: &mut World) {
     world.init_resource::<PropertyQuery<T>>();
+    world.init_resource::<PropertyCleanups>();
+    world
+        .resource_mut::<PropertyCleanups>()
+        .0
+        .entry(std::any::TypeId::of::<T>())
+        .or_insert(clear_property::<T>);
     world.resource_scope(|world, mut query: Mut<PropertyQuery<T>>| {
         // Keep archetype matches across passes, but release the iterator before
         // projecting components. Insert observers may move or despawn entities.
@@ -240,7 +297,7 @@ pub(crate) fn sync_property<T: Property>(world: &mut World) {
                 runtime,
                 entity,
                 world.get::<GObjectRef>(entity),
-                world.get::<FairyGuiRoot>(entity),
+                world.get::<GuiView>(entity),
                 world.get::<FairyGuiWindow>(entity),
             );
             let Some(object) = object else { continue };
@@ -281,6 +338,11 @@ pub(crate) fn sync_property<T: Property>(world: &mut World) {
                         .map(|(_, value)| value)
                 })
                 .unwrap_or(&native);
+            let is_authored = value
+                .as_ref()
+                .is_some_and(|value| stored.is_none() || value != baseline || repeated_write)
+                && (world.get::<GuiView>(entity).is_some()
+                    || world.get::<FairyGuiRoot>(entity).is_some());
             let next = if let Some(value) = &value
                 && *value != native
                 && (value != baseline || repeated_write)
@@ -296,6 +358,18 @@ pub(crate) fn sync_property<T: Property>(world: &mut World) {
             } else {
                 native
             };
+            if is_authored {
+                let id = world.register_component::<T>();
+                if world.get::<AuthoredProperties>(entity).is_none() {
+                    world
+                        .entity_mut(entity)
+                        .insert(AuthoredProperties::default());
+                }
+                let mut authored = world.get_mut::<AuthoredProperties>(entity).unwrap();
+                if !authored.0.contains(&id) {
+                    authored.0.push(id);
+                }
+            }
             T::observe(
                 entity,
                 &mut world.get_non_send_mut::<GuiRuntime>().unwrap(),

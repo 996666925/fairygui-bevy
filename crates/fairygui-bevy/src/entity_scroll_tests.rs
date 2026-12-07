@@ -27,7 +27,7 @@ fn fixture() -> (App, Entity, Entity, Entity) {
     let container = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::new(asset.clone(), "item").with_size(Vec2::new(200., 100.)),
+            GuiView::new(asset.clone(), "item").with_size(Vec2::new(200., 100.)),
             GuiScrollSettings {
                 snap_to_item: false,
                 ..default()
@@ -37,7 +37,7 @@ fn fixture() -> (App, Entity, Entity, Entity) {
     let wrapper = app
         .world_mut()
         .spawn(
-            FairyGuiRoot::new(asset.clone(), "item")
+            GuiView::new(asset.clone(), "item")
                 .with_parent(container)
                 .with_position(Vec2::new(300., 0.))
                 .with_size(Vec2::new(200., 100.)),
@@ -46,14 +46,14 @@ fn fixture() -> (App, Entity, Entity, Entity) {
     let target = app
         .world_mut()
         .spawn(
-            FairyGuiRoot::new(asset.clone(), "item")
+            GuiView::new(asset.clone(), "item")
                 .with_parent(wrapper)
                 .with_position(Vec2::new(80., 0.))
                 .with_size(Vec2::new(20., 20.)),
         )
         .id();
     app.world_mut().spawn(
-        FairyGuiRoot::new(asset, "item")
+        GuiView::new(asset, "item")
             .with_parent(container)
             .with_position(Vec2::new(900., 0.))
             .with_size(Vec2::new(20., 20.)),
@@ -62,7 +62,7 @@ fn fixture() -> (App, Entity, Entity, Entity) {
     (app, container, wrapper, target)
 }
 fn view(app: &App, owner: Entity) -> Entity {
-    app.world().get::<GuiRootView>(owner).unwrap().0
+    app.world().get::<GuiReady>(owner).unwrap().0
 }
 fn scroll(app: &App, owner: Entity) -> &GuiScrollState {
     app.world().get::<GuiScrollState>(view(app, owner)).unwrap()
@@ -165,10 +165,10 @@ fn entity_scroll_targets_reject_invalid_geometry_and_stale_owners_without_moving
         .gui_mut(container)
         .unwrap()
         .set_scale(Vec2::ONE);
-    let source = app.world().get::<FairyGuiRoot>(target).unwrap().clone();
+    let source = app.world().get::<GuiView>(target).unwrap().clone();
     app.world_mut()
         .entity_mut(target)
-        .remove::<FairyGuiRoot>()
+        .remove::<GuiView>()
         .insert(source);
     assert!(
         !app.world_mut()
@@ -187,10 +187,10 @@ fn entity_scroll_targets_reject_invalid_geometry_and_stale_owners_without_moving
         app.world_mut()
             .gui_scroll_object_to_view(container, target, false, true)
     );
-    let source = app.world().get::<FairyGuiRoot>(container).unwrap().clone();
+    let source = app.world().get::<GuiView>(container).unwrap().clone();
     app.world_mut()
         .entity_mut(container)
-        .remove::<FairyGuiRoot>()
+        .remove::<GuiView>()
         .insert(source);
     assert!(
         !app.world_mut()

@@ -80,7 +80,33 @@ impl FairyGuiAppExt for App {
                     Ok(component) => {
                         let mut target = commands.entity(entity);
                         target.insert(component);
+                        target.commands().queue(move |world: &mut World| {
+                            let before = world
+                                .get::<bevy::ecs::observer::ObservedBy>(entity)
+                                .map(|observed| observed.get().to_vec())
+                                .unwrap_or_default();
+                            world.entity_mut(entity).insert(Projection {
+                                cleanup: |world, entity| {
+                                    if let Ok(mut entity) = world.get_entity_mut(entity) {
+                                        entity.remove::<T>();
+                                    }
+                                },
+                                observers: before,
+                            });
+                        });
                         T::on_construct(&mut target);
+                        target.commands().queue(move |world: &mut World| {
+                            let observers = world
+                                .get::<bevy::ecs::observer::ObservedBy>(entity)
+                                .map(|observed| observed.get().to_vec())
+                                .unwrap_or_default();
+                            if let Some(mut projection) = world.get_mut::<Projection>(entity) {
+                                projection.observers = observers
+                                    .into_iter()
+                                    .filter(|observer| !projection.observers.contains(observer))
+                                    .collect();
+                            }
+                        });
                         None
                     }
                     Err(error) => Some(error),
@@ -88,6 +114,29 @@ impl FairyGuiAppExt for App {
             },
         );
         self
+    }
+}
+
+#[derive(Component)]
+struct Projection {
+    cleanup: fn(&mut World, Entity),
+    observers: Vec<Entity>,
+}
+pub(crate) fn clear_projection(world: &mut World, target: Entity) {
+    if let Some(projection) = world
+        .get_entity_mut(target)
+        .ok()
+        .and_then(|mut entity| entity.take::<Projection>())
+    {
+        (projection.cleanup)(world, target);
+        for observer in projection.observers {
+            if let Ok(observer) = world.get_entity_mut(observer) {
+                observer.despawn();
+            }
+        }
+    }
+    if let Ok(mut entity) = world.get_entity_mut(target) {
+        entity.remove::<(Resolved, GuiExtensionState)>();
     }
 }
 

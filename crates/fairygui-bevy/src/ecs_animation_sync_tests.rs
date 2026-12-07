@@ -2,10 +2,10 @@ use crate::{movie::MovieClipPlayer, prelude::*};
 use bevy::prelude::*;
 
 fn view(app: &App, owner: Entity) -> Entity {
-    app.world().get::<GuiRootView>(owner).unwrap().0
+    app.world().get::<GuiReady>(owner).unwrap().0
 }
 fn object(app: &App, owner: Entity) -> crate::core::GObjectId {
-    app.world().get::<GuiRootInstance>(owner).unwrap().object
+    app.world().get::<GuiViewState>(owner).unwrap().object
 }
 fn player(app: &App, owner: Entity) -> &MovieClipPlayer {
     app.world()
@@ -41,11 +41,11 @@ fn app() -> (App, Entity, Entity) {
     ));
     let source = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::MovieClip))
+        .spawn(GuiView::from_type(ObjectType::MovieClip))
         .id();
     let target = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::MovieClip))
+        .spawn(GuiView::from_type(ObjectType::MovieClip))
         .id();
     app.update();
     for owner in [source, target] {
@@ -206,7 +206,7 @@ fn invalid_targets_do_not_consume_pending_playback_and_stale_owners_are_rejected
         .set_animation_frame(3);
     assert!(!app.world_mut().gui_sync_animation_status(target, fake));
     app.world_mut()
-        .get_mut::<FairyGuiRoot>(target)
+        .get_mut::<GuiView>(target)
         .unwrap()
         .object_type = Some(ObjectType::Graph);
     assert!(!app.world_mut().gui_sync_animation_status(target, source));
@@ -216,15 +216,15 @@ fn invalid_targets_do_not_consume_pending_playback_and_stale_owners_are_rejected
         "failed requests must not drain source controls"
     );
     app.world_mut()
-        .get_mut::<FairyGuiRoot>(target)
+        .get_mut::<GuiView>(target)
         .unwrap()
         .object_type = Some(ObjectType::MovieClip);
     assert!(app.world_mut().gui_sync_animation_status(target, source));
     assert_eq!(player(&app, target).frame(), 3);
-    app.world_mut().entity_mut(source).remove::<FairyGuiRoot>();
+    app.world_mut().entity_mut(source).remove::<GuiView>();
     assert!(!app.world_mut().gui_sync_animation_status(target, source));
     app.update();
-    assert!(app.world().get_entity(source_view).is_err());
+    assert!(app.world().get_entity(source_view).is_ok());
     assert_eq!(player(&app, target).frame(), 3);
 }
 
@@ -279,7 +279,7 @@ fn freshly_materialized_loaders_sync_in_initialize_and_reject_obsolete_or_static
         .init_resource::<Synced>();
     app.add_systems(
         crate::GuiSchedule::Initialize,
-        |roots: Query<Entity, (With<NewLoader>, Added<GuiRootView>)>,
+        |roots: Query<Entity, (With<NewLoader>, Added<GuiReady>)>,
          source: Res<Source>,
          mut synced: ResMut<Synced>,
          mut movies: GuiAnimations| {
@@ -296,7 +296,7 @@ fn freshly_materialized_loaders_sync_in_initialize_and_reject_obsolete_or_static
     let loader = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::from_type(ObjectType::Loader),
+            GuiView::from_type(ObjectType::Loader),
             GuiIcon::new(&url),
             GuiAnimationState::new(false, 2, 2.),
             NewLoader,

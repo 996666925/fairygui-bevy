@@ -30,7 +30,11 @@ pub(crate) struct Chat {
 #[derive(Component)]
 struct Owner(Entity);
 #[derive(Component)]
+#[relationship(relationship_target = EmojiPopups)]
 pub(crate) struct EmojiOwner(Entity);
+#[derive(Component, Default)]
+#[relationship_target(relationship = EmojiOwner, linked_spawn)]
+pub(crate) struct EmojiPopups(Vec<Entity>);
 #[derive(Component)]
 pub(crate) struct EmojiBound;
 #[derive(Component)]
@@ -100,7 +104,7 @@ fn content(messages: Arc<Vec<Message>>) -> GuiVirtualList {
 #[allow(clippy::type_complexity)]
 pub fn bind(
     mut commands: Commands,
-    pages: Query<(Entity, &FairyGuiRoot), (Without<Chat>, Without<ChatFixture>)>,
+    pages: Query<(Entity, &GuiView), (Without<Chat>, Without<ChatFixture>)>,
     popups: Query<(Entity, &EmojiOwner), Without<EmojiBound>>,
     gui: GuiQuery,
 ) {
@@ -119,11 +123,9 @@ pub fn bind(
         let input = gui.child_by_name(page, "input1").unwrap();
         let send = gui.child_by_name(page, "btnSend1").unwrap();
         let emoji_button = gui.child_by_name(page, "btnEmoji1").unwrap();
-        let mut popup = FairyGuiRoot::new(source.asset.clone(), "EmojiSelectUI");
+        let mut popup = GuiView::new(source.asset.clone(), "EmojiSelectUI");
         popup.active = false;
-        let emoji = commands
-            .spawn((popup, EmojiOwner(page), ChildOf(page)))
-            .id();
+        let emoji = commands.spawn((popup, EmojiOwner(page))).id();
         let messages = Arc::new(Vec::new());
         commands.entity(list).insert(content(messages.clone()));
         commands.entity(input).insert(Owner(page)).observe(enter);

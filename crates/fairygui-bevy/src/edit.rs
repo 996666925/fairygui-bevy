@@ -18,20 +18,18 @@ pub(super) struct ContentMount {
 fn apply_content_mounts(world: &mut World) {
     let pending = std::mem::take(&mut world.non_send_mut::<GuiRuntime>().content_mounts);
     for (object, pending) in pending {
-        let valid = world
-            .get::<FairyGuiRoot>(pending.owner)
-            .is_some_and(|source| {
-                let runtime = world.non_send::<GuiRuntime>();
-                runtime.ecs_root_source_matches(pending.owner, source)
-                    && runtime.ecs_root_object(pending.owner) == Some(object)
-                    && source.parent == pending.original_parent
-                    && source.active == pending.original_active
-                    && runtime
-                        .store()
-                        .object(object)
-                        .is_some_and(|object| object.parent() == pending.native_parent)
-            });
-        if valid && let Some(mut source) = world.get_mut::<FairyGuiRoot>(pending.owner) {
+        let valid = world.get::<GuiView>(pending.owner).is_some_and(|source| {
+            let runtime = world.non_send::<GuiRuntime>();
+            runtime.view_source_matches(pending.owner, source)
+                && runtime.view_object(pending.owner) == Some(object)
+                && source.parent == pending.original_parent
+                && source.active == pending.original_active
+                && runtime
+                    .store()
+                    .object(object)
+                    .is_some_and(|object| object.parent() == pending.native_parent)
+        });
+        if valid && let Some(mut source) = world.get_mut::<GuiView>(pending.owner) {
             source.parent = pending.parent;
             source.active = pending.active;
         }
@@ -45,15 +43,29 @@ pub(crate) fn resolve_object(
     runtime: &GuiRuntime,
     entity: Entity,
     reference: Option<&GObjectRef>,
-    root: Option<&FairyGuiRoot>,
+    root: Option<&GuiView>,
     window: Option<&windows::FairyGuiWindow>,
 ) -> Option<GObjectId> {
+    if let Some(source) = root {
+        if runtime
+            .view_object(entity)
+            .and_then(|id| runtime.entity_of(id))
+            == Some(entity)
+            && reference.is_none()
+        {
+            return None;
+        }
+        return runtime
+            .view_source_matches(entity, source)
+            .then(|| runtime.view_object(entity))
+            .flatten()
+            .filter(|object| runtime.store().contains(*object));
+    }
+    if runtime.ecs_views.contains_key(&entity) {
+        return None;
+    }
     reference
         .map(|reference| reference.0)
-        .or_else(|| {
-            root.filter(|source| runtime.ecs_root_source_matches(entity, source))
-                .and_then(|_| runtime.ecs_root_object(entity))
-        })
         .or_else(|| {
             window
                 .filter(|source| runtime.ecs_window_source_matches(entity, source))
@@ -65,7 +77,7 @@ pub(crate) fn resolve_object(
 #[derive(SystemParam, Debug)]
 pub(crate) struct GuiObjectResolver<'w, 's> {
     references: Query<'w, 's, &'static GObjectRef>,
-    roots: Query<'w, 's, (Entity, &'static FairyGuiRoot)>,
+    roots: Query<'w, 's, (Entity, &'static GuiView)>,
     windows: Query<'w, 's, &'static windows::FairyGuiWindow>,
 }
 impl GuiObjectResolver<'_, '_> {
@@ -91,7 +103,7 @@ impl GuiObjectResolver<'_, '_> {
 /// Direct access to materialized GUI objects. Calls apply immediately; pending
 /// assets return `None`. Use writable ECS components for declarative properties.
 /// Root/window aliases require their current template to match the materialized
-/// view. Use ParamSet with mutable FairyGuiRoot/FairyGuiWindow queries, since
+/// view. Use ParamSet with mutable GuiView/FairyGuiWindow queries, since
 /// this service reads those components to validate aliases at the time of use.
 #[derive(SystemParam)]
 pub struct GuiMut<'w, 's> {
@@ -207,10 +219,10 @@ impl<'w, 's> GuiMut<'w, 's> {
         }
         if previous != content {
             for (entity, source) in &self.resolver.roots {
-                if !self.runtime.ecs_root_source_matches(entity, source) {
+                if !self.runtime.view_source_matches(entity, source) {
                     continue;
                 }
-                let Some(object) = self.runtime.ecs_root_object(entity) else {
+                let Some(object) = self.runtime.view_object(entity) else {
                     continue;
                 };
                 let (parent, active) = if Some(object) == content {
@@ -1438,7 +1450,7 @@ fn world_object(world: &World, entity: Entity) -> Option<GObjectId> {
         world.get_non_send::<GuiRuntime>()?,
         entity,
         world.get::<GObjectRef>(entity),
-        world.get::<FairyGuiRoot>(entity),
+        world.get::<GuiView>(entity),
         world.get::<windows::FairyGuiWindow>(entity),
     )
 }
@@ -1610,7 +1622,7 @@ impl GuiRuntime {
             .entities
             .iter()
             .find_map(|(&object, &view)| (view == entity).then_some(object))
-            .or_else(|| self.ecs_root_object(entity))
+            .or_else(|| self.view_object(entity))
             .or_else(|| self.ecs_window_object(entity));
         let Some(object) = object.filter(|&object| self.store().contains(object)) else {
             return false;

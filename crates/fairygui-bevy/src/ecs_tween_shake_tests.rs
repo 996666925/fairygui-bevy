@@ -3,7 +3,7 @@ use crate::core::{
     package::ObjectType,
     transition::{GPath, PathPoint},
 };
-use crate::{FairyGuiPlugin, FairyGuiRoot, GuiColor, GuiRootView, GuiWorldExt};
+use crate::{FairyGuiPlugin, GuiColor, GuiReady, GuiView, GuiWorldExt};
 
 #[derive(Resource, Default)]
 struct Completed(Vec<(Entity, GuiTweenProperty, Vec2)>);
@@ -30,10 +30,10 @@ fn fixture() -> (App, Entity, Entity) {
     ));
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::Image).with_position(Vec2::new(100., 50.)))
+        .spawn(GuiView::from_type(ObjectType::Image).with_position(Vec2::new(100., 50.)))
         .id();
     app.update();
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     app.world_mut().entity_mut(view).observe(completed);
     (app, owner, view)
 }

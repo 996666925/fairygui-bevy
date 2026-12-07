@@ -90,7 +90,7 @@ fn drive(
             });
             state.owner = Some(
                 commands
-                    .spawn(FairyGuiRoot::new(asset, "Demo_Text").with_position(Vec2::new(70., 80.)))
+                    .spawn(GuiView::new(asset, "Demo_Text").with_position(Vec2::new(70., 80.)))
                     .id(),
             );
             next = true;

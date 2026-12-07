@@ -207,7 +207,7 @@ fn observers_read_current_capture_and_sync_filters_hidden_or_despawned_roots() {
     }
     fn mutate(
         mutation: Option<Res<Mutation>>,
-        mut roots: Query<&mut FairyGuiRoot>,
+        mut roots: Query<&mut GuiView>,
         mut commands: Commands,
     ) {
         let Some(mutation) = mutation else { return };
@@ -246,9 +246,9 @@ fn observers_read_current_capture_and_sync_filters_hidden_or_despawned_roots() {
             package,
             res_key: "ui/Guide".into(),
         });
-    let owner = app.world_mut().spawn(FairyGuiRoot::new(asset, "Main")).id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
     app.update();
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     app.world_mut()
         .entity_mut(view)
         .insert((
@@ -277,10 +277,7 @@ fn observers_read_current_capture_and_sync_filters_hidden_or_despawned_roots() {
         "inactive roots retain their views"
     );
     app.update(); // The inactive view stays excluded while its press path is retained.
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
-        .unwrap()
-        .active = true;
+    app.world_mut().get_mut::<GuiView>(owner).unwrap().active = true;
     release(&mut app);
     press(&mut app);
     assert_eq!(

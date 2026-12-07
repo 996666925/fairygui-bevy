@@ -60,7 +60,7 @@ fn drive(
             gui_edit.edit(menu, |object: &mut GuiObjectMut| object.set_visible(false));
             let owner = commands
                 .spawn(
-                    FairyGuiRoot::new(assets.load("ui/TreeView.fui"), "Main")
+                    GuiView::new(assets.load("ui/TreeView.fui"), "Main")
                         .with_position(Vec2::new(40., 30.)),
                 )
                 .id();

@@ -25,7 +25,7 @@ fn setup() -> (App, Entity, Entity, Entity, Entity, Entity) {
     load(&mut app, &asset, true);
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "Demo_Popup"))
+        .spawn(GuiView::new(asset, "Demo_Popup"))
         .id();
     let mut window = Window {
         focused: true,

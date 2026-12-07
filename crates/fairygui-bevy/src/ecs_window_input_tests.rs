@@ -1,5 +1,5 @@
 use super::*;
-use crate::{FairyGuiRoot, GuiClick, GuiConfig, GuiMouseDown, GuiOpaque, GuiRootView};
+use crate::{GuiClick, GuiConfig, GuiMouseDown, GuiOpaque, GuiReady, GuiView};
 use bevy::{
     input::touch::{TouchInput, TouchPhase},
     picking::{
@@ -126,14 +126,14 @@ fn scene() -> (App, Entity, Entity, Entity, Entity) {
     let body = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::from_type(ObjectType::Component)
+            GuiView::from_type(ObjectType::Component)
                 .with_parent(first)
                 .with_size(Vec2::splat(80.)),
             GuiOpaque(true),
         ))
         .id();
     app.update();
-    let body = app.world().get::<GuiRootView>(body).unwrap().0;
+    let body = app.world().get::<GuiReady>(body).unwrap().0;
     (app, window, first, second, body)
 }
 fn top(app: &App) -> GObjectId {
@@ -321,7 +321,7 @@ fn native_grip_boundary_does_not_raise_its_window() {
     let slider = app
         .world_mut()
         .spawn(
-            FairyGuiRoot::from_type(ObjectType::Slider)
+            GuiView::from_type(ObjectType::Slider)
                 .with_parent(first)
                 .with_size(Vec2::new(100., 20.)),
         )
@@ -330,7 +330,7 @@ fn native_grip_boundary_does_not_raise_its_window() {
     let grip = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::from_type(ObjectType::Component)
+            GuiView::from_type(ObjectType::Component)
                 .with_parent(slider)
                 .with_size(Vec2::splat(20.)),
             GuiOpaque(true),
@@ -338,7 +338,7 @@ fn native_grip_boundary_does_not_raise_its_window() {
         ))
         .id();
     app.update();
-    let grip = app.world().get::<GuiRootView>(grip).unwrap().0;
+    let grip = app.world().get::<GuiReady>(grip).unwrap().0;
     press(&mut app, window, grip, false, false);
     assert_eq!(top(&app), object(&app, second));
 }
@@ -356,12 +356,12 @@ fn opening_a_combo_keeps_its_dropdown_above_the_raised_window() {
     let combo = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::new(asset, "ComboBox").with_parent(first),
+            GuiView::new(asset, "ComboBox").with_parent(first),
             GuiOpaque(true),
         ))
         .id();
     app.update();
-    let combo = app.world().get::<GuiRootView>(combo).unwrap().0;
+    let combo = app.world().get::<GuiReady>(combo).unwrap().0;
     press(&mut app, window, combo, false, false);
     let popup = app
         .world()
@@ -534,14 +534,14 @@ fn close_child(app: &mut App, owner: Entity) -> (Entity, Entity) {
     let child = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::from_type(ObjectType::Button)
+            GuiView::from_type(ObjectType::Button)
                 .with_parent(close)
                 .with_size(Vec2::splat(10.)),
             GuiOpaque(true),
         ))
         .id();
     app.update();
-    (close, app.world().get::<GuiRootView>(child).unwrap().0)
+    (close, app.world().get::<GuiReady>(child).unwrap().0)
 }
 
 #[test]

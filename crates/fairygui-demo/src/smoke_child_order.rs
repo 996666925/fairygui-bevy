@@ -63,7 +63,7 @@ fn drive(
             objects.get_mut(menu).unwrap().set_visible(false);
             let parent = commands
                 .spawn(
-                    FairyGuiRoot::new(assets.load("ui/Basics.fui"), "Component1")
+                    GuiView::new(assets.load("ui/Basics.fui"), "Component1")
                         .with_position(Vec2::new(250., 200.))
                         .with_size(Vec2::new(500., 200.)),
                 )
@@ -72,7 +72,7 @@ fn drive(
             for (title, priority) in [("A", 0), ("B", 1), ("C", 2)] {
                 let button = commands
                     .spawn((
-                        FairyGuiRoot::new(assets.load("ui/Basics.fui"), "Button1")
+                        GuiView::new(assets.load("ui/Basics.fui"), "Button1")
                             .with_parent(parent)
                             .with_position(Vec2::new(80., 70.))
                             .with_size(Vec2::new(220., 60.)),

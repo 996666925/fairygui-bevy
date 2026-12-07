@@ -31,7 +31,7 @@ fn fixture(source: &str, rich: bool, loaded: bool) -> (App, Entity, Entity, Hand
     let owner = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::new(asset, "Label"),
+            GuiView::new(asset, "Label"),
             GuiText::new(source),
             GuiTextFormat {
                 font_size: 36,
@@ -319,13 +319,8 @@ fn pending_fonts_retry_and_single_tall_lines_follow_native_width_only_policy() {
 #[test]
 fn input_fitting_preserves_editor_value_and_uses_input_padding_instead_of_label_padding() {
     let (mut app, owner, _, _) = fixture("label", false, true);
-    let asset = app
-        .world()
-        .get::<FairyGuiRoot>(owner)
-        .unwrap()
-        .asset
-        .clone();
-    let owner = app.world_mut().spawn(FairyGuiRoot::new(asset, "Main")).id();
+    let asset = app.world().get::<GuiView>(owner).unwrap().asset.clone();
+    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
     app.update();
     let input = SystemState::<GuiQuery>::new(app.world_mut())
         .get(app.world())

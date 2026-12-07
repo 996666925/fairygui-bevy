@@ -82,7 +82,7 @@ fn drive(
             gui_edit.edit(menu, |object: &mut GuiObjectMut| object.set_visible(false));
             let page = commands
                 .spawn(
-                    FairyGuiRoot::new(assets.load("ui/Basics.fui"), "Demo_Drag&Drop")
+                    GuiView::new(assets.load("ui/Basics.fui"), "Demo_Drag&Drop")
                         .with_position(Vec2::new(120., 90.)),
                 )
                 .id();
@@ -114,7 +114,7 @@ fn drive(
             state.source = Some(
                 commands
                     .spawn((
-                        FairyGuiRoot::new(assets.load("ui/Basics.fui"), "BagGridSub2")
+                        GuiView::new(assets.load("ui/Basics.fui"), "BagGridSub2")
                             .with_parent(page)
                             .with_position(source_geometry.position())
                             .with_size(source_geometry.size()),
@@ -132,7 +132,7 @@ fn drive(
             state.receiver = Some(
                 commands
                     .spawn((
-                        FairyGuiRoot::new(assets.load("ui/Basics.fui"), "BagGridSub2")
+                        GuiView::new(assets.load("ui/Basics.fui"), "BagGridSub2")
                             .with_parent(page)
                             .with_position(receiver_geometry.position())
                             .with_size(receiver_geometry.size()),
@@ -152,7 +152,7 @@ fn drive(
             state.free = Some(
                 commands
                     .spawn((
-                        FairyGuiRoot::new(assets.load("ui/Basics.fui"), "Button1")
+                        GuiView::new(assets.load("ui/Basics.fui"), "Button1")
                             .with_parent(state.page.unwrap())
                             .with_position(geometry.position())
                             .with_size(geometry.size()),
@@ -168,7 +168,7 @@ fn drive(
             let bounds = gui.transform(state.bounds.unwrap()).unwrap();
             let bounds_owner = commands
                 .spawn((
-                    FairyGuiRoot::new(assets.load("ui/Basics.fui"), "Button1")
+                    GuiView::new(assets.load("ui/Basics.fui"), "Button1")
                         .with_parent(state.page.unwrap())
                         .with_position(bounds.position())
                         .with_size(bounds.size()),

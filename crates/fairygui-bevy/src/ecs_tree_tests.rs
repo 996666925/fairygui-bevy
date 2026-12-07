@@ -1,8 +1,8 @@
 use super::*;
 use crate::core::{package::FuiPackage, widget::ControlData};
 use crate::{
-    FairyGuiPlugin, FairyGuiRoot, FuiAsset, GuiControllers, GuiDisplay, GuiQuery, GuiRootInstance,
-    GuiText, GuiTransform, GuiTreeSettings, GuiWorldExt,
+    FairyGuiPlugin, FuiAsset, GuiControllers, GuiDisplay, GuiQuery, GuiText, GuiTransform,
+    GuiTreeSettings, GuiView, GuiViewState, GuiWorldExt,
 };
 use bevy::ecs::system::SystemState;
 use bevy::picking::hover::Hovered;
@@ -24,7 +24,7 @@ fn fixture(loaded: bool) -> (App, Handle<FuiAsset>, Entity) {
     }
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(handle.clone(), "Main"))
+        .spawn(GuiView::new(handle.clone(), "Main"))
         .id();
     (app, handle, owner)
 }
@@ -566,7 +566,7 @@ fn tree_editors_require_ready_objects_and_expander_controller_updates_native_sta
             .len(),
         7
     );
-    let root = app.world().get::<GuiRootInstance>(owner).unwrap().object;
+    let root = app.world().get::<GuiViewState>(owner).unwrap().object;
     let runtime = app.world().non_send::<GuiRuntime>();
     assert!(matches!(
         runtime.store().object(root).unwrap().control(),

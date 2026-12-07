@@ -1,5 +1,5 @@
 use super::*;
-use crate::{FairyGuiPlugin, FairyGuiRoot, FuiAsset, GuiTransform, GuiWorldExt};
+use crate::{FairyGuiPlugin, FuiAsset, GuiTransform, GuiView, GuiWorldExt};
 
 #[derive(Resource, Default)]
 struct Completions(Vec<(Entity, GuiTweenProperty, Vec2)>);
@@ -43,10 +43,10 @@ fn completion_fixture() -> (App, Entity, Entity) {
         });
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "GuideLayer"))
+        .spawn(GuiView::new(asset, "GuideLayer"))
         .id();
     app.update();
-    let view = app.world().get::<crate::GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<crate::GuiReady>(owner).unwrap().0;
     app.world_mut().entity_mut(view).observe(completed);
     (app, owner, view)
 }
@@ -184,7 +184,7 @@ fn property_tween_commands_replace_per_property_stop_validate_and_dispose() {
         });
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "GuideLayer"))
+        .spawn(GuiView::new(asset, "GuideLayer"))
         .id();
     app.update();
     let send = |app: &mut App, action: fn(&mut crate::GuiObjectMut)| {
@@ -199,7 +199,7 @@ fn property_tween_commands_replace_per_property_stop_validate_and_dispose() {
         object.tween(GuiTweenTarget::Position(Vec2::new(100., 50.)), 1., 0)
     });
     app.update();
-    let view = app.world().get::<crate::GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<crate::GuiReady>(owner).unwrap().0;
     assert!((app.world().get::<GuiTransform>(view).unwrap().position().x - 10.).abs() < 0.01);
     send(&mut app, |object: &mut crate::GuiObjectMut| {
         object.tween(GuiTweenTarget::Position(Vec2::new(200., 100.)), 1., 0)

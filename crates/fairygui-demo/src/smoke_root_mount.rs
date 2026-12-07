@@ -7,6 +7,7 @@ struct State {
     frame: u32,
     since: u32,
     panels: Vec<Entity>,
+    stage: Option<Entity>,
     nested: Option<Entity>,
     retained: Option<Entity>,
     cursor: Option<Vec2>,
@@ -44,7 +45,7 @@ fn drive(
     nodes: Query<(&ComputedNode, &UiGlobalTransform)>,
     existing: Query<()>,
     hierarchy: Query<&ChildOf>,
-    mut roots: Query<&mut FairyGuiRoot>,
+    mut roots: Query<&mut GuiView>,
     mut windows: Query<(Entity, &mut Window), With<bevy::window::PrimaryWindow>>,
     mut mouse: ResMut<ButtonInput<MouseButton>>,
     mut pointers: MessageWriter<PointerInput>,
@@ -70,13 +71,15 @@ fn drive(
             let Some(menu) = demo.menu_owner.filter(|&owner| gui.view(owner).is_some()) else {
                 return;
             };
+            state.stage = gui.get(menu).unwrap().parent();
+            assert!(state.stage.is_some());
             let mut display = *gui.display(menu).unwrap();
             display.visible = false;
             commands.entity(menu).insert(display);
             for (position, scale) in [(Vec2::new(100., 100.), 1.25), (Vec2::new(650., 100.), 1.)] {
                 let owner = commands
                     .spawn(
-                        FairyGuiRoot::new(assets.load("ui/Basics.fui"), "Component1")
+                        GuiView::new(assets.load("ui/Basics.fui"), "Component1")
                             .with_size(Vec2::new(300., 180.))
                             .with_position(position),
                     )
@@ -91,7 +94,7 @@ fn drive(
             }
             let nested = commands
                 .spawn(
-                    FairyGuiRoot::new(assets.load("ui/Basics.fui"), "Button1")
+                    GuiView::new(assets.load("ui/Basics.fui"), "Button1")
                         .with_parent(state.panels[0])
                         .with_position(Vec2::new(20., 60.))
                         .with_size(Vec2::new(140., 36.)),
@@ -167,6 +170,9 @@ fn drive(
             let mut child = roots.get_mut(state.nested.unwrap()).unwrap();
             child.parent = Some(state.panels[0]);
             child.position = Some(Vec2::new(250., 60.));
+            commands
+                .entity(state.nested.unwrap())
+                .insert(ChildOf(state.panels[0]));
             commands.entity(state.panels[1]).despawn();
             next = true;
         }
@@ -200,12 +206,18 @@ fn drive(
             let mut child = roots.get_mut(state.nested.unwrap()).unwrap();
             child.parent = None;
             child.position = Some(Vec2::new(100., 400.));
+            commands
+                .entity(state.nested.unwrap())
+                .insert(ChildOf(state.stage.unwrap()));
             commands.entity(state.panels[0]).despawn();
             next = true;
         }
         24 if elapsed >= 6 => {
             assert_eq!(gui.view(state.nested.unwrap()), state.retained);
-            assert!(gui.get(state.nested.unwrap()).unwrap().parent().is_none());
+            assert_eq!(
+                gui.get(state.nested.unwrap()).unwrap().parent(),
+                state.stage
+            );
             state.cursor = Some(center(state.retained.unwrap()));
             next = true;
         }
@@ -218,7 +230,7 @@ fn drive(
         28 if elapsed >= 4 => {
             assert!(!existing.contains(state.retained.unwrap()));
             println!(
-                "demo smoke PASSED: ECS parent owner/view mounts, scaled local geometry, retained reparenting, parent event bubbling, hide/restore input, clipping, same-frame old-parent disposal, top-level promotion and disposal"
+                "demo smoke PASSED: entity-owned views on a shared stage, scaled local geometry, retained reparenting, parent event bubbling, hide/restore input, clipping, same-frame old-parent disposal, top-level promotion and disposal"
             );
             exit.write(AppExit::Success);
             next = true;

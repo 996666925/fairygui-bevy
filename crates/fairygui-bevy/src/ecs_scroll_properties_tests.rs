@@ -16,7 +16,7 @@ fn fixture(loaded: bool) -> (App, Entity, Handle<FuiAsset>) {
     let asset = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "item"))
+        .spawn(GuiView::new(asset.clone(), "item"))
         .id();
     if loaded {
         load(&mut app, &asset);
@@ -165,7 +165,7 @@ fn live_inertia_flag_changes_release_planning_without_restarting_motion_or_disab
 #[test]
 fn disabling_inertia_preserves_page_release_alignment() {
     let (mut app, owner, _) = fixture(true);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     let id = app.world().get::<GObjectRef>(view).unwrap().0;
     app.world_mut()
         .get_mut::<GuiScrollSettings>(view)
@@ -196,7 +196,7 @@ fn disabling_inertia_preserves_page_release_alignment() {
 fn pending_scroll_settings_apply_before_initialize_and_project_only_on_scroll_panes() {
     #[derive(Resource, Default)]
     struct Seen(bool);
-    fn inspect(roots: Query<Entity, Added<GuiRootView>>, gui: GuiQuery, mut seen: ResMut<Seen>) {
+    fn inspect(roots: Query<Entity, Added<GuiReady>>, gui: GuiQuery, mut seen: ResMut<Seen>) {
         for owner in &roots {
             let settings = gui.scroll_settings(owner).unwrap();
             assert!(settings.mouse_wheel_enabled);
@@ -226,7 +226,7 @@ fn pending_scroll_settings_apply_before_initialize_and_project_only_on_scroll_pa
     load(&mut app, &asset);
     app.update();
     assert!(app.world().resource::<Seen>().0);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     assert_eq!(app.world().get::<GuiScrollSettings>(view), Some(&settings));
     app.world_mut()
         .get_mut::<GuiScrollSettings>(view)
@@ -255,7 +255,7 @@ fn pending_scroll_settings_apply_before_initialize_and_project_only_on_scroll_pa
 #[test]
 fn field_edits_keep_fresh_native_settings_physics_environment_and_running_tween() {
     let (mut app, owner, _) = fixture(true);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     let id = app.world().get::<GObjectRef>(view).unwrap().0;
     {
         let mut runtime = app.world_mut().non_send_mut::<GuiRuntime>();
@@ -312,7 +312,7 @@ fn field_edits_keep_fresh_native_settings_physics_environment_and_running_tween(
 #[test]
 fn invalid_numbers_restore_native_values_zero_resets_default_and_direct_edits_stay_stable() {
     let (mut app, owner, _) = fixture(true);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     let initial = app.world().get::<GuiScrollSettings>(view).unwrap().clone();
     for invalid in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, 0., 1., -0.5, 2.] {
         {

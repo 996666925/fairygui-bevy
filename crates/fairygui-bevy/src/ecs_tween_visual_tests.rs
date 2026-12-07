@@ -4,7 +4,7 @@ use crate::core::{
     package::ObjectType,
     transition::{GPath, PathPoint},
 };
-use crate::{FairyGuiPlugin, FairyGuiRoot, GuiColor, GuiQuery, GuiRootView, GuiWorldExt};
+use crate::{FairyGuiPlugin, GuiColor, GuiQuery, GuiReady, GuiView, GuiWorldExt};
 use bevy::ecs::system::SystemState;
 
 fn fixture(kind: ObjectType) -> (App, Entity, Entity) {
@@ -19,9 +19,9 @@ fn fixture(kind: ObjectType) -> (App, Entity, Entity) {
     .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
         std::time::Duration::ZERO,
     ));
-    let owner = app.world_mut().spawn(FairyGuiRoot::from_type(kind)).id();
+    let owner = app.world_mut().spawn(GuiView::from_type(kind)).id();
     app.update();
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     (app, owner, view)
 }
 fn advance(app: &mut App, dt: f32) {
@@ -182,7 +182,7 @@ fn invalid_path_or_color_preserves_playback_and_empty_path_uses_native_origin() 
     assert_eq!(position(&app, view), Vec2::ZERO);
     let panel = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::Component))
+        .spawn(GuiView::from_type(ObjectType::Component))
         .id();
     app.update();
     assert!(!app.world_mut().gui_mut(panel).unwrap().tween_with_options(

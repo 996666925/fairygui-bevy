@@ -13,7 +13,7 @@ fn fixture(item: &str, loaded: bool) -> (App, Entity, Handle<FuiAsset>) {
     let asset = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), item))
+        .spawn(GuiView::new(asset.clone(), item))
         .id();
     if loaded {
         load(&mut app, &asset, "Basics");
@@ -58,7 +58,7 @@ fn index(app: &App, view: Entity, name: &str) -> i32 {
 fn delayed_initial_pages_apply_before_initialize_and_publish_exported_metadata() {
     #[derive(Resource, Default)]
     struct Seen(bool);
-    fn inspect(roots: Query<Entity, Added<GuiRootView>>, gui: GuiQuery, mut seen: ResMut<Seen>) {
+    fn inspect(roots: Query<Entity, Added<GuiReady>>, gui: GuiQuery, mut seen: ResMut<Seen>) {
         for owner in &roots {
             let controllers = gui.controllers(owner).unwrap();
             assert_eq!(controllers.states().len(), 2);
@@ -88,7 +88,7 @@ fn delayed_initial_pages_apply_before_initialize_and_publish_exported_metadata()
     load(&mut app, &asset, "Basics");
     app.update();
     assert!(app.world().resource::<Seen>().0);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     assert_eq!(
         app.world().get::<GuiControllers>(owner),
         app.world().get::<GuiControllers>(view)
@@ -122,7 +122,7 @@ fn component_edits_preserve_indirect_controller_changes_and_native_gear_tweens()
     }
 
     let (mut app, owner, _) = fixture("Demo_Controller", true);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     let button = child(&mut app, owner, "n11");
     let button_object = app.world().get::<GObjectRef>(button).unwrap().0;
     app.world_mut()
@@ -138,7 +138,7 @@ fn component_edits_preserve_indirect_controller_changes_and_native_gear_tweens()
     app.update();
     assert_eq!((index(&app, view, "c1"), index(&app, view, "c2")), (1, 1));
     assert!(app.world().get::<GuiButtonSelected>(button).unwrap().0);
-    let object = app.world().get::<GuiRootInstance>(owner).unwrap().object;
+    let object = app.world().get::<GuiViewState>(owner).unwrap().object;
     let graph = child(&mut app, owner, "n3");
     app.init_resource::<GeometryEvents>();
     app.world_mut().entity_mut(graph).observe(xy).observe(size);
@@ -190,7 +190,7 @@ fn component_edits_preserve_indirect_controller_changes_and_native_gear_tweens()
 #[test]
 fn page_name_and_id_selection_preserve_metadata_and_normalize_invalid_indices() {
     let (mut app, owner, _) = fixture("Button4", true);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     let original = app
         .world()
         .get::<GuiControllers>(view)
@@ -269,7 +269,7 @@ fn page_name_and_id_selection_preserve_metadata_and_normalize_invalid_indices() 
 #[test]
 fn initialize_and_post_layout_writes_reach_gears_in_the_same_frame() {
     fn initialize(
-        roots: Query<&GuiRootView, Added<GuiRootView>>,
+        roots: Query<&GuiReady, Added<GuiReady>>,
         mut controllers: Query<&mut GuiControllers>,
     ) {
         for view in &roots {
@@ -282,7 +282,7 @@ fn initialize_and_post_layout_writes_reach_gears_in_the_same_frame() {
         }
     }
     fn after_layout(
-        roots: Query<&GuiRootView, Added<GuiRootView>>,
+        roots: Query<&GuiReady, Added<GuiReady>>,
         mut controllers: Query<&mut GuiControllers>,
     ) {
         for view in &roots {
@@ -296,7 +296,7 @@ fn initialize_and_post_layout_writes_reach_gears_in_the_same_frame() {
         .add_systems(crate::GuiSchedule::AfterLayout, after_layout);
     load(&mut app, &asset, "Basics");
     app.update();
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     assert_eq!((index(&app, view, "c1"), index(&app, view, "c2")), (1, 1));
     let ellipse = child(&mut app, owner, "n18");
     assert!(
@@ -315,13 +315,10 @@ fn initialize_and_post_layout_writes_reach_gears_in_the_same_frame() {
 fn reparented_list_keeps_exported_controller_identity_through_settings_edits_and_owner_disposal() {
     let (mut app, owner, asset) = fixture("BagWin", false);
     load(&mut app, &asset, "Bag");
-    let other = app
-        .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "BagWin"))
-        .id();
+    let other = app.world_mut().spawn(GuiView::new(asset, "BagWin")).id();
     app.update();
-    let original_view = app.world().get::<GuiRootView>(owner).unwrap().0;
-    let other_view = app.world().get::<GuiRootView>(other).unwrap().0;
+    let original_view = app.world().get::<GuiReady>(owner).unwrap().0;
+    let other_view = app.world().get::<GuiReady>(other).unwrap().0;
     for root in [owner, other] {
         let list = child(&mut app, root, "list");
         app.world_mut()
@@ -411,7 +408,7 @@ fn list_settings_bind_selection_controllers_without_reselecting_and_merge_native
     let (mut app, owner, asset) = fixture("BagWin", false);
     load(&mut app, &asset, "Bag");
     app.update();
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     let list = child(&mut app, owner, "list");
     let pages = child(&mut app, owner, "n25");
     app.world_mut()
@@ -525,13 +522,10 @@ fn list_settings_bind_selection_controllers_without_reselecting_and_merge_native
 fn ecs_scroll_page_binding_is_inert_and_applies_before_same_frame_pager_selection() {
     let (mut app, owner, asset) = fixture("BagWin", false);
     load(&mut app, &asset, "Bag");
-    let other = app
-        .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "BagWin"))
-        .id();
+    let other = app.world_mut().spawn(GuiView::new(asset, "BagWin")).id();
     app.update();
-    let root = app.world().get::<GuiRootView>(owner).unwrap().0;
-    let other_root = app.world().get::<GuiRootView>(other).unwrap().0;
+    let root = app.world().get::<GuiReady>(owner).unwrap().0;
+    let other_root = app.world().get::<GuiReady>(other).unwrap().0;
     let list = child(&mut app, owner, "list");
     let pager = child(&mut app, owner, "n25");
     app.world_mut()
@@ -703,7 +697,7 @@ fn controller_components_drive_scroll_pages_and_selection_then_follow_native_scr
     let (mut app, owner, asset) = fixture("BagWin", false);
     load(&mut app, &asset, "Bag");
     app.update();
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     let list = child(&mut app, owner, "list");
     let pages = child(&mut app, owner, "n25");
     app.world_mut()

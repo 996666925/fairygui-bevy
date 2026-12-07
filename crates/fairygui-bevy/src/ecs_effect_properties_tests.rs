@@ -13,7 +13,7 @@ fn fixture(loaded: bool) -> (App, Entity, Handle<FuiAsset>) {
     let asset = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "Demo_Graph"))
+        .spawn(GuiView::new(asset.clone(), "Demo_Graph"))
         .id();
     if loaded {
         load(&mut app, &asset);
@@ -57,7 +57,7 @@ fn native(app: &App, entity: Entity) -> &crate::core::GObject {
 fn delayed_owner_effects_are_available_before_initialize_and_view_edits_survive() {
     #[derive(Resource, Default)]
     struct Seen(bool);
-    fn inspect(roots: Query<Entity, Added<GuiRootView>>, gui: GuiQuery, mut seen: ResMut<Seen>) {
+    fn inspect(roots: Query<Entity, Added<GuiReady>>, gui: GuiQuery, mut seen: ResMut<Seen>) {
         for owner in &roots {
             assert_eq!(gui.blend_mode(owner).unwrap().0, Some(BlendMode::Multiply));
             assert_eq!(gui.color_filter(owner).unwrap().0.unwrap().hue, 0.5);
@@ -81,7 +81,7 @@ fn delayed_owner_effects_are_available_before_initialize_and_view_edits_survive(
     load(&mut app, &asset);
     app.update();
     assert!(app.world().resource::<Seen>().0);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     app.world_mut().get_mut::<GuiBlendMode>(view).unwrap().0 = None;
     app.world_mut().get_mut::<GuiColorFilter>(view).unwrap().0 = None;
     app.update();
@@ -95,7 +95,7 @@ fn delayed_owner_effects_are_available_before_initialize_and_view_edits_survive(
 fn explicit_normal_and_inherited_blending_remain_distinct_through_ecs_and_direct_edits() {
     let (mut app, owner, _) = fixture(true);
     let child = child(&mut app, owner);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     app.world_mut().get_mut::<GuiBlendMode>(view).unwrap().0 = Some(BlendMode::Add);
     app.world_mut().get_mut::<GuiBlendMode>(child).unwrap().0 = Some(BlendMode::Normal);
     app.update();

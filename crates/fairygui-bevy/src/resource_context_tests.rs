@@ -33,7 +33,7 @@ fn select(app: &mut App, branch: &str, level: Option<i32>) {
 }
 
 fn object(app: &App, owner: Entity) -> GObjectId {
-    app.world().get::<GuiRootInstance>(owner).unwrap().object
+    app.world().get::<GuiViewState>(owner).unwrap().object
 }
 
 fn view(app: &App, id: GObjectId) -> Entity {
@@ -51,7 +51,7 @@ fn config_selects_display_assets_before_initial_views_and_preserves_existing_roo
     select(&mut app, "night", Some(1));
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), &image.name))
+        .spawn(GuiView::new(asset.clone(), &image.name))
         .id();
     let movie = package
         .items()
@@ -60,7 +60,7 @@ fn config_selects_display_assets_before_initial_views_and_preserves_existing_roo
         .unwrap();
     let movie_owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), &movie.name))
+        .spawn(GuiView::new(asset.clone(), &movie.name))
         .id();
     app.update();
     let id = object(&app, owner);
@@ -87,10 +87,7 @@ fn config_selects_display_assets_before_initial_views_and_preserves_existing_roo
         fairygui_core::Size::new(120., 60.)
     );
     select(&mut app, "day", Some(0));
-    let next = app
-        .world_mut()
-        .spawn(FairyGuiRoot::new(asset, &image.name))
-        .id();
+    let next = app.world_mut().spawn(GuiView::new(asset, &image.name)).id();
     app.update();
     let gui = app.world().non_send::<GuiRuntime>();
     assert_eq!(
@@ -134,7 +131,7 @@ fn dpi_and_ui_scale_update_only_future_requests_and_explicit_levels_take_priorit
     select(&mut app, "night", None);
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), &image.name))
+        .spawn(GuiView::new(asset.clone(), &image.name))
         .id();
     app.update();
     let id = object(&app, owner);
@@ -164,10 +161,7 @@ fn dpi_and_ui_scale_update_only_future_requests_and_explicit_levels_take_priorit
         1
     );
     select(&mut app, "night", Some(-1));
-    let next = app
-        .world_mut()
-        .spawn(FairyGuiRoot::new(asset, &image.name))
-        .id();
+    let next = app.world_mut().spawn(GuiView::new(asset, &image.name)).id();
     app.update();
     let gui = app.world().non_send::<GuiRuntime>();
     assert_eq!(gui.registry.content_scale_level(), 0);
@@ -186,7 +180,7 @@ fn same_frame_ecs_loader_and_font_requests_capture_new_config_and_reload_keeps_e
     select(&mut app, "day", Some(0));
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "Demo_Popup"))
+        .spawn(GuiView::new(asset, "Demo_Popup"))
         .id();
     app.update();
     let root = object(&app, owner);
@@ -270,14 +264,14 @@ fn asynchronous_roots_keep_their_resource_choice_until_the_whole_tree_is_publish
     select(&mut app, "night", Some(1));
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "Demo_Popup").with_build_budget(1))
+        .spawn(GuiView::new(asset, "Demo_Popup").with_build_budget(1))
         .id();
     app.update();
-    assert!(app.world().get::<GuiRootView>(owner).is_none());
+    assert!(app.world().get::<GuiReady>(owner).is_none());
     select(&mut app, "day", Some(0));
     for _ in 0..200 {
         app.update();
-        if app.world().get::<GuiRootView>(owner).is_some() {
+        if app.world().get::<GuiReady>(owner).is_some() {
             break;
         }
     }
@@ -299,10 +293,7 @@ fn asynchronous_roots_keep_their_resource_choice_until_the_whole_tree_is_publish
 fn component_loaders_retain_their_branch_until_an_explicit_reload() {
     let (mut app, asset, _) = fixture();
     select(&mut app, "night", Some(1));
-    let owner = app
-        .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "Demo_Text"))
-        .id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, "Demo_Text")).id();
     app.update();
     let root = object(&app, owner);
     let loader = {
@@ -364,10 +355,7 @@ fn image_fill_keeps_captured_branch_and_hd_slice_after_global_defaults_change() 
         .find(|item| item.item_type == PackageItemType::Image)
         .unwrap();
     select(&mut app, "night", Some(1));
-    let owner = app
-        .world_mut()
-        .spawn(FairyGuiRoot::new(asset, &item.name))
-        .id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, &item.name)).id();
     app.update();
     let id = object(&app, owner);
     let entity = view(&app, id);

@@ -56,11 +56,11 @@ fn drive(
             };
             edit.get_mut(menu).unwrap().set_visible(false);
             let panel = commands
-                .spawn(FairyGuiRoot::from_type(ObjectType::Component).with_window_size())
+                .spawn(GuiView::from_type(ObjectType::Component).with_window_size())
                 .id();
             let graph = commands
                 .spawn((
-                    FairyGuiRoot::from_type(ObjectType::Graph)
+                    GuiView::from_type(ObjectType::Graph)
                         .with_parent(panel)
                         .with_size(Vec2::splat(64.)),
                     GuiGraph {
@@ -73,7 +73,7 @@ fn drive(
                 .id();
             let icon = commands
                 .spawn((
-                    FairyGuiRoot::from_type(ObjectType::Loader)
+                    GuiView::from_type(ObjectType::Loader)
                         .with_parent(panel)
                         .with_size(Vec2::splat(80.)),
                     GuiIcon::new("images/cooldown-k0.png"),
@@ -81,7 +81,7 @@ fn drive(
                 .id();
             let label = commands
                 .spawn((
-                    FairyGuiRoot::from_type(ObjectType::Text)
+                    GuiView::from_type(ObjectType::Text)
                         .with_parent(panel)
                         .with_position(Vec2::new(180., 460.))
                         .with_size(Vec2::new(650., 60.)),
@@ -495,7 +495,7 @@ fn drive(
             assert!(done.0.last().unwrap().2);
             let host = commands
                 .spawn(
-                    FairyGuiRoot::from_type(ObjectType::Component)
+                    GuiView::from_type(ObjectType::Component)
                         .with_parent(state.panel.unwrap())
                         .with_position(Vec2::new(700., 320.))
                         .with_size(Vec2::splat(200.)),
@@ -504,7 +504,7 @@ fn drive(
             state.snapping_owner = Some(
                 commands
                     .spawn((
-                        FairyGuiRoot::from_type(ObjectType::Graph)
+                        GuiView::from_type(ObjectType::Graph)
                             .with_parent(host)
                             .with_position(Vec2::new(-11., -21.))
                             .with_size(Vec2::splat(64.)),

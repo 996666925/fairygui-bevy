@@ -132,7 +132,7 @@ fn fixture(item: &str, loaded: bool) -> (App, Entity, Handle<FuiAsset>) {
     let asset = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), item))
+        .spawn(GuiView::new(asset.clone(), item))
         .id();
     if loaded {
         load(&mut app, &asset);
@@ -173,10 +173,10 @@ fn delayed_owner_properties_are_applied_to_first_render_and_can_be_edited_on_the
     for _ in 0..4 {
         app.update();
     }
-    assert!(app.world().get::<GuiRootView>(owner).is_none());
+    assert!(app.world().get::<GuiReady>(owner).is_none());
     load(&mut app, &asset);
     app.update();
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     assert_eq!(app.world().get::<GuiText>(view).unwrap().value(), "Ready");
     assert_eq!(
         app.world().get::<Visibility>(view),
@@ -215,7 +215,7 @@ fn delayed_owner_properties_are_applied_to_first_render_and_can_be_edited_on_the
 #[test]
 fn geometry_writes_merge_with_native_changes_and_do_not_replay_during_tweens() {
     let (mut app, owner, _) = fixture("Button1", true);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     app.world_mut()
         .gui_mut(view)
         .unwrap()
@@ -254,7 +254,7 @@ fn transform_component_writes_publish_typed_geometry_events() {
 
     let (mut app, owner, _) = fixture("Button1", true);
     app.init_resource::<Seen>();
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     app.world_mut()
         .entity_mut(view)
         .observe(|event: On<GuiXyChanged>, mut seen: ResMut<Seen>| {
@@ -280,7 +280,7 @@ fn transform_component_writes_publish_typed_geometry_events() {
 #[test]
 fn scalar_and_full_slider_properties_do_not_undo_each_other() {
     let (mut app, owner, _) = fixture("Slider_HZ", true);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     {
         let mut state = app.world_mut().get_mut::<GuiSliderState>(view).unwrap();
         state.min = -10.;
@@ -305,7 +305,7 @@ fn scalar_and_full_slider_properties_do_not_undo_each_other() {
 #[test]
 fn progress_properties_preserve_native_tween_target_and_display() {
     let (mut app, owner, _) = fixture("ProgressBar", true);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     app.world_mut().get_mut::<GuiProgressValue>(view).unwrap().0 = 0.;
     app.update();
     app.world_mut()
@@ -332,7 +332,7 @@ fn progress_properties_preserve_native_tween_target_and_display() {
 #[test]
 fn observers_can_write_components_in_the_current_frame_and_editors_are_immediate() {
     let (mut app, owner, _) = fixture("Button1", true);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     app.world_mut().entity_mut(view).observe(
         |event: On<GuiClick>, mut texts: Query<&mut GuiText>| {
             texts.get_mut(event.entity).unwrap().set("Clicked");
@@ -371,7 +371,7 @@ fn observers_can_write_components_in_the_current_frame_and_editors_are_immediate
 
 fn range_fixture(item: &str) -> (App, Entity) {
     let (mut app, owner, _) = fixture(item, true);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     set_native_range(&mut app, view, 0., 100.);
     if let Some(mut slider) = app.world_mut().get_mut::<GuiSliderValue>(view) {
         slider.0 = 25.;
@@ -652,7 +652,7 @@ fn owner_property_writes_wait_for_the_current_template_without_editing_the_old_v
             } else {
                 root
             };
-            let old_view = app.world().get::<GuiRootView>(owner).unwrap().0;
+            let old_view = app.world().get::<GuiReady>(owner).unwrap().0;
             let old = app.world().get::<GObjectRef>(old_view).unwrap().0;
             let original = app
                 .world()
@@ -690,25 +690,18 @@ fn owner_property_writes_wait_for_the_current_template_without_editing_the_old_v
             } else {
                 match change {
                     0 => {
-                        app.world_mut()
-                            .get_mut::<FairyGuiRoot>(owner)
-                            .unwrap()
-                            .item_name = "Button2".into()
+                        app.world_mut().get_mut::<GuiView>(owner).unwrap().item_name =
+                            "Button2".into()
                     }
-                    1 => {
-                        app.world_mut()
-                            .get_mut::<FairyGuiRoot>(owner)
-                            .unwrap()
-                            .asset = pending.clone()
-                    }
+                    1 => app.world_mut().get_mut::<GuiView>(owner).unwrap().asset = pending.clone(),
                     2 => {
-                        app.world_mut().entity_mut(owner).remove::<FairyGuiRoot>();
+                        app.world_mut().entity_mut(owner).remove::<GuiView>();
                     }
                     _ => {
-                        let source = app.world().get::<FairyGuiRoot>(owner).unwrap().clone();
+                        let source = app.world().get::<GuiView>(owner).unwrap().clone();
                         app.world_mut()
                             .entity_mut(owner)
-                            .remove::<FairyGuiRoot>()
+                            .remove::<GuiView>()
                             .insert(source);
                     }
                 }
@@ -729,39 +722,41 @@ fn owner_property_writes_wait_for_the_current_template_without_editing_the_old_v
                 app.world().get::<GuiText>(owner).unwrap().value(),
                 "new template text"
             );
-            // An explicit old view is still editable until lifecycle disposal.
-            app.world_mut()
-                .get_mut::<GuiText>(old_view)
-                .unwrap()
-                .set("explicit old view edit");
-            sync_property::<GuiText>(app.world_mut());
-            assert_eq!(
-                app.world()
-                    .non_send::<GuiRuntime>()
-                    .store()
-                    .object_text(old),
-                Some("explicit old view edit")
-            );
-            assert_eq!(
-                app.world().get::<GuiText>(owner).unwrap().value(),
-                "new template text"
-            );
+            if window {
+                // Window controllers retain a separate surface.
+                app.world_mut()
+                    .get_mut::<GuiText>(old_view)
+                    .unwrap()
+                    .set("explicit old view edit");
+                sync_property::<GuiText>(app.world_mut());
+                assert_eq!(
+                    app.world()
+                        .non_send::<GuiRuntime>()
+                        .store()
+                        .object_text(old),
+                    Some("explicit old view edit")
+                );
+                assert_eq!(
+                    app.world().get::<GuiText>(owner).unwrap().value(),
+                    "new template text"
+                );
+            }
             app.update();
-            assert!(app.world().get_entity(old_view).is_err());
+            assert_eq!(app.world().get_entity(old_view).is_err(), window);
             if change == 1 {
-                assert!(app.world().get::<GuiRootView>(owner).is_none());
+                assert!(app.world().get::<GuiReady>(owner).is_none());
                 load(&mut app, &pending);
                 app.update();
             }
             if change != 2 {
-                let new_view = app.world().get::<GuiRootView>(owner).unwrap().0;
-                assert_ne!(new_view, old_view);
+                let new_view = app.world().get::<GuiReady>(owner).unwrap().0;
+                assert_eq!(new_view == old_view, !window);
                 assert_eq!(
                     app.world().get::<GuiText>(new_view).unwrap().value(),
                     "new template text"
                 );
             } else {
-                assert!(app.world().get::<GuiRootView>(owner).is_none());
+                assert!(app.world().get::<GuiReady>(owner).is_none());
             }
         }
     }

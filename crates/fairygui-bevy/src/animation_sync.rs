@@ -1,6 +1,6 @@
 //! Native movie phase synchronization through ready ECS controls.
 use crate::{
-    FairyGuiRoot, FairyGuiWindow, GuiAnimationState, GuiIcon, GuiRuntime,
+    FairyGuiWindow, GuiAnimationState, GuiIcon, GuiRuntime, GuiView,
     core::{object::GObjectId, widget::ControlData},
     movie::MovieClipPlayer,
     properties::{InitialNativeValues, NativeValue},
@@ -15,7 +15,7 @@ use bevy::{ecs::system::SystemParam, prelude::*};
 pub struct GuiAnimations<'w, 's> {
     runtime: NonSendMut<'w, GuiRuntime>,
     resolver: GuiObjectResolver<'w, 's>,
-    roots: Query<'w, 's, (Entity, &'static FairyGuiRoot)>,
+    roots: Query<'w, 's, (Entity, &'static GuiView)>,
     windows: Query<'w, 's, (Entity, &'static FairyGuiWindow)>,
     players: Query<'w, 's, (&'static mut MovieClipPlayer, Option<&'static MovieSource>)>,
     icons: Query<'w, 's, (&'static GuiIcon, Option<&'static NativeValue<GuiIcon>>)>,
@@ -125,8 +125,8 @@ impl GuiAnimations<'_, '_> {
         self.roots
             .iter()
             .filter_map(|(owner, source)| {
-                (self.runtime.ecs_root_source_matches(owner, source)
-                    && self.runtime.ecs_root_object(owner) == Some(object))
+                (self.runtime.view_source_matches(owner, source)
+                    && self.runtime.view_object(owner) == Some(object))
                 .then_some(owner)
             })
             .chain(self.windows.iter().filter_map(|(owner, source)| {

@@ -1,8 +1,6 @@
 use super::*;
 use crate::core::package::FuiPackage;
-use crate::{
-    FairyGuiPlugin, FairyGuiRoot, FuiAsset, GuiQuery, GuiRootInstance, GuiText, GuiWorldExt,
-};
+use crate::{FairyGuiPlugin, FuiAsset, GuiQuery, GuiText, GuiView, GuiViewState, GuiWorldExt};
 use bevy::ecs::system::SystemState;
 
 fn fixture() -> (App, Entity, Entity) {
@@ -26,10 +24,7 @@ fn fixture() -> (App, Entity, Entity) {
             package,
             res_key: "ui/TreeView".into(),
         });
-    let owner = app
-        .world_mut()
-        .spawn(FairyGuiRoot::new(handle, "Main"))
-        .id();
+    let owner = app.world_mut().spawn(GuiView::new(handle, "Main")).id();
     app.update();
     let mut query = SystemState::<GuiQuery>::new(app.world_mut());
     let tree = query
@@ -182,7 +177,7 @@ fn check_tree_resource_selection(initial_selection: usize) {
 #[test]
 fn keyed_tree_with_no_source_metadata_uses_explicit_registered_template_urls() {
     let (mut app, owner, exported) = fixture();
-    let root = app.world().get::<GuiRootInstance>(owner).unwrap().object;
+    let root = app.world().get::<GuiViewState>(owner).unwrap().object;
     let exported = app.world().get::<crate::GObjectRef>(exported).unwrap().0;
     let (tree, template) = {
         let mut runtime = app.world_mut().non_send_mut::<GuiRuntime>();
@@ -720,7 +715,7 @@ fn keyed_tree_component_removal_retains_keys_and_views_reinsertion_reuses_and_em
 #[test]
 fn keyed_tree_rejects_non_tree_and_excessive_depth_and_replaces_changed_node_kind() {
     let (mut app, owner, tree) = fixture();
-    let root = app.world().get::<GuiRootInstance>(owner).unwrap().object;
+    let root = app.world().get::<GuiViewState>(owner).unwrap().object;
     let root = app
         .world()
         .non_send::<GuiRuntime>()

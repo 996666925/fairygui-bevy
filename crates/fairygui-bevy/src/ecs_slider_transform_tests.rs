@@ -71,10 +71,8 @@ fn mouse_and_touch_drag_resample_translation_scale_rotation_skew_and_reflection(
                 for dpi in [1., 1.75] {
                     let (mut app, owner, _, window) = fixture(true);
                     if vertical {
-                        app.world_mut()
-                            .get_mut::<FairyGuiRoot>(owner)
-                            .unwrap()
-                            .item_name = "Slider_VT".into();
+                        app.world_mut().get_mut::<GuiView>(owner).unwrap().item_name =
+                            "Slider_VT".into();
                         app.update();
                     }
                     app.world_mut()
@@ -82,7 +80,7 @@ fn mouse_and_touch_drag_resample_translation_scale_rotation_skew_and_reflection(
                         .unwrap()
                         .resolution
                         .set_scale_factor_override(Some(dpi));
-                    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+                    let view = app.world().get::<GuiReady>(owner).unwrap().0;
                     let grip = part(&mut app, owner, "grip");
                     hover(&mut app, grip);
                     app.init_resource::<Seen>();
@@ -154,7 +152,7 @@ fn mouse_and_touch_drag_resample_translation_scale_rotation_skew_and_reflection(
 #[test]
 fn singular_view_ignores_motion_and_resumes_from_the_original_local_press() {
     let (mut app, owner, _, window) = fixture(true);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     let grip = part(&mut app, owner, "grip");
     hover(&mut app, grip);
     app.world_mut()

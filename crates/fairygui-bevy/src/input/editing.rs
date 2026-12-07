@@ -70,7 +70,7 @@ pub struct GuiInput<'w, 's> {
     settings: Res<'w, GuiInputSettings>,
     windows: Query<'w, 's, (Entity, &'static Window, Has<PrimaryWindow>)>,
     objects: Query<'w, 's, &'static GObjectRef>,
-    roots: Query<'w, 's, (Entity, &'static crate::FairyGuiRoot)>,
+    roots: Query<'w, 's, (Entity, &'static crate::GuiView)>,
     window_sources: Query<'w, 's, (Entity, &'static crate::FairyGuiWindow)>,
     text_properties: Query<
         'w,
@@ -235,8 +235,8 @@ impl GuiInput<'_, '_> {
                 .roots
                 .iter()
                 .filter_map(|(entity, source)| {
-                    (self.runtime.ecs_root_source_matches(entity, source)
-                        && self.runtime.ecs_root_object(entity) == Some(object))
+                    (self.runtime.view_source_matches(entity, source)
+                        && self.runtime.view_object(entity) == Some(object))
                     .then_some(entity)
                 })
                 .chain(self.window_sources.iter().filter_map(|(entity, source)| {

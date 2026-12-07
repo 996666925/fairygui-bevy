@@ -6,10 +6,10 @@ use std::collections::HashSet;
 #[path = "ecs_root_mount_tests.rs"]
 mod tests;
 
-/// Mount result on the FairyGuiRoot owner. Mounted instances can still inherit
+/// Mount result on the GuiView owner. Mounted instances can still inherit
 /// an off-stage or hidden parent. Unchanged results keep their change tick.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub enum GuiRootMountState {
+pub enum GuiMountState {
     WaitingForAsset,
     Building,
     WaitingForParent,
@@ -26,7 +26,7 @@ fn resolve(
     entity: Entity,
 ) -> Option<GObjectId> {
     runtime
-        .ecs_root_object(entity)
+        .view_object(entity)
         .or_else(|| runtime.ecs_window_object(entity))
         .or_else(|| references.get(entity).ok().map(|reference| reference.0))
         .filter(|&object| runtime.store.contains(object))
@@ -35,7 +35,7 @@ fn resolve(
 fn cycle(
     runtime: &GuiRuntime,
     owners: &HashMap<GObjectId, Entity>,
-    sources: &Query<(Entity, &FairyGuiRoot, Option<&GuiRootMountState>)>,
+    sources: &Query<(Entity, &GuiView, Option<&GuiMountState>)>,
     references: &Query<&GObjectRef>,
     owner: Entity,
 ) -> bool {
@@ -71,11 +71,11 @@ fn cycle(
 /// Detach explicit moves before a removed/replaced parent recursively reclaims
 /// its old subtree. Native/model and Bevy survival then follow the same intent.
 pub(crate) fn prepare_mounts(
-    sources: Query<(Entity, &FairyGuiRoot)>,
+    sources: Query<(Entity, &GuiView)>,
     mut runtime: NonSendMut<GuiRuntime>,
 ) {
     for (owner, source) in &sources {
-        let Some(binding) = runtime.ecs_roots.get(&owner) else {
+        let Some(binding) = runtime.ecs_views.get(&owner) else {
             continue;
         };
         if (binding.parent != source.parent || !source.active)
@@ -92,8 +92,9 @@ pub(crate) fn prepare_mounts(
 
 pub(crate) fn sync_mounts(
     mut commands: Commands,
-    sources: Query<(Entity, &FairyGuiRoot, Option<&GuiRootMountState>)>,
+    sources: Query<(Entity, &GuiView, Option<&GuiMountState>)>,
     references: Query<&GObjectRef>,
+    stages: Query<(), With<crate::FairyGuiRoot>>,
     entities: Query<()>,
     window_sources: Query<&windows::FairyGuiWindow>,
     mut runtime: NonSendMut<GuiRuntime>,
@@ -101,7 +102,7 @@ pub(crate) fn sync_mounts(
     // Root models are created first, so owner targets resolve independently of
     // entity/query order, even for multiple newly spawned nesting levels.
     let owners: HashMap<_, _> = runtime
-        .ecs_roots
+        .ecs_views
         .iter()
         .filter_map(|(&owner, binding)| {
             binding
@@ -113,8 +114,8 @@ pub(crate) fn sync_mounts(
     let states: Vec<_> = sources
         .iter()
         .map(|(owner, source, current)| {
-            let Some(binding) = runtime.ecs_roots.get(&owner) else {
-                return (owner, current.copied(), GuiRootMountState::WaitingForAsset);
+            let Some(binding) = runtime.ecs_views.get(&owner) else {
+                return (owner, current.copied(), GuiMountState::WaitingForAsset);
             };
             let Some((handle, object)) = binding
                 .handle
@@ -124,29 +125,44 @@ pub(crate) fn sync_mounts(
                     owner,
                     current.copied(),
                     if binding.failed {
-                        GuiRootMountState::CreationFailed
+                        GuiMountState::CreationFailed
                     } else if binding.builder.is_some() {
-                        GuiRootMountState::Building
+                        GuiMountState::Building
                     } else {
-                        GuiRootMountState::WaitingForAsset
+                        GuiMountState::WaitingForAsset
                     },
                 );
             };
             let was_nested = binding.parent.is_some();
             let parent = source
                 .parent
-                .and_then(|parent| resolve(&runtime, &references, parent));
+                .and_then(|parent| {
+                    resolve(&runtime, &references, parent).or_else(|| {
+                        stages
+                            .contains(parent)
+                            .then(|| runtime.root_container())
+                            .flatten()
+                    })
+                })
+                .or_else(|| {
+                    source
+                        .parent
+                        .is_none()
+                        .then(|| runtime.stage_entity.and(runtime.root_container()))
+                        .flatten()
+                });
             let status = if cycle(&runtime, &owners, &sources, &references, owner) {
-                GuiRootMountState::ParentCycle
+                GuiMountState::ParentCycle
             } else if source.parent.is_some() && parent.is_none() {
                 let target = source.parent.unwrap();
                 if entities.contains(target)
                     && !sources.contains(target)
                     && !window_sources.contains(target)
+                    && !stages.contains(target)
                 {
-                    GuiRootMountState::InvalidParent
+                    GuiMountState::InvalidParent
                 } else {
-                    GuiRootMountState::WaitingForParent
+                    GuiMountState::WaitingForParent
                 }
             } else if parent.is_some_and(|parent| {
                 runtime
@@ -154,27 +170,28 @@ pub(crate) fn sync_mounts(
                     .object(parent)
                     .is_none_or(|o| o.control().component().is_none())
             }) {
-                GuiRootMountState::InvalidParent
+                GuiMountState::InvalidParent
             } else if !source.active {
-                GuiRootMountState::Detached
+                GuiMountState::Detached
             } else {
-                GuiRootMountState::Mounted {
+                GuiMountState::Mounted {
                     parent: source.parent,
                 }
             };
 
-            if source.parent.is_some() || was_nested {
+            if source.parent.is_some() || was_nested || runtime.stage_entity.is_some() {
                 runtime.roots[handle].attached = false;
                 runtime.store.detach_from_stage(object);
-                let mounted_parent = matches!(status, GuiRootMountState::Mounted { .. })
+                let mounted_parent = matches!(status, GuiMountState::Mounted { .. })
                     .then_some(parent)
                     .flatten();
                 // set_parent rejects descendant cycles. The declared graph above
                 // rejects owner cycles before either side can form a partial mount.
                 runtime.store.set_parent(object, mounted_parent);
                 if source.parent.is_none()
+                    && runtime.stage_entity.is_none()
                     && source.active
-                    && matches!(status, GuiRootMountState::Mounted { .. })
+                    && matches!(status, GuiMountState::Mounted { .. })
                 {
                     runtime.roots[handle].attached = true;
                     if runtime.roots[handle].spawned {
@@ -182,7 +199,7 @@ pub(crate) fn sync_mounts(
                     }
                 }
             }
-            runtime.ecs_roots.get_mut(&owner).unwrap().parent = source.parent;
+            runtime.ecs_views.get_mut(&owner).unwrap().parent = source.parent;
             (owner, current.copied(), status)
         })
         .collect();
@@ -194,7 +211,7 @@ pub(crate) fn sync_mounts(
 }
 
 pub(super) fn waiting_for_parent(runtime: &GuiRuntime, object: GObjectId) -> bool {
-    runtime.ecs_roots.values().any(|binding| {
+    runtime.ecs_views.values().any(|binding| {
         binding.parent.is_some()
             && binding
                 .handle

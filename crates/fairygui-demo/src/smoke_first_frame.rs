@@ -35,7 +35,7 @@ fn inspect(
     mut state: ResMut<State>,
     demo: Res<Demo>,
     gui: GuiQuery,
-    roots: Query<(Entity, &FairyGuiRoot, &GuiRootView)>,
+    roots: Query<(Entity, &GuiView, &GuiReady)>,
     windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
     nodes: Query<(&ComputedNode, &UiGlobalTransform)>,
     texts: Query<(
@@ -182,7 +182,9 @@ fn drive(
 ) {
     state.frame += 1;
     assert!(
-        time.elapsed_secs_f64() < 45.,
+        // Debug rendering traverses several full demo pages; keep the overall
+        // watchdog separate from the per-frame layout and alignment assertions.
+        time.elapsed_secs_f64() < 120.,
         "first-frame smoke timed out at step {}",
         state.step
     );

@@ -63,7 +63,7 @@ fn initialize_and_ecs_resizing_allocate_group_space_before_post_layout() {
     #[derive(Resource, Default)]
     struct Visits(usize);
     fn initialize(
-        roots: Query<Entity, (With<Panel>, Added<GuiRootView>)>,
+        roots: Query<Entity, (With<Panel>, Added<GuiReady>)>,
         gui: GuiQuery,
         mut commands: Commands,
     ) {
@@ -125,7 +125,7 @@ fn initialize_and_ecs_resizing_allocate_group_space_before_post_layout() {
     let owner = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::new(asset, "WindowModalWaiting").with_size(Vec2::new(300., 300.)),
+            GuiView::new(asset, "WindowModalWaiting").with_size(Vec2::new(300., 300.)),
             Panel,
         ))
         .id();

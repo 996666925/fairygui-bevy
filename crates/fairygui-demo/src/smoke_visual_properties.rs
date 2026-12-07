@@ -78,7 +78,7 @@ fn drive(
             state.page = Some(
                 commands
                     .spawn(
-                        FairyGuiRoot::new(asset.clone(), "Demo_Loader")
+                        GuiView::new(asset.clone(), "Demo_Loader")
                             .with_position(Vec2::new(60., 80.)),
                     )
                     .id(),
@@ -86,7 +86,7 @@ fn drive(
             state.image = Some(
                 commands
                     .spawn((
-                        FairyGuiRoot::new(asset, "pic")
+                        GuiView::new(asset, "pic")
                             .with_position(Vec2::new(760., 160.))
                             .with_size(Vec2::new(220., 220.)),
                         GuiColor(Color::srgb(0.4, 0.8, 1.)),

@@ -1,5 +1,5 @@
 use super::*;
-use crate::{FairyGuiPlugin, FairyGuiRoot, FuiAsset, GuiTransitionComplete, GuiWorldExt};
+use crate::{FairyGuiPlugin, FuiAsset, GuiTransitionComplete, GuiView, GuiWorldExt};
 use bevy::ecs::system::SystemState;
 use fairygui_core::{package::FuiPackage, transition::TransitionPlayOptions};
 
@@ -27,9 +27,9 @@ fn fixture(item: &str) -> (App, Entity, Entity) {
             package,
             res_key: "ui/Transition".into(),
         });
-    let owner = app.world_mut().spawn(FairyGuiRoot::new(asset, item)).id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, item)).id();
     app.update();
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     (app, owner, view)
 }
 
@@ -198,7 +198,7 @@ fn ecs_transition_completion_captures_immediate_playbacks_and_preserves_each_gen
             .last_changed(),
         unchanged
     );
-    let root = app.world().get::<GuiRootInstance>(owner).unwrap().object;
+    let root = app.world().get::<GuiViewState>(owner).unwrap().object;
     {
         let mut runtime = app.world_mut().non_send_mut::<GuiRuntime>();
         let options = TransitionPlayOptions {

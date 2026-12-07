@@ -25,11 +25,11 @@ fn exported_relations_keep_parent_identity_after_ecs_reparenting_and_original_pa
         });
     let first = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "Button1").with_size(Vec2::new(160., 80.)))
+        .spawn(GuiView::new(asset.clone(), "Button1").with_size(Vec2::new(160., 80.)))
         .id();
     let second = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "Button1").with_size(Vec2::new(200., 100.)))
+        .spawn(GuiView::new(asset, "Button1").with_size(Vec2::new(200., 100.)))
         .id();
     app.update();
     let mut query = SystemState::<GuiQuery>::new(app.world_mut());

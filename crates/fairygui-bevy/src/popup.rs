@@ -5,8 +5,7 @@ use bevy::window::PrimaryWindow;
 use fairygui_core::{geom::Point, popup::MenuItem};
 
 use crate::{
-    FairyGuiRoot, FairyGuiWindow, FuiAsset, GObjectRef, GuiInputSettings, GuiRuntime,
-    PopupMenuTemplates,
+    FairyGuiWindow, FuiAsset, GObjectRef, GuiInputSettings, GuiRuntime, GuiView, PopupMenuTemplates,
 };
 
 use crate::ecs::removal_status;
@@ -55,13 +54,13 @@ pub enum GuiPopupDirection {
 pub struct GuiPopup<'w, 's> {
     runtime: NonSendMut<'w, GuiRuntime>,
     objects: Query<'w, 's, &'static GObjectRef>,
-    roots: Query<'w, 's, &'static FairyGuiRoot>,
+    roots: Query<'w, 's, &'static GuiView>,
     window_sources: Query<'w, 's, &'static FairyGuiWindow>,
     assets: Res<'w, Assets<FuiAsset>>,
     windows: Query<'w, 's, (Entity, &'static Window, Has<PrimaryWindow>)>,
     settings: Res<'w, GuiInputSettings>,
     commands: Commands<'w, 's>,
-    removed_roots: RemovedComponents<'w, 's, FairyGuiRoot>,
+    removed_roots: RemovedComponents<'w, 's, GuiView>,
     removed_windows: RemovedComponents<'w, 's, FairyGuiWindow>,
 }
 impl std::fmt::Debug for GuiPopup<'_, '_> {
@@ -184,7 +183,7 @@ impl GuiPopup<'_, '_> {
             .get(entity)
             .ok()
             .cloned()
-            .map(GuiOwnerTemplate::Root)
+            .map(GuiOwnerTemplate::View)
             .or_else(|| {
                 self.window_sources
                     .get(entity)
@@ -194,25 +193,30 @@ impl GuiPopup<'_, '_> {
             })
     }
     fn object(&self, entity: Entity) -> Option<crate::core::object::GObjectId> {
+        if let Some(source) = self.roots.get(entity).ok() {
+            return self
+                .runtime
+                .view_source_matches(entity, source)
+                .then(|| self.runtime.view_object(entity))
+                .flatten();
+        }
+        if self.runtime.has_view_source(entity) {
+            return None;
+        }
         self.objects
             .get(entity)
             .ok()
             .map(|reference| reference.0)
-            .or_else(|| match self.source(entity) {
-                Some(GuiOwnerTemplate::Root(source)) => self
-                    .runtime
-                    .ecs_root_source_matches(entity, &source)
-                    .then(|| self.runtime.ecs_root_object(entity))
-                    .flatten(),
-                Some(GuiOwnerTemplate::Window(source)) => self
-                    .runtime
-                    .ecs_window_source_matches(entity, &source)
-                    .then(|| self.runtime.ecs_window_object(entity))
-                    .flatten(),
-                None => None,
+            .or_else(|| {
+                self.window_sources
+                    .get(entity)
+                    .ok()
+                    .filter(|source| self.runtime.ecs_window_source_matches(entity, source))
+                    .and_then(|_| self.runtime.ecs_window_object(entity))
             })
             .filter(|&object| self.runtime.store().contains(object))
     }
+
     fn viewport(&mut self) {
         crate::runtime::windows::viewport(&mut self.runtime, &self.windows, &self.settings);
     }
@@ -222,7 +226,7 @@ impl GuiPopup<'_, '_> {
             return false;
         }
         let (recent_removal, removals_before) = match source.as_ref() {
-            Some(GuiOwnerTemplate::Root(_)) => removal_status(&self.removed_roots, owner),
+            Some(GuiOwnerTemplate::View(_)) => removal_status(&self.removed_roots, owner),
             Some(GuiOwnerTemplate::Window(_)) => removal_status(&self.removed_windows, owner),
             None => (false, 0),
         };
@@ -372,7 +376,7 @@ pub(crate) fn sync_pending_popups(mut popup: GuiPopup) {
     let waiting = std::mem::take(&mut popup.runtime.pending_popups);
     for pending in waiting {
         let removed = match pending.source {
-            GuiOwnerTemplate::Root(_) => &removed_roots,
+            GuiOwnerTemplate::View(_) => &removed_roots,
             GuiOwnerTemplate::Window(_) => &removed_windows,
         };
         if removed
@@ -387,7 +391,7 @@ pub(crate) fn sync_pending_popups(mut popup: GuiPopup) {
         }
         if popup.object(pending.owner).is_some() {
             popup.execute(pending.owner, &pending.request);
-        } else if popup.runtime.ecs_root_pending(pending.owner)
+        } else if popup.runtime.view_pending(pending.owner)
             || popup.runtime.ecs_window_pending(pending.owner)
         {
             popup.runtime.pending_popups.push(pending);

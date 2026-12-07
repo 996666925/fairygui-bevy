@@ -34,7 +34,7 @@ pub struct GuiDropTarget;
 ///
 /// Like GuiMut, this parameter mutably borrows GuiRuntime. Use a ParamSet if a
 /// system also needs GuiMut, and release each borrow before using the other.
-/// Mutable FairyGuiRoot/FairyGuiWindow queries also require ParamSet: owner
+/// Mutable GuiView/FairyGuiWindow queries also require ParamSet: owner
 /// aliases are validated against their current template before capture is claimed.
 #[derive(SystemParam)]
 pub struct GuiDrag<'w, 's> {

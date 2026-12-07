@@ -42,7 +42,7 @@ fn fixture(loaded: bool) -> (App, Entity, Handle<FuiAsset>, Entity) {
     }
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(handle.clone(), "Slider_HZ"))
+        .spawn(GuiView::new(handle.clone(), "Slider_HZ"))
         .id();
     let mut window = Window {
         focused: true,
@@ -116,11 +116,7 @@ fn mouse(app: &mut App, down: bool) {
 fn slider_properties_wait_for_assets_and_initialize_fractional_geometry_on_the_first_frame() {
     #[derive(Resource, Default)]
     struct Initial(bool);
-    fn inspect(
-        roots: Query<Entity, Added<GuiRootView>>,
-        gui: GuiQuery,
-        mut initial: ResMut<Initial>,
-    ) {
+    fn inspect(roots: Query<Entity, Added<GuiReady>>, gui: GuiQuery, mut initial: ResMut<Initial>) {
         for root in &roots {
             let slider = gui.slider(root).unwrap();
             assert_eq!(
@@ -146,7 +142,7 @@ fn slider_properties_wait_for_assets_and_initialize_fractional_geometry_on_the_f
     load(&mut app, &handle);
     app.update();
     assert!(app.world().resource::<Initial>().0);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     let tick = app
         .world()
         .entity(view)
@@ -187,7 +183,7 @@ fn grip_drag_does_not_jump_round_unrequested_values_or_lose_the_event_snapshot()
     let (mut app, owner, _, window) = fixture(true);
     app.init_resource::<Events>();
     app.update();
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     app.world_mut().entity_mut(view).observe(observe);
     let grip = part(&mut app, owner, "grip");
     hover(&mut app, grip);

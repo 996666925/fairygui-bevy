@@ -79,7 +79,7 @@ fn fixture(bitmap: bool, register: bool) -> (App, Handle<FuiAsset>, FuiPackage) 
 }
 
 fn images(app: &mut App, owner: Entity) -> Vec<Entity> {
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     let parts: Vec<_> = if let Some(parts) = app.world().get::<InlineImageParts>(view) {
         parts.iter().collect()
     } else {
@@ -111,7 +111,7 @@ fn registered_inline_image_and_movie_sources_match_on_first_frame_unload_and_res
             let owner = app
                 .world_mut()
                 .spawn((
-                    FairyGuiRoot::from_type(fairygui_core::package::ObjectType::Text)
+                    GuiView::from_type(fairygui_core::package::ObjectType::Text)
                         .with_size(Vec2::new(1000., 400.)),
                     GuiText(format!(
                         "<a href='event:asset'><img src='{}'/><img src='{}'/></a>",
@@ -125,7 +125,7 @@ fn registered_inline_image_and_movie_sources_match_on_first_frame_unload_and_res
                 ))
                 .id();
             app.update();
-            let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+            let view = app.world().get::<GuiReady>(owner).unwrap().0;
             assert_eq!(
                 app.world()
                     .get::<bitmap_rich_text::BitmapRichText>(view)
@@ -184,7 +184,7 @@ fn registered_inline_image_and_movie_sources_match_on_first_frame_unload_and_res
             let restored = check(&mut app);
             app.world_mut().despawn(owner);
             app.update();
-            assert!(app.world().get::<GuiRootView>(owner).is_none());
+            assert!(app.world().get::<GuiReady>(owner).is_none());
             assert!(
                 restored
                     .iter()
@@ -207,7 +207,7 @@ fn registering_inline_package_rebinds_existing_views_without_editing_text_or_ass
         let owner = app
             .world_mut()
             .spawn((
-                FairyGuiRoot::from_type(fairygui_core::package::ObjectType::Text)
+                GuiView::from_type(fairygui_core::package::ObjectType::Text)
                     .with_size(Vec2::new(800., 400.)),
                 GuiText(format!("<img src='{source}'/>")),
                 GuiTextFormat {

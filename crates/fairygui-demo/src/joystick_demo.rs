@@ -43,7 +43,7 @@ struct Released {
     entity: Entity,
 }
 
-fn source(root: &FairyGuiRoot) -> bool {
+fn source(root: &GuiView) -> bool {
     root.item_name == "Main"
         && root
             .asset
@@ -53,7 +53,7 @@ fn source(root: &FairyGuiRoot) -> bool {
 
 pub fn bind(
     mut commands: Commands,
-    pages: Query<(Entity, &FairyGuiRoot), Without<Joystick>>,
+    pages: Query<(Entity, &GuiView), Without<Joystick>>,
     windows: Query<&Window, With<PrimaryWindow>>,
     gui: GuiQuery,
     mut gui_edit: GuiMut,
@@ -124,7 +124,7 @@ pub fn bind(
 /// Like the reference, the joystick page fills the viewport. Resizing cancels
 /// an active gesture and restores the bottom-relative resting position.
 pub fn fit(
-    mut pages: Query<(Entity, &FairyGuiRoot, Option<&mut Joystick>)>,
+    mut pages: Query<(Entity, &GuiView, Option<&mut Joystick>)>,
     windows: Query<&Window, With<PrimaryWindow>>,
     gui: GuiQuery,
     mut objects: GuiMut,

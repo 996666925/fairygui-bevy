@@ -39,10 +39,7 @@ fn fixture() -> (App, Entity) {
             },
         )
         .unwrap();
-    let page = app
-        .world_mut()
-        .spawn(FairyGuiRoot::new(handle, "Main"))
-        .id();
+    let page = app.world_mut().spawn(GuiView::new(handle, "Main")).id();
     app.update();
     app.update();
     (app, page)
@@ -116,7 +113,7 @@ fn chat_entity_observers_send_enter_select_emoji_cap_history_preserve_scroll_and
     assert_eq!(app.world().get::<GuiText>(input).unwrap().value(), "");
     verify_rows(&mut app, page);
     click(&mut app, emoji_button);
-    let popup_view = app.world().get::<GuiRootView>(popup).unwrap().0;
+    let popup_view = app.world().get::<GuiReady>(popup).unwrap().0;
     assert!(app.world().resource::<GuiPopupState>().is_open(popup_view));
     let emoji_list = child(&mut app, popup, "list");
     let item = app.world().get::<GuiListState>(emoji_list).unwrap().items()[5];

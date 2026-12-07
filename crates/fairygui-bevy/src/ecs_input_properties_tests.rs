@@ -28,10 +28,7 @@ fn fixture() -> (App, Entity, Entity) {
             .unwrap(),
             res_key: "ui/Basics".into(),
         });
-    let owner = app
-        .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "Demo_Text"))
-        .id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, "Demo_Text")).id();
     app.update();
     let input = SystemState::<GuiQuery>::new(app.world_mut())
         .get(app.world())
@@ -57,7 +54,7 @@ fn serialized_label_inputs_project_settings_and_keep_runtime_edits_after_constru
             .unwrap(),
             res_key: "LabelInput".into(),
         });
-    let owner = app.world_mut().spawn(FairyGuiRoot::new(asset, "Main")).id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
     app.update();
     for (name, password, max, font) in [
         ("direct", false, 4, 24),
@@ -162,7 +159,7 @@ fn initialize_input_settings_project_hint_color_password_and_readonly_without_ch
     #[derive(Component)]
     struct FreshInputPage;
     fn initialize(
-        roots: Query<Entity, (Added<GuiRootView>, With<FreshInputPage>)>,
+        roots: Query<Entity, (Added<GuiReady>, With<FreshInputPage>)>,
         mut ui: ParamSet<(GuiQuery, Query<&mut GuiTextInputSettings>)>,
         mut seen: ResMut<Seen>,
     ) {
@@ -180,17 +177,12 @@ fn initialize_input_settings_project_hint_color_password_and_readonly_without_ch
         }
     }
     let (mut app, owner, _) = fixture();
-    let asset = app
-        .world()
-        .get::<FairyGuiRoot>(owner)
-        .unwrap()
-        .asset
-        .clone();
+    let asset = app.world().get::<GuiView>(owner).unwrap().asset.clone();
     app.init_resource::<Seen>()
         .add_systems(crate::GuiSchedule::Initialize, initialize);
     let owner = app
         .world_mut()
-        .spawn((FairyGuiRoot::new(asset, "Demo_Text"), FreshInputPage))
+        .spawn((GuiView::new(asset, "Demo_Text"), FreshInputPage))
         .id();
     app.update();
     assert!(app.world().resource::<Seen>().0);
@@ -396,7 +388,7 @@ fn invalid_restrictions_keep_the_valid_rule_and_do_not_block_other_field_updates
 fn compound_title_settings_merge_native_changes_and_reclaim_owned_input_views() {
     let (mut app, owner, input) = fixture();
     let input_id = app.world().get::<GObjectRef>(input).unwrap().0;
-    let root = app.world().get::<GuiRootInstance>(owner).unwrap().object;
+    let root = app.world().get::<GuiViewState>(owner).unwrap().object;
     let label = {
         let mut runtime = app.world_mut().non_send_mut::<GuiRuntime>();
         let label = runtime

@@ -2,11 +2,11 @@ use super::*;
 use crate::GuiMut;
 
 pub(super) fn part(app: &mut App, parent: Option<Entity>, kind: ObjectType) -> (Entity, Entity) {
-    let mut source = FairyGuiRoot::from_type(kind).with_size(Vec2::new(90., 30.));
+    let mut source = GuiView::from_type(kind).with_size(Vec2::new(90., 30.));
     source.parent = parent;
     let owner = app.world_mut().spawn((source, GuiOpaque(true))).id();
     app.update();
-    (owner, app.world().get::<GuiRootView>(owner).unwrap().0)
+    (owner, app.world().get::<GuiReady>(owner).unwrap().0)
 }
 
 #[test]
@@ -88,7 +88,7 @@ fn entity_window_parts_reject_pending_stale_missing_and_nonwindow_targets_atomic
     let unavailable = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let pending = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(unavailable, "Missing"))
+        .spawn(GuiView::new(unavailable, "Missing"))
         .id();
     let missing = app.world_mut().spawn_empty().id();
     app.world_mut().despawn(missing);
@@ -129,7 +129,7 @@ fn entity_window_parts_reject_pending_stale_missing_and_nonwindow_targets_atomic
             .gui_set_window_close_button(part_owner, Some(window))
     );
     app.world_mut()
-        .get_mut::<FairyGuiRoot>(part_owner)
+        .get_mut::<GuiView>(part_owner)
         .unwrap()
         .object_type = Some(ObjectType::Button);
     assert!(
@@ -137,7 +137,7 @@ fn entity_window_parts_reject_pending_stale_missing_and_nonwindow_targets_atomic
             .gui_set_window_close_button(window, Some(part_owner))
     );
     assert!(
-        app.world_mut()
+        !app.world_mut()
             .gui_set_window_close_button(window, Some(part_view))
     );
     assert!(

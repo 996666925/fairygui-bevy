@@ -64,10 +64,10 @@ fn root_margin_supports_initial_values_query_and_direct_edit_without_size_events
         });
     let owner = app
         .world_mut()
-        .spawn((FairyGuiRoot::new(asset, "Main"), GuiMargin::all(8.)))
+        .spawn((GuiView::new(asset, "Main"), GuiMargin::all(8.)))
         .id();
     app.update();
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     app.world_mut().entity_mut(view).observe(resized);
     let size = app.world().get::<GuiTransform>(view).unwrap().size;
     app.world_mut()

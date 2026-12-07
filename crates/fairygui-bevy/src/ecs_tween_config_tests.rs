@@ -1,6 +1,6 @@
 use super::*;
 use crate::core::package::ObjectType;
-use crate::{FairyGuiPlugin, FairyGuiRoot, GuiQuery, GuiRootView, GuiWorldExt};
+use crate::{FairyGuiPlugin, GuiQuery, GuiReady, GuiView, GuiWorldExt};
 use bevy::ecs::system::SystemState;
 
 const PROPERTY: GuiTweenProperty = GuiTweenProperty::Rotation;
@@ -25,10 +25,10 @@ fn fixture() -> (App, Entity, Entity) {
     ));
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::Component))
+        .spawn(GuiView::from_type(ObjectType::Component))
         .id();
     app.update();
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     app.world_mut().entity_mut(view).observe(completed);
     app.world_mut().gui_mut(owner).unwrap().tween_with_options(
         GuiTweenTarget::Rotation(100.),

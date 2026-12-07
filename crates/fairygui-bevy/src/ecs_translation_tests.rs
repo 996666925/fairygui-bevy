@@ -68,7 +68,7 @@ fn config_translates_initial_ecs_values_and_preserves_existing_or_user_edited_te
     let (mut app, asset, translations) = setup();
     let first = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "Demo_Text"))
+        .spawn(GuiView::new(asset.clone(), "Demo_Text"))
         .id();
     app.update();
     let first_text = child(&mut app, first, "n0");
@@ -83,10 +83,7 @@ fn config_translates_initial_ecs_values_and_preserves_existing_or_user_edited_te
         Some("请输入姓名")
     );
     app.world_mut().resource_mut::<GuiConfig>().translations = next_language(translations);
-    let second = app
-        .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "Demo_Text"))
-        .id();
+    let second = app.world_mut().spawn(GuiView::new(asset, "Demo_Text")).id();
     app.update();
     let second_text = child(&mut app, second, "n0");
     assert_eq!(text(&app, second_text), "Second language");
@@ -109,14 +106,14 @@ fn asynchronous_root_retains_translation_snapshot_until_all_views_are_ready() {
     let (mut app, asset, translations) = setup();
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "Demo_Text").with_build_budget(1))
+        .spawn(GuiView::new(asset, "Demo_Text").with_build_budget(1))
         .id();
     app.update();
-    assert!(app.world().get::<GuiRootView>(owner).is_none());
+    assert!(app.world().get::<GuiReady>(owner).is_none());
     app.world_mut().resource_mut::<GuiConfig>().translations = next_language(translations);
     for _ in 0..256 {
         app.update();
-        if app.world().get::<GuiRootView>(owner).is_some() {
+        if app.world().get::<GuiReady>(owner).is_some() {
             break;
         }
     }

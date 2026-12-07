@@ -29,7 +29,7 @@ fn exported_combo_instance_colors_and_parent_selection_are_correct_on_the_first_
             .unwrap(),
             res_key: "ui/ComboInstance".into(),
         });
-    let owner = app.world_mut().spawn(FairyGuiRoot::new(asset, "Main")).id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
     app.update();
     let mut queries = SystemState::<GuiQuery>::new(app.world_mut());
     let gui = queries.get(app.world()).unwrap();
@@ -109,7 +109,7 @@ fn fixture(loaded: bool) -> (App, Entity, Handle<FuiAsset>) {
     }
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(handle.clone(), "ComboBox"))
+        .spawn(GuiView::new(handle.clone(), "ComboBox"))
         .id();
     if loaded {
         app.update();
@@ -273,10 +273,10 @@ fn combo_explicit_selection_survives_items_clamping_even_when_native_index_alrea
     assert_eq!(app.world().get::<GuiText>(entity).unwrap().value(), "");
 }
 fn view(app: &App, owner: Entity) -> Entity {
-    app.world().get::<GuiRootView>(owner).unwrap().0
+    app.world().get::<GuiReady>(owner).unwrap().0
 }
 fn open(app: &mut App, owner: Entity) {
-    let object = app.world().get::<GuiRootInstance>(owner).unwrap().object;
+    let object = app.world().get::<GuiViewState>(owner).unwrap().object;
     app.world_mut()
         .run_system_once(
             move |mut commands: Commands,
@@ -299,11 +299,7 @@ fn open(app: &mut App, owner: Entity) {
 fn queued_combo_setters_apply_before_initialize_without_rebuilding_and_keep_snapshot_ticks() {
     #[derive(Resource, Default)]
     struct Initial(usize);
-    fn inspect(
-        roots: Query<Entity, Added<GuiRootView>>,
-        gui: GuiQuery,
-        mut initial: ResMut<Initial>,
-    ) {
+    fn inspect(roots: Query<Entity, Added<GuiReady>>, gui: GuiQuery, mut initial: ResMut<Initial>) {
         for root in &roots {
             let combo = gui.combo_box(root).unwrap();
             assert_eq!(combo.selected_index(), 1);

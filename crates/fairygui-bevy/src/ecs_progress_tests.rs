@@ -52,7 +52,7 @@ fn fixture(loaded: bool) -> (App, Entity, Handle<FuiAsset>) {
     }
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(handle.clone(), "ProgressBar"))
+        .spawn(GuiView::new(handle.clone(), "ProgressBar"))
         .id();
     if loaded {
         app.update();
@@ -78,7 +78,7 @@ fn near(actual: f64, expected: f64) {
     assert!((actual - expected).abs() < 0.001, "{actual} != {expected}");
 }
 fn bind(app: &mut App, owner: Entity) -> Entity {
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     app.world_mut().entity_mut(view).observe(completed);
     view
 }
@@ -87,11 +87,7 @@ fn bind(app: &mut App, owner: Entity) -> Entity {
 fn initial_fractional_properties_and_tweens_are_ready_for_the_first_layout() {
     #[derive(Resource, Default)]
     struct Initial(bool);
-    fn inspect(
-        roots: Query<Entity, Added<GuiRootView>>,
-        gui: GuiQuery,
-        mut initial: ResMut<Initial>,
-    ) {
+    fn inspect(roots: Query<Entity, Added<GuiReady>>, gui: GuiQuery, mut initial: ResMut<Initial>) {
         for owner in &roots {
             let progress = gui.progress(owner).unwrap();
             assert_eq!(
@@ -117,7 +113,7 @@ fn initial_fractional_properties_and_tweens_are_ready_for_the_first_layout() {
         .insert(GuiProgressState::new(0., 1., 0.25));
     app.add_systems(
         crate::GuiSchedule::Initialize,
-        |roots: Query<Entity, Added<GuiRootView>>, mut gui: GuiMut| {
+        |roots: Query<Entity, Added<GuiReady>>, mut gui: GuiMut| {
             for owner in &roots {
                 gui.get_mut(owner).unwrap().tween_progress(0.75, 0.2);
             }

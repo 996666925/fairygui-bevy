@@ -78,12 +78,9 @@ fn extensions_are_ready_for_initialize_and_post_layout_keep_bound_children_on_po
     let mut app = app();
     app.add_systems(crate::GuiSchedule::Initialize, configure);
     let handle = asset(&mut app);
-    let owner = app
-        .world_mut()
-        .spawn(FairyGuiRoot::new(handle, "Main"))
-        .id();
+    let owner = app.world_mut().spawn(GuiView::new(handle, "Main")).id();
     app.update();
-    let root_view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let root_view = app.world().get::<GuiReady>(owner).unwrap().0;
     let list = app
         .world()
         .get::<Page>(root_view)
@@ -188,10 +185,10 @@ fn id_precedence_late_registrations_replacement_and_binding_errors_preserve_exis
     let handle = asset(&mut app);
     let first = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(handle.clone(), "mailItem"))
+        .spawn(GuiView::new(handle.clone(), "mailItem"))
         .id();
     app.update();
-    let first_view = app.world().get::<GuiRootView>(first).unwrap().0;
+    let first_view = app.world().get::<GuiReady>(first).unwrap().0;
     assert!(app.world().get::<ById>(first_view).is_some());
     assert!(
         app.world().get::<Mail>(first_view).is_none(),
@@ -200,20 +197,17 @@ fn id_precedence_late_registrations_replacement_and_binding_errors_preserve_exis
     app.register_gui_extension_at::<Replacement>(ById::URL);
     let second = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(handle.clone(), "mailItem"))
+        .spawn(GuiView::new(handle.clone(), "mailItem"))
         .id();
     app.update();
-    let second_view = app.world().get::<GuiRootView>(second).unwrap().0;
+    let second_view = app.world().get::<GuiReady>(second).unwrap().0;
     assert!(app.world().get::<Replacement>(second_view).is_some());
     assert!(app.world().get::<ById>(first_view).is_some());
     assert!(app.world().get::<Replacement>(first_view).is_none());
     app.register_gui_extension::<Invalid>();
-    let root = app
-        .world_mut()
-        .spawn(FairyGuiRoot::new(handle, "Main"))
-        .id();
+    let root = app.world_mut().spawn(GuiView::new(handle, "Main")).id();
     app.update();
-    let view = app.world().get::<GuiRootView>(root).unwrap().0;
+    let view = app.world().get::<GuiReady>(root).unwrap().0;
     assert!(app.world().get::<Invalid>(view).is_none());
     let state = app.world().get::<GuiExtensionState>(view).unwrap();
     assert_eq!(
@@ -240,38 +234,32 @@ fn id_precedence_late_registrations_replacement_and_binding_errors_preserve_exis
         tick
     );
     // Changing the root source creates a fresh control and runs the new factory.
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(root)
-        .unwrap()
-        .item_name = "mailItem".into();
+    app.world_mut().get_mut::<GuiView>(root).unwrap().item_name = "mailItem".into();
     app.update();
-    let replacement = app.world().get::<GuiRootView>(root).unwrap().0;
-    assert_ne!(replacement, view);
+    let replacement = app.world().get::<GuiReady>(root).unwrap().0;
+    assert_eq!(replacement, view);
     assert!(app.world().get::<Replacement>(replacement).is_some());
-    assert!(app.world().get_entity(view).is_err());
+    assert!(app.world().get_entity(view).is_ok());
 }
 
 #[test]
 fn registering_after_materialization_applies_only_to_future_views() {
     let mut app = app();
     let handle = asset(&mut app);
-    let mut inactive = FairyGuiRoot::new(handle.clone(), "mailItem");
+    let mut inactive = GuiView::new(handle.clone(), "mailItem");
     inactive.active = false;
     let first = app.world_mut().spawn(inactive).id();
     app.update();
-    let view = app.world().get::<GuiRootView>(first).unwrap().0;
+    let view = app.world().get::<GuiReady>(first).unwrap().0;
     app.register_gui_extension::<ById>();
     app.update();
     assert!(app.world().get::<ById>(view).is_none());
     assert!(app.world().get::<Mail>(view).is_some());
-    let second = app
-        .world_mut()
-        .spawn(FairyGuiRoot::new(handle, "mailItem"))
-        .id();
+    let second = app.world_mut().spawn(GuiView::new(handle, "mailItem")).id();
     app.update();
     assert!(
         app.world()
-            .get::<ById>(app.world().get::<GuiRootView>(second).unwrap().0)
+            .get::<ById>(app.world().get::<GuiReady>(second).unwrap().0)
             .is_some()
     );
 }
@@ -282,10 +270,10 @@ fn extension_waits_for_pending_assets_and_binds_nested_cross_package_loader_cont
     let pending = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(pending.clone(), "mailItem"))
+        .spawn(GuiView::new(pending.clone(), "mailItem"))
         .id();
     app.update();
-    assert!(app.world().get::<GuiRootView>(owner).is_none());
+    assert!(app.world().get::<GuiReady>(owner).is_none());
     let package = fairygui_bevy::core::FuiPackage::parse(
         "VirtualList",
         include_bytes!("../../fairygui-demo/assets/ui/VirtualList.fui"),
@@ -304,7 +292,7 @@ fn extension_waits_for_pending_assets_and_binds_nested_cross_package_loader_cont
     app.update();
     assert!(
         app.world()
-            .get::<Mail>(app.world().get::<GuiRootView>(owner).unwrap().0)
+            .get::<Mail>(app.world().get::<GuiReady>(owner).unwrap().0)
             .is_some()
     );
     let menu = app
@@ -318,9 +306,9 @@ fn extension_waits_for_pending_assets_and_binds_nested_cross_package_loader_cont
             .unwrap(),
             res_key: "ui/MainMenu".into(),
         });
-    let page = app.world_mut().spawn(FairyGuiRoot::new(menu, "Main")).id();
+    let page = app.world_mut().spawn(GuiView::new(menu, "Main")).id();
     app.update();
-    let root = app.world().get::<GuiRootInstance>(page).unwrap().object;
+    let root = app.world().get::<GuiViewState>(page).unwrap().object;
     let loader = {
         let mut runtime = app.world_mut().non_send_mut::<GuiRuntime>();
         let loader = runtime
@@ -362,4 +350,34 @@ fn extension_waits_for_pending_assets_and_binds_nested_cross_package_loader_cont
     app.update();
     assert!(app.world().get_entity(child).is_err());
     assert!(app.world().get_entity(time).is_err());
+}
+
+#[test]
+fn replacing_an_entity_owned_extension_rebinds_children_and_observers_once() {
+    let mut app = app();
+    let handle = asset(&mut app);
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::new(handle.clone(), "mailItem"))
+        .id();
+    app.update();
+    let old_time = app.world().get::<Mail>(owner).unwrap().time;
+    assert_eq!(app.world().get::<GuiReady>(owner).unwrap().0, owner);
+    app.world_mut()
+        .entity_mut(owner)
+        .insert(GuiView::from_type(ObjectType::Component));
+    app.update();
+    assert!(app.world().get::<Mail>(owner).is_none());
+    assert!(app.world().get_entity(old_time).is_err());
+    app.world_mut()
+        .entity_mut(owner)
+        .insert(GuiView::new(handle, "mailItem"));
+    app.update();
+    assert_ne!(app.world().get::<Mail>(owner).unwrap().time, old_time);
+    let object = app.world().get::<GObjectRef>(owner).unwrap().0;
+    app.world_mut()
+        .non_send_mut::<GuiRuntime>()
+        .dispatch(fairygui_bevy::core::object::EventKind::Click, object);
+    app.update();
+    assert_eq!(app.world().get::<Mail>(owner).unwrap().clicks, 1);
 }

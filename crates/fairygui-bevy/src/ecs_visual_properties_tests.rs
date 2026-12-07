@@ -14,7 +14,7 @@ fn fixture(package: &str, item: &str, loaded: bool) -> (App, Entity, Handle<FuiA
     let asset = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), item))
+        .spawn(GuiView::new(asset.clone(), item))
         .id();
     if loaded {
         load(&mut app, &asset, package);
@@ -54,7 +54,7 @@ fn object(app: &App, view: Entity) -> GObjectId {
 fn delayed_image_owner_applies_color_and_mask_before_initialize_without_changing_bounds() {
     #[derive(Resource, Default)]
     struct Seen(bool);
-    fn inspect(roots: Query<Entity, Added<GuiRootView>>, gui: GuiQuery, mut seen: ResMut<Seen>) {
+    fn inspect(roots: Query<Entity, Added<GuiReady>>, gui: GuiQuery, mut seen: ResMut<Seen>) {
         for owner in &roots {
             assert_eq!(gui.image_fill(owner).unwrap().amount, 0.25);
             assert_eq!(gui.color(owner), Some(Color::srgb(0.2, 0.6, 1.)));
@@ -84,7 +84,7 @@ fn delayed_image_owner_applies_color_and_mask_before_initialize_without_changing
     load(&mut app, &asset, "Basics");
     app.update();
     assert!(app.world().resource::<Seen>().0);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     let node = app.world().get::<Node>(view).unwrap();
     assert_eq!((node.width, node.height), (Val::Px(200.), Val::Px(100.)));
     // The material waits for a decoded texture. Supply the real exported atlas
@@ -403,7 +403,7 @@ fn progress_and_mask_component_edits_merge_and_retain_f64_amounts_and_layout() {
 fn shared_color_aliases_follow_gears_and_text_format_without_replaying_old_values() {
     let (mut app, owner, _) = fixture("Basics", "Demo_Controller", true);
     let text = child(&mut app, owner, "n6");
-    let root = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let root = app.world().get::<GuiReady>(owner).unwrap().0;
     app.world_mut().get_mut::<GuiColor>(text).unwrap().0 = Color::srgb(1., 0., 0.);
     app.world_mut().get_mut::<GuiTextFormat>(text).unwrap().bold = true;
     app.update();
@@ -476,7 +476,7 @@ fn shared_color_aliases_follow_gears_and_text_format_without_replaying_old_value
 #[test]
 fn color_routes_to_native_image_movie_loader_graph_and_titles_but_omits_plain_containers() {
     let (mut app, owner, _) = fixture("Basics", "Demo_Loader", true);
-    let root = app.world().get::<GuiRootInstance>(owner).unwrap().object;
+    let root = app.world().get::<GuiViewState>(owner).unwrap().object;
     let kinds = [
         crate::core::package::ObjectType::Image,
         crate::core::package::ObjectType::MovieClip,
@@ -528,7 +528,7 @@ fn color_routes_to_native_image_movie_loader_graph_and_titles_but_omits_plain_co
             Some(NativeColor::new(0.2, 0.4, 0.6, 1.))
         );
     }
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     assert!(app.world().get::<GuiColor>(view).is_none());
     app.world_mut()
         .entity_mut(view)

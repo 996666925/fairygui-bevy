@@ -68,12 +68,12 @@ fn initial_root_snapping_query_and_direct_edits_keep_logical_geometry_and_event_
     let owner = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::new(asset, "Main").with_position(Vec2::new(10.5, -1.5)),
+            GuiView::new(asset, "Main").with_position(Vec2::new(10.5, -1.5)),
             GuiPixelSnapping(true),
         ))
         .id();
     app.update();
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     app.world_mut().entity_mut(view).observe(moved);
     let geometry = *app.world().get::<GuiTransform>(view).unwrap();
     app.world_mut()

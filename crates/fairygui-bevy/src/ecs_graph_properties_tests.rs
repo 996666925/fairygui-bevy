@@ -17,7 +17,7 @@ fn fixture(loaded: bool) -> (App, Entity, Handle<FuiAsset>) {
     let handle = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(handle.clone(), "Demo_Graph"))
+        .spawn(GuiView::new(handle.clone(), "Demo_Graph"))
         .id();
     if loaded {
         load(&mut app, &handle);
@@ -165,7 +165,7 @@ fn graph_strokes_preserve_logical_layout_size_and_application_child_origin() {
 #[test]
 fn initialize_graph_configuration_preserves_native_nan_defaults_and_stable_geometry_snapshots() {
     fn initialize(
-        roots: Query<Entity, Added<GuiRootView>>,
+        roots: Query<Entity, Added<GuiReady>>,
         mut ui: ParamSet<(GuiQuery, Query<&mut GuiGraph>)>,
     ) {
         for owner in &roots {

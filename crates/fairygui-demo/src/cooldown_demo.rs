@@ -8,7 +8,7 @@ pub(crate) struct Cooldown;
 
 pub fn bind(
     mut commands: Commands,
-    pages: Query<(Entity, &FairyGuiRoot), Without<Cooldown>>,
+    pages: Query<(Entity, &GuiView), Without<Cooldown>>,
     gui: GuiQuery,
     mut edit: GuiMut,
 ) {

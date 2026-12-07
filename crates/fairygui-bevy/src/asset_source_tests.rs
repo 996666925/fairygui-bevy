@@ -184,12 +184,12 @@ fn ecs_images_rich_text_movies_and_audio_load_from_their_own_package_sources() {
         .unwrap();
     let image_owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(basics.clone(), "Demo_Image"))
+        .spawn(GuiView::new(basics.clone(), "Demo_Image"))
         .id();
     let movie_owner = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::new(bag, movie),
+            GuiView::new(bag, movie),
             GuiAnimationState::new(false, frame, 1.),
         ))
         .id();
@@ -197,8 +197,8 @@ fn ecs_images_rich_text_movies_and_audio_load_from_their_own_package_sources() {
         &mut app,
         "source-owned views or images did not load",
         |app| {
-            if app.world().get::<GuiRootView>(image_owner).is_none()
-                || app.world().get::<GuiRootView>(movie_owner).is_none()
+            if app.world().get::<GuiReady>(image_owner).is_none()
+                || app.world().get::<GuiReady>(movie_owner).is_none()
             {
                 return false;
             }
@@ -212,7 +212,7 @@ fn ecs_images_rich_text_movies_and_audio_load_from_their_own_package_sources() {
                 })
         },
     );
-    let movie_view = app.world().get::<GuiRootView>(movie_owner).unwrap().0;
+    let movie_view = app.world().get::<GuiReady>(movie_owner).unwrap().0;
     let player = app
         .world()
         .get::<crate::movie::MovieClipPlayer>(movie_view)
@@ -245,15 +245,11 @@ fn ecs_images_rich_text_movies_and_audio_load_from_their_own_package_sources() {
     let rich_owner = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::from_type(ObjectType::RichText),
+            GuiView::from_type(ObjectType::RichText),
             GuiText::new(format!("<img src='{image_url}'>")),
         ))
         .id();
-    let object = app
-        .world()
-        .get::<GuiRootInstance>(image_owner)
-        .unwrap()
-        .object;
+    let object = app.world().get::<GuiViewState>(image_owner).unwrap().object;
     app.world_mut()
         .non_send_mut::<GuiRuntime>()
         .store_mut()
@@ -264,7 +260,7 @@ fn ecs_images_rich_text_movies_and_audio_load_from_their_own_package_sources() {
         |app| {
             let ready_image = app
                 .world()
-                .get::<GuiRootView>(rich_owner)
+                .get::<GuiReady>(rich_owner)
                 .and_then(|view| app.world().get::<crate::runtime::InlineImageParts>(view.0))
                 .is_some_and(|parts| {
                     parts.iter().any(|entity| {
@@ -284,7 +280,7 @@ fn ecs_images_rich_text_movies_and_audio_load_from_their_own_package_sources() {
                 })
         },
     );
-    let rich = app.world().get::<GuiRootView>(rich_owner).unwrap().0;
+    let rich = app.world().get::<GuiReady>(rich_owner).unwrap().0;
     let parts = app
         .world()
         .get::<crate::runtime::InlineImageParts>(rich)
@@ -326,7 +322,7 @@ fn bitmap_glyphs_load_the_atlas_from_the_font_packages_custom_source() {
         .load("shared://ui/BitmapText.fui");
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(package, "Demo_Text"))
+        .spawn(GuiView::new(package, "Demo_Text"))
         .id();
     wait(
         &mut app,
@@ -347,7 +343,7 @@ fn bitmap_glyphs_load_the_atlas_from_the_font_packages_custom_source() {
                 })
         },
     );
-    assert!(app.world().get::<GuiRootView>(owner).is_some());
+    assert!(app.world().get::<GuiReady>(owner).is_some());
     let images: Vec<_> = app
         .world_mut()
         .query::<&crate::runtime::BitmapGlyphs>()

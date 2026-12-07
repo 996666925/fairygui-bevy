@@ -261,18 +261,16 @@ fn stopping_pending_automatic_drag_prevents_threshold_start() {
 fn explicit_roots_and_windows_publish_owner_state_and_cancel_stale_templates() {
     for is_window in [false, true] {
         let (mut app, window, page, _, _) = fixture();
-        let asset = app.world().get::<FairyGuiRoot>(page).unwrap().asset.clone();
+        let asset = app.world().get::<GuiView>(page).unwrap().asset.clone();
         let owner = if is_window {
             let mut source = crate::FairyGuiWindow::new(asset, "WindowA");
             source.center_on_create = false;
             app.world_mut().spawn(source).id()
         } else {
-            app.world_mut()
-                .spawn(FairyGuiRoot::new(asset, "Button1"))
-                .id()
+            app.world_mut().spawn(GuiView::new(asset, "Button1")).id()
         };
         app.update();
-        let view = app.world().get::<crate::GuiRootView>(owner).unwrap().0;
+        let view = app.world().get::<crate::GuiReady>(owner).unwrap().0;
         let origin = at(&app, view);
         assert!(start(&mut app, owner, None));
         move_mouse(&mut app, window, Vec2::splat(30.));
@@ -293,10 +291,7 @@ fn explicit_roots_and_windows_publish_owner_state_and_cancel_stale_templates() {
                 .unwrap()
                 .item_name = "WindowB".into();
         } else {
-            app.world_mut()
-                .get_mut::<FairyGuiRoot>(owner)
-                .unwrap()
-                .item_name = "Button2".into();
+            app.world_mut().get_mut::<GuiView>(owner).unwrap().item_name = "Button2".into();
         }
         assert!(!start(&mut app, owner, None));
         app.update();

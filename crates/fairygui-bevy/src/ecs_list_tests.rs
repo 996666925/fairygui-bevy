@@ -1,7 +1,6 @@
 use super::*;
 use crate::{
-    FairyGuiPlugin, FairyGuiRoot, FuiAsset, GuiQuery, GuiRootInstance, GuiText, GuiTransform,
-    GuiWorldExt,
+    FairyGuiPlugin, FuiAsset, GuiQuery, GuiText, GuiTransform, GuiView, GuiViewState, GuiWorldExt,
 };
 use fairygui_core::package::{FuiPackage, ObjectType};
 
@@ -22,9 +21,9 @@ pub(super) fn fixture(package: &str, bytes: &[u8], name: &str) -> (App, Entity, 
             res_key: format!("ui/{}", package.name()),
             package,
         });
-    let owner = app.world_mut().spawn(FairyGuiRoot::new(asset, "Main")).id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
     app.update();
-    let root = app.world().get::<GuiRootInstance>(owner).unwrap().object;
+    let root = app.world().get::<GuiViewState>(owner).unwrap().object;
     let runtime = app.world().non_send::<GuiRuntime>();
     let list = runtime.store().child_by_name(root, name).unwrap();
     let view = runtime.entity_of(list).unwrap();
@@ -1106,7 +1105,7 @@ fn ecs_list_configuration_errors_are_visible_and_do_not_change_unsupported_contr
         include_bytes!("../../fairygui-demo/assets/ui/VirtualList.fui"),
         "mailList",
     );
-    let root = app.world().get::<GuiRootInstance>(owner).unwrap().object;
+    let root = app.world().get::<GuiViewState>(owner).unwrap().object;
     let graph = {
         let mut runtime = app.world_mut().non_send_mut::<GuiRuntime>();
         let graph = runtime.store_mut().create(ObjectType::Graph);

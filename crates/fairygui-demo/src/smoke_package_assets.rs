@@ -27,8 +27,8 @@ fn drive(
     mut runtime: NonSendMut<GuiRuntime>,
     mut assets: ResMut<Assets<FuiAsset>>,
     server: Res<AssetServer>,
-    roots: Query<&fairygui_bevy::GuiRootInstance>,
-    views: Query<&GuiRootView>,
+    roots: Query<&fairygui_bevy::GuiViewState>,
+    views: Query<&GuiReady>,
     states: Query<&GuiLoaderState>,
     children: Query<&Children>,
     images: Query<&ImageNode>,
@@ -77,7 +77,7 @@ fn drive(
             }
             let panel = commands
                 .spawn(
-                    FairyGuiRoot::from_type(fairygui_bevy::core::package::ObjectType::Component)
+                    GuiView::from_type(fairygui_bevy::core::package::ObjectType::Component)
                         .with_window_size(),
                 )
                 .id();
@@ -102,12 +102,10 @@ fn drive(
                 state.owners.push(
                     commands
                         .spawn((
-                            FairyGuiRoot::from_type(
-                                fairygui_bevy::core::package::ObjectType::Loader,
-                            )
-                            .with_parent(panel)
-                            .with_position(Vec2::new(100. + i as f32 * 320., 160.))
-                            .with_size(Vec2::new(270., 320.)),
+                            GuiView::from_type(fairygui_bevy::core::package::ObjectType::Loader)
+                                .with_parent(panel)
+                                .with_position(Vec2::new(100. + i as f32 * 320., 160.))
+                                .with_size(Vec2::new(270., 320.)),
                             GuiIcon::new(urls[0].clone()),
                             GuiLoaderSettings {
                                 fill: 1,
@@ -156,7 +154,7 @@ fn drive(
                     "ui://BitmapText/HitNumber".into()
                 };
                 let mut owner = commands.spawn((
-                    FairyGuiRoot::from_type(if i == 2 {
+                    GuiView::from_type(if i == 2 {
                         fairygui_bevy::core::package::ObjectType::InputText
                     } else {
                         fairygui_bevy::core::package::ObjectType::Text
@@ -211,7 +209,7 @@ fn drive(
                 state.inline_owners.push(
                     commands
                         .spawn((
-                            FairyGuiRoot::from_type(fairygui_bevy::core::package::ObjectType::Text)
+                            GuiView::from_type(fairygui_bevy::core::package::ObjectType::Text)
                                 .with_parent(panel)
                                 .with_position(Vec2::new(if bitmap { 740. } else { 100. }, 590.))
                                 .with_size(Vec2::new(480., 120.)),

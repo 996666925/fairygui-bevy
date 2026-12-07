@@ -21,7 +21,7 @@ struct Visits {
 
 fn initialize(
     mut commands: Commands,
-    roots: Query<(Entity, &GuiRootView, &Fixture), Changed<GuiRootView>>,
+    roots: Query<(Entity, &GuiReady, &Fixture), Changed<GuiReady>>,
     gui: GuiQuery,
     mut visits: ResMut<Visits>,
     mut gui_edit: crate::GuiMut,
@@ -141,7 +141,7 @@ fn initialize_configures_normal_virtual_and_tree_rows_on_the_first_ready_frame_a
         let handle = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
         let owner = app
             .world_mut()
-            .spawn((FairyGuiRoot::new(handle.clone(), "Main"), fixture))
+            .spawn((GuiView::new(handle.clone(), "Main"), fixture))
             .id();
         for _ in 0..3 {
             app.update();
@@ -159,7 +159,7 @@ fn initialize_configures_normal_virtual_and_tree_rows_on_the_first_ready_frame_a
             )
             .unwrap();
         app.update();
-        let old_view = app.world().get::<GuiRootView>(owner).unwrap().0;
+        let old_view = app.world().get::<GuiReady>(owner).unwrap().0;
         assert_eq!(app.world().resource::<Visits>().initialize, 1);
         assert_eq!(app.world().resource::<Visits>().post_layout, 1);
         let list = app.world().get::<Configured>(owner).unwrap().list;
@@ -181,13 +181,13 @@ fn initialize_configures_normal_virtual_and_tree_rows_on_the_first_ready_frame_a
 
         // Reinsert the root source on the same owner: the new view must receive
         // configuration immediately and old row entities must be reclaimed.
-        app.world_mut().entity_mut(owner).remove::<FairyGuiRoot>();
+        app.world_mut().entity_mut(owner).remove::<GuiView>();
         app.update();
         app.world_mut()
             .entity_mut(owner)
-            .insert(FairyGuiRoot::new(handle, "Main"));
+            .insert(GuiView::new(handle, "Main"));
         app.update();
-        assert_ne!(app.world().get::<GuiRootView>(owner).unwrap().0, old_view);
+        assert_eq!(app.world().get::<GuiReady>(owner).unwrap().0, old_view);
         assert_eq!(app.world().resource::<Visits>().initialize, 2);
         assert_eq!(app.world().resource::<Visits>().post_layout, 2);
         assert!(rows.iter().all(|&row| app.world().get_entity(row).is_err()));

@@ -495,7 +495,7 @@ fn click_observers_read_current_button_state_and_write_commands_in_the_same_fram
         });
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "Demo_Button"))
+        .spawn(GuiView::new(asset, "Demo_Button"))
         .id();
     let mut window = Window {
         focused: true,

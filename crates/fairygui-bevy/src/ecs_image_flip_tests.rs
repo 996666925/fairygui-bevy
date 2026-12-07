@@ -14,7 +14,7 @@ fn fixture(loaded: bool) -> (App, Entity, Handle<FuiAsset>) {
     let owner = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::new(asset.clone(), "pic")
+            GuiView::new(asset.clone(), "pic")
                 .with_size(Vec2::new(200., 100.))
                 .with_position(Vec2::new(300., 200.)),
             GuiImageFlip(FlipType::Horizontal),
@@ -63,7 +63,7 @@ fn projected_origin(app: &App, view: Entity) -> Vec2 {
 fn delayed_image_flip_sets_native_scale_before_initialize_and_never_double_flips_uvs() {
     #[derive(Resource, Default)]
     struct Seen(bool);
-    fn inspect(roots: Query<Entity, Added<GuiRootView>>, gui: GuiQuery, mut seen: ResMut<Seen>) {
+    fn inspect(roots: Query<Entity, Added<GuiReady>>, gui: GuiQuery, mut seen: ResMut<Seen>) {
         for owner in &roots {
             assert_eq!(gui.image_flip(owner), Some(FlipType::Horizontal));
             assert_eq!(gui.transform(owner).unwrap().scale, Vec2::new(-1., 1.));
@@ -84,7 +84,7 @@ fn delayed_image_flip_sets_native_scale_before_initialize_and_never_double_flips
     load(&mut app, &asset);
     app.update();
     assert!(app.world().resource::<Seen>().0);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     assert_eq!(projected_origin(&app, view), Vec2::new(500., 200.));
     let image = app.world().get::<ImageNode>(view).unwrap();
     assert!(!image.flip_x && !image.flip_y);
@@ -113,7 +113,7 @@ fn delayed_image_flip_sets_native_scale_before_initialize_and_never_double_flips
 #[test]
 fn flip_edits_merge_explicit_transform_changes_and_repeated_assignment_keeps_custom_scale() {
     let (mut app, owner, _) = fixture(true);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     app.world_mut().get_mut::<GuiImageFlip>(view).unwrap().0 = FlipType::Vertical;
     app.world_mut().get_mut::<GuiTransform>(view).unwrap().scale = Vec2::new(2., 0.5);
     app.update();

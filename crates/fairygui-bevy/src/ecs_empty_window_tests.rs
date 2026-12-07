@@ -1,5 +1,5 @@
 use super::*;
-use crate::{FairyGuiRoot, GuiDisplay, GuiMut, GuiWindowShown};
+use crate::{GuiDisplay, GuiMut, GuiView, GuiWindowShown};
 use bevy::window::PrimaryWindow;
 use fairygui_core::{geom::Size, package::ObjectType};
 
@@ -34,7 +34,7 @@ fn empty_windows_materialize_without_assets_and_center_the_requested_size_before
     let child = app
         .world_mut()
         .spawn(
-            FairyGuiRoot::from_type(ObjectType::Component)
+            GuiView::from_type(ObjectType::Component)
                 .with_parent(owner)
                 .with_size(Vec2::splat(80.)),
         )
@@ -47,7 +47,7 @@ fn empty_windows_materialize_without_assets_and_center_the_requested_size_before
     let transform = app.world().get::<GuiTransform>(state.view()).unwrap();
     assert_eq!(transform.size, Vec2::new(300., 200.));
     assert_eq!(transform.position, Vec2::new(251., 201.));
-    let child_view = app.world().get::<GuiRootView>(child).unwrap().0;
+    let child_view = app.world().get::<GuiReady>(child).unwrap().0;
     assert_eq!(
         app.world().get::<ChildOf>(child_view).unwrap().parent(),
         state.view()
@@ -76,7 +76,8 @@ fn empty_windows_materialize_without_assets_and_center_the_requested_size_before
     );
     app.world_mut().despawn(owner);
     app.update();
-    assert!(app.world().get_entity(child_view).is_err());
+    assert!(app.world().get_entity(child_view).is_ok());
+    assert!(app.world().get::<GObjectRef>(child_view).is_none());
     assert!(
         !app.world()
             .non_send::<GuiRuntime>()
@@ -196,10 +197,7 @@ fn empty_and_asset_window_sources_replace_views_and_invalidate_old_aliases() {
 fn empty_window_accepts_a_retained_content_root_and_tracks_its_size_relation() {
     let (mut app, asset) = app(true);
     let owner = app.world_mut().spawn(FairyGuiWindow::empty()).id();
-    let content = app
-        .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "WindowA"))
-        .id();
+    let content = app.world_mut().spawn(GuiView::new(asset, "WindowA")).id();
     app.update();
     let mut state = SystemState::<GuiMut>::new(app.world_mut());
     assert!(
@@ -210,7 +208,7 @@ fn empty_window_accepts_a_retained_content_root_and_tracks_its_size_relation() {
     );
     state.apply(app.world_mut());
     app.update();
-    let content_view = app.world().get::<GuiRootView>(content).unwrap().0;
+    let content_view = app.world().get::<GuiReady>(content).unwrap().0;
     let native_content = app.world().get::<GObjectRef>(content_view).unwrap().0;
     let state = app.world().get::<GuiWindowState>(owner).unwrap();
     assert_eq!(state.content(), Some(content_view));

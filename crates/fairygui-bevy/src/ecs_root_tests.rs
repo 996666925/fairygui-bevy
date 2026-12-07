@@ -48,7 +48,7 @@ fn send(app: &mut App, target: Entity, action: impl FnOnce(&mut crate::GuiObject
 }
 
 fn assert_position(app: &App, owner: Entity, expected: Vec2) -> GObjectId {
-    let root = app.world().get::<GuiRootInstance>(owner).unwrap().object;
+    let root = app.world().get::<GuiViewState>(owner).unwrap().object;
     let runtime = app.world().non_send::<GuiRuntime>();
     let object = runtime.store().object(root).unwrap();
     assert_eq!((object.x(), object.y()), (expected.x, expected.y));
@@ -67,7 +67,7 @@ fn startup_root_properties_apply_before_the_first_view_is_spawned() {
     struct Menu;
     fn spawn(mut commands: Commands, source: Res<Source>) {
         commands.spawn((
-            FairyGuiRoot::new(source.0.clone(), "Main").with_position(Vec2::new(37., 42.)),
+            GuiView::new(source.0.clone(), "Main").with_position(Vec2::new(37., 42.)),
             Menu,
             GuiDisplay::hidden(),
         ));
@@ -109,9 +109,9 @@ fn direct_geometry_edits_publish_typed_xy_and_size_events() {
     let (mut app, asset) = app();
     load(&mut app, &asset);
     app.init_resource::<Seen>();
-    let owner = app.world_mut().spawn(FairyGuiRoot::new(asset, "Main")).id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
     app.update();
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     app.world_mut().entity_mut(view).observe(xy).observe(size);
     send(&mut app, owner, |object| {
         object.set_position(Vec2::new(37., 42.));
@@ -140,7 +140,7 @@ fn window_sized_root_uses_latest_logical_size_before_initialize_and_retains_view
     #[derive(Resource, Default)]
     struct Initial(Option<Vec2>);
     fn inspect(
-        roots: Query<&GuiRootView, Added<GuiRootView>>,
+        roots: Query<&GuiReady, Added<GuiReady>>,
         gui: GuiQuery,
         nodes: Query<&Node>,
         mut initial: ResMut<Initial>,
@@ -170,14 +170,14 @@ fn window_sized_root_uses_latest_logical_size_before_initialize_and_retains_view
     let owner = app
         .world_mut()
         .spawn(
-            FairyGuiRoot::new(asset.clone(), "Main")
+            GuiView::new(asset.clone(), "Main")
                 .with_window_size()
                 .with_size(Vec2::new(500., 400.))
                 .with_position(Vec2::new(10., 20.)),
         )
         .id();
     app.update();
-    assert!(app.world().get::<GuiRootView>(owner).is_none());
+    assert!(app.world().get::<GuiReady>(owner).is_none());
     app.world_mut()
         .get_mut::<Window>(window)
         .unwrap()
@@ -190,7 +190,7 @@ fn window_sized_root_uses_latest_logical_size_before_initialize_and_retains_view
         Some(Vec2::new(900., 700.))
     );
     let root = assert_position(&app, owner, Vec2::new(10., 20.));
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     let children = app
         .world()
         .get::<GuiObjectInfo>(view)
@@ -204,7 +204,7 @@ fn window_sized_root_uses_latest_logical_size_before_initialize_and_retains_view
         .set_physical_resolution(2000, 1600);
     app.update();
     assert_eq!(assert_position(&app, owner, Vec2::new(10., 20.)), root);
-    assert_eq!(app.world().get::<GuiRootView>(owner).unwrap().0, view);
+    assert_eq!(app.world().get::<GuiReady>(owner).unwrap().0, view);
     assert_eq!(
         app.world().get::<GuiObjectInfo>(view).unwrap().children(),
         children
@@ -214,7 +214,7 @@ fn window_sized_root_uses_latest_logical_size_before_initialize_and_retains_view
         Vec2::new(1000., 800.)
     );
     app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
+        .get_mut::<GuiView>(owner)
         .unwrap()
         .follow_window_size = false;
     app.update();
@@ -242,10 +242,10 @@ fn window_sized_roots_follow_selected_window_and_keep_size_when_it_is_unavailabl
         .window = Some(selected);
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "Main").with_window_size())
+        .spawn(GuiView::new(asset, "Main").with_window_size())
         .id();
     app.update();
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     assert_eq!(
         app.world().get::<GuiTransform>(view).unwrap().size(),
         Vec2::new(720., 480.)
@@ -271,7 +271,7 @@ fn window_sized_roots_follow_selected_window_and_keep_size_when_it_is_unavailabl
         window_size
     );
     app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
+        .get_mut::<GuiView>(owner)
         .unwrap()
         .follow_window_size = false;
     app.update();
@@ -286,7 +286,7 @@ fn root_geometry_builders_wait_for_assets_apply_before_initialize_and_edit_witho
     #[derive(Resource, Default)]
     struct Initial(Vec<(Vec2, Vec2)>);
     fn inspect(
-        roots: Query<&GuiRootView, Added<GuiRootView>>,
+        roots: Query<&GuiReady, Added<GuiReady>>,
         nodes: Query<&Node>,
         gui: GuiQuery,
         mut initial: ResMut<Initial>,
@@ -307,7 +307,7 @@ fn root_geometry_builders_wait_for_assets_apply_before_initialize_and_edit_witho
     let owner = app
         .world_mut()
         .spawn(
-            FairyGuiRoot::new(asset.clone(), "Main")
+            GuiView::new(asset.clone(), "Main")
                 .with_position(Vec2::new(12., 34.))
                 .with_size(Vec2::new(800., 600.)),
         )
@@ -316,10 +316,7 @@ fn root_geometry_builders_wait_for_assets_apply_before_initialize_and_edit_witho
         app.update();
     }
     assert!(app.world().resource::<Initial>().0.is_empty());
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
-        .unwrap()
-        .position = Some(Vec2::new(25., 35.));
+    app.world_mut().get_mut::<GuiView>(owner).unwrap().position = Some(Vec2::new(25., 35.));
     load(&mut app, &asset);
     app.update();
     assert_eq!(
@@ -327,7 +324,7 @@ fn root_geometry_builders_wait_for_assets_apply_before_initialize_and_edit_witho
         [(Vec2::new(25., 35.), Vec2::new(800., 600.))]
     );
     let root = assert_position(&app, owner, Vec2::new(25., 35.));
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     let children = app
         .world()
         .get::<GuiObjectInfo>(view)
@@ -335,13 +332,13 @@ fn root_geometry_builders_wait_for_assets_apply_before_initialize_and_edit_witho
         .children()
         .to_vec();
     {
-        let mut source = app.world_mut().get_mut::<FairyGuiRoot>(owner).unwrap();
+        let mut source = app.world_mut().get_mut::<GuiView>(owner).unwrap();
         source.position = Some(Vec2::new(77., 88.));
         source.size = Some(Vec2::new(900., 700.));
     }
     app.update();
     assert_eq!(assert_position(&app, owner, Vec2::new(77., 88.)), root);
-    assert_eq!(app.world().get::<GuiRootView>(owner).unwrap().0, view);
+    assert_eq!(app.world().get::<GuiReady>(owner).unwrap().0, view);
     assert_eq!(
         app.world().get::<GuiObjectInfo>(view).unwrap().children(),
         children
@@ -359,10 +356,7 @@ fn root_geometry_builders_wait_for_assets_apply_before_initialize_and_edit_witho
     });
     app.update();
     for active in [false, true] {
-        app.world_mut()
-            .get_mut::<FairyGuiRoot>(owner)
-            .unwrap()
-            .active = active;
+        app.world_mut().get_mut::<GuiView>(owner).unwrap().active = active;
         app.update();
         assert_position(&app, owner, Vec2::new(200., 300.));
         assert_eq!(
@@ -371,7 +365,7 @@ fn root_geometry_builders_wait_for_assets_apply_before_initialize_and_edit_witho
         );
     }
     {
-        let mut source = app.world_mut().get_mut::<FairyGuiRoot>(owner).unwrap();
+        let mut source = app.world_mut().get_mut::<GuiView>(owner).unwrap();
         source.position = None;
         source.size = None;
     }
@@ -386,7 +380,7 @@ fn root_geometry_validation_and_initial_properties_preserve_native_geometry() {
     let owner = app
         .world_mut()
         .spawn(
-            FairyGuiRoot::new(asset.clone(), "Main")
+            GuiView::new(asset.clone(), "Main")
                 .with_position(Vec2::new(30., 40.))
                 .with_size(Vec2::new(800., 600.)),
         )
@@ -399,16 +393,13 @@ fn root_geometry_validation_and_initial_properties_preserve_native_geometry() {
     app.world_mut().get_mut::<GuiTransform>(owner).unwrap().size = Vec2::new(900., 700.);
     app.update();
     // Changing geometry does not change source identity or cancel queued commands.
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
-        .unwrap()
-        .position = Some(Vec2::new(33., 44.));
+    app.world_mut().get_mut::<GuiView>(owner).unwrap().position = Some(Vec2::new(33., 44.));
     load(&mut app, &asset);
     app.update();
     let root = assert_position(&app, owner, Vec2::new(60., 70.));
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     for size in [Vec2::new(-1., 100.), Vec2::splat(f32::INFINITY)] {
-        let mut source = app.world_mut().get_mut::<FairyGuiRoot>(owner).unwrap();
+        let mut source = app.world_mut().get_mut::<GuiView>(owner).unwrap();
         source.size = Some(size);
         source.position = Some(Vec2::splat(f32::NAN));
         app.update();
@@ -419,7 +410,7 @@ fn root_geometry_validation_and_initial_properties_preserve_native_geometry() {
         );
     }
     {
-        let mut source = app.world_mut().get_mut::<FairyGuiRoot>(owner).unwrap();
+        let mut source = app.world_mut().get_mut::<GuiView>(owner).unwrap();
         source.position = Some(Vec2::new(10., 20.));
         source.size = Some(Vec2::ZERO);
     }
@@ -436,7 +427,7 @@ fn delayed_root_properties_survive_loading_and_do_not_replay_over_native_edits()
     let (mut app, asset) = app();
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "Main"))
+        .spawn(GuiView::new(asset.clone(), "Main"))
         .id();
     app.world_mut().entity_mut(owner).insert(GuiTransform {
         position: Vec2::new(10., 20.),
@@ -455,7 +446,7 @@ fn delayed_root_properties_survive_loading_and_do_not_replay_over_native_edits()
     for _ in 0..4 {
         app.update();
     }
-    assert!(app.world().get::<GuiRootInstance>(owner).is_none());
+    assert!(app.world().get::<GuiViewState>(owner).is_none());
     load(&mut app, &asset);
     app.world_mut().entity_mut(owner).insert(GuiTransform {
         position: Vec2::new(60., 70.),
@@ -487,29 +478,23 @@ fn pending_roots_expose_no_imperative_editor_across_template_replacement() {
         let (mut app, asset) = app();
         let owner = app
             .world_mut()
-            .spawn(FairyGuiRoot::new(asset.clone(), "Main"))
+            .spawn(GuiView::new(asset.clone(), "Main"))
             .id();
         assert!(app.world_mut().gui_mut(owner).is_none());
         app.update();
         let loaded_asset = if replace == 1 {
-            app.world_mut()
-                .get_mut::<FairyGuiRoot>(owner)
-                .unwrap()
-                .item_name = "CloseButton".into();
+            app.world_mut().get_mut::<GuiView>(owner).unwrap().item_name = "CloseButton".into();
             asset
         } else if replace == 2 {
             let replacement = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
-            app.world_mut()
-                .get_mut::<FairyGuiRoot>(owner)
-                .unwrap()
-                .asset = replacement.clone();
+            app.world_mut().get_mut::<GuiView>(owner).unwrap().asset = replacement.clone();
             replacement
         } else {
             // Even removal and reinsertion between updates starts a new lifetime.
-            app.world_mut().entity_mut(owner).remove::<FairyGuiRoot>();
+            app.world_mut().entity_mut(owner).remove::<GuiView>();
             app.world_mut()
                 .entity_mut(owner)
-                .insert(FairyGuiRoot::new(asset.clone(), "Main"));
+                .insert(GuiView::new(asset.clone(), "Main"));
             asset
         };
         load(&mut app, &loaded_asset);
@@ -522,13 +507,10 @@ fn pending_roots_expose_no_imperative_editor_across_template_replacement() {
 fn ready_root_replacement_applies_owner_properties_to_its_new_model() {
     let (mut app, asset) = app();
     load(&mut app, &asset);
-    let owner = app.world_mut().spawn(FairyGuiRoot::new(asset, "Main")).id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
     app.update();
     let old = assert_position(&app, owner, Vec2::ZERO);
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
-        .unwrap()
-        .item_name = "CloseButton".into();
+    app.world_mut().get_mut::<GuiView>(owner).unwrap().item_name = "CloseButton".into();
     app.world_mut().entity_mut(owner).insert(GuiTransform {
         position: Vec2::new(37., 42.),
         ..default()
@@ -544,7 +526,7 @@ fn pending_properties_are_discarded_when_the_owner_is_despawned() {
     let (mut app, asset) = app();
     let old = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "Main"))
+        .spawn(GuiView::new(asset.clone(), "Main"))
         .id();
     app.world_mut().entity_mut(old).insert(GuiTransform {
         position: Vec2::new(37., 42.),
@@ -554,7 +536,7 @@ fn pending_properties_are_discarded_when_the_owner_is_despawned() {
     app.world_mut().despawn(old);
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "Main"))
+        .spawn(GuiView::new(asset.clone(), "Main"))
         .id();
     load(&mut app, &asset);
     app.update();
@@ -567,7 +549,7 @@ fn ecs_queries_follow_root_loading_replacement_removal_and_retained_views() {
     let (mut app, asset) = app();
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "Main"))
+        .spawn(GuiView::new(asset.clone(), "Main"))
         .id();
     let mut query = SystemState::<GuiQuery>::new(app.world_mut());
     app.update();
@@ -596,10 +578,7 @@ fn ecs_queries_follow_root_loading_replacement_removal_and_retained_views() {
         .get_ref::<GuiObjectInfo>()
         .unwrap()
         .last_changed();
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
-        .unwrap()
-        .active = false;
+    app.world_mut().get_mut::<GuiView>(owner).unwrap().active = false;
     app.update();
     assert_eq!(query.get(app.world()).unwrap().view(owner), Some(view));
     assert_eq!(
@@ -611,17 +590,14 @@ fn ecs_queries_follow_root_loading_replacement_removal_and_retained_views() {
         unchanged
     );
 
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
-        .unwrap()
-        .item_name = "CloseButton".into();
+    app.world_mut().get_mut::<GuiView>(owner).unwrap().item_name = "CloseButton".into();
     app.update();
     let replacement = query.get(app.world()).unwrap().view(owner).unwrap();
-    assert_ne!(replacement, view);
-    assert!(query.get(app.world()).unwrap().get(view).is_none());
-    app.world_mut().entity_mut(owner).remove::<FairyGuiRoot>();
+    assert_eq!(replacement, view);
+    assert!(query.get(app.world()).unwrap().get(view).is_some());
+    app.world_mut().entity_mut(owner).remove::<GuiView>();
     app.update();
-    assert!(app.world().get::<GuiRootView>(owner).is_none());
+    assert!(app.world().get::<GuiReady>(owner).is_none());
     let gui = query.get(app.world()).unwrap();
     assert!(gui.view(owner).is_none());
     assert!(gui.get(replacement).is_none());
@@ -633,9 +609,9 @@ fn ecs_queries_preserve_logical_order_and_track_dynamic_names_and_parenting() {
     use fairygui_core::package::ObjectType;
     let (mut app, asset) = app();
     load(&mut app, &asset);
-    let owner = app.world_mut().spawn(FairyGuiRoot::new(asset, "Main")).id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
     app.update();
-    let root = app.world().get::<GuiRootInstance>(owner).unwrap().object;
+    let root = app.world().get::<GuiViewState>(owner).unwrap().object;
     let (branch, nested, direct) = {
         let mut runtime = app.world_mut().non_send_mut::<GuiRuntime>();
         let branch = runtime.store_mut().create(ObjectType::Component);
@@ -706,7 +682,7 @@ fn ecs_queries_preserve_logical_order_and_track_dynamic_names_and_parenting() {
 fn ecs_geometry_preserves_logical_coordinates_and_updates_views_in_the_same_sync() {
     let (mut app, asset) = app();
     load(&mut app, &asset);
-    let owner = app.world_mut().spawn(FairyGuiRoot::new(asset, "Main")).id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
     app.update();
     let mut query = SystemState::<GuiQuery>::new(app.world_mut());
     let (view, child, original_child) = {
@@ -776,10 +752,7 @@ fn ecs_geometry_preserves_logical_coordinates_and_updates_views_in_the_same_sync
     send(&mut app, owner, |object: &mut crate::GuiObjectMut| {
         object.set_pivot(Vec2::new(f32::NAN, 0.), false)
     });
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
-        .unwrap()
-        .active = false;
+    app.world_mut().get_mut::<GuiView>(owner).unwrap().active = false;
     app.update();
     assert_eq!(
         query.get(app.world()).unwrap().transform(owner),
@@ -831,7 +804,7 @@ fn ecs_geometry_tracks_indirect_group_member_movement() {
         .unwrap();
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "Demo_Controller"))
+        .spawn(GuiView::new(asset, "Demo_Controller"))
         .id();
     app.update();
     let mut query = SystemState::<GuiQuery>::new(app.world_mut());
@@ -879,8 +852,7 @@ fn ecs_roots_capture_global_font_before_their_first_views_are_spawned() {
     let second = app.world().resource::<Assets<Font>>().reserve_handle();
     for font in [Some(first), Some(second), None] {
         app.world_mut().resource_mut::<GuiFont>().0 = font.clone();
-        app.world_mut()
-            .spawn(FairyGuiRoot::new(asset.clone(), "Main"));
+        app.world_mut().spawn(GuiView::new(asset.clone(), "Main"));
         app.update();
         let fonts = &app.world().resource::<InitialFonts>().0;
         assert!(!fonts.is_empty());
@@ -912,9 +884,9 @@ fn ecs_text_is_current_before_observers_and_their_commands_sync_in_the_same_fram
     }
     let (mut app, asset) = app();
     load(&mut app, &asset);
-    let owner = app.world_mut().spawn(FairyGuiRoot::new(asset, "Main")).id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
     app.update();
-    let root = app.world().get::<GuiRootInstance>(owner).unwrap().object;
+    let root = app.world().get::<GuiViewState>(owner).unwrap().object;
     let (input_id, output_id, button_id) = {
         let mut runtime = app.world_mut().non_send_mut::<GuiRuntime>();
         let input = runtime
@@ -995,10 +967,10 @@ fn ecs_text_is_current_before_observers_and_their_commands_sync_in_the_same_fram
 fn ecs_display_keeps_visibility_stage_alpha_and_input_policy_independent() {
     let (mut app, asset) = app();
     load(&mut app, &asset);
-    let owner = app.world_mut().spawn(FairyGuiRoot::new(asset, "Main")).id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
     app.update();
     let group_id = {
-        let root = app.world().get::<GuiRootInstance>(owner).unwrap().object;
+        let root = app.world().get::<GuiViewState>(owner).unwrap().object;
         let mut runtime = app.world_mut().non_send_mut::<GuiRuntime>();
         let group = runtime
             .store_mut()
@@ -1089,10 +1061,7 @@ fn ecs_display_keeps_visibility_stage_alpha_and_input_policy_independent() {
             "explicit group hiding does not disconnect display gears"
         );
     }
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
-        .unwrap()
-        .active = false;
+    app.world_mut().get_mut::<GuiView>(owner).unwrap().active = false;
     app.update();
     assert!(
         !query
@@ -1125,10 +1094,7 @@ fn ecs_display_keeps_visibility_stage_alpha_and_input_policy_independent() {
             .last_changed(),
         changed
     );
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
-        .unwrap()
-        .active = true;
+    app.world_mut().get_mut::<GuiView>(owner).unwrap().active = true;
     send(&mut app, owner, |object: &mut crate::GuiObjectMut| {
         object.set_visible(true)
     });

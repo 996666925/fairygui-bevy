@@ -110,7 +110,7 @@ fn drive(
             ] {
                 let owner = commands
                     .spawn(
-                        FairyGuiRoot::new(assets.load("ui/Basics.fui"), name)
+                        GuiView::new(assets.load("ui/Basics.fui"), name)
                             .with_position(position)
                             .with_size(size),
                     )

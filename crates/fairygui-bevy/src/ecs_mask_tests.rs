@@ -24,7 +24,7 @@ fn fixture() -> (App, Handle<FuiAsset>, Entity, Entity, Entity) {
         });
     let mut spawn = |name| {
         app.world_mut()
-            .spawn(FairyGuiRoot::new(asset.clone(), name))
+            .spawn(GuiView::new(asset.clone(), name))
             .id()
     };
     let owner = spawn("Component12");
@@ -35,7 +35,7 @@ fn fixture() -> (App, Handle<FuiAsset>, Entity, Entity, Entity) {
 }
 
 fn view(app: &App, owner: Entity) -> Entity {
-    app.world().get::<GuiRootView>(owner).unwrap().0
+    app.world().get::<GuiReady>(owner).unwrap().0
 }
 fn id(app: &App, owner: Entity) -> GObjectId {
     app.world().get::<GObjectRef>(view(app, owner)).unwrap().0
@@ -60,7 +60,7 @@ fn declarations_apply_reverse_clear_and_publish_actual_entity_snapshots() {
             .source,
         Some(view(&app, a))
     );
-    assert!(app.world().get::<GuiMask>(view(&app, owner)).is_none());
+    assert!(app.world().get::<GuiMask>(view(&app, owner)).is_some());
     app.world_mut()
         .entity_mut(owner)
         .insert(GuiMask::reversed(a));
@@ -127,7 +127,7 @@ fn view_overrides_owner_and_copied_references_cannot_declare_masks() {
     assert_eq!(mask(&app, owner), Some((id(&app, b), true)));
     app.world_mut().entity_mut(owner_view).remove::<GuiMask>();
     app.update();
-    assert_eq!(mask(&app, owner), Some((id(&app, a), false)));
+    assert_eq!(mask(&app, owner), None);
     app.world_mut().entity_mut(owner).remove::<GuiMask>();
     app.update();
     assert_eq!(mask(&app, owner), None);
@@ -141,7 +141,7 @@ fn pending_sources_retain_previous_mask_and_apply_when_loaded() {
     let pending = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let target = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(pending.clone(), "Button2"))
+        .spawn(GuiView::new(pending.clone(), "Button2"))
         .id();
     app.world_mut()
         .entity_mut(owner)
@@ -177,18 +177,12 @@ fn source_and_owner_template_replacements_rebind_to_current_objects() {
     app.world_mut().entity_mut(owner).insert(GuiMask::new(a));
     app.update();
     let old = id(&app, a);
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(a)
-        .unwrap()
-        .item_name = "Button2".into();
+    app.world_mut().get_mut::<GuiView>(a).unwrap().item_name = "Button2".into();
     assert!(!app.world_mut().gui_set_mask(owner, Some(a), true));
     app.update();
     assert_ne!(id(&app, a), old);
     assert_eq!(mask(&app, owner), Some((id(&app, a), false)));
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
-        .unwrap()
-        .item_name = "Button1".into();
+    app.world_mut().get_mut::<GuiView>(owner).unwrap().item_name = "Button1".into();
     app.update();
     assert_eq!(mask(&app, owner), Some((id(&app, a), false)));
 }
@@ -231,7 +225,7 @@ fn invalid_or_deleted_sources_do_not_rebind_to_other_objects() {
     assert!(state.assigned);
     assert_eq!(state.source, None);
     // Recreate the same template; the old view entity is not an owner alias.
-    let root = app.world().get::<FairyGuiRoot>(b).unwrap().clone();
+    let root = app.world().get::<GuiView>(b).unwrap().clone();
     app.world_mut().spawn(root);
     app.update();
     assert_eq!(mask(&app, owner), Some((source_id, false)));
@@ -280,7 +274,7 @@ fn exported_masks_are_projected_without_becoming_managed_declarations() {
         });
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "Demo_Graph"))
+        .spawn(GuiView::new(asset, "Demo_Graph"))
         .id();
     app.update();
     let (source, reversed) = mask(&app, owner).unwrap();

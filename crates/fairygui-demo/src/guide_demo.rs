@@ -20,7 +20,7 @@ struct Button {
 
 pub fn bind(
     mut commands: Commands,
-    pages: Query<(Entity, &FairyGuiRoot), Without<Bound>>,
+    pages: Query<(Entity, &GuiView), Without<Bound>>,
     gui: GuiQuery,
 ) {
     for (page, source) in &pages {
@@ -38,7 +38,7 @@ pub fn bind(
         let Some(start) = gui.child_by_name(page, "n2") else {
             continue;
         };
-        let mut layer = FairyGuiRoot::new(source.asset.clone(), "GuideLayer");
+        let mut layer = GuiView::new(source.asset.clone(), "GuideLayer");
         layer.active = false;
         let layer = commands.spawn((layer, ChildOf(page))).id();
         commands.entity(page).insert((
@@ -64,7 +64,7 @@ fn click(
     event: On<GuiClick>,
     buttons: Query<&Button>,
     mut pages: Query<&mut Guide>,
-    mut roots: Query<&mut FairyGuiRoot>,
+    mut roots: Query<&mut GuiView>,
 ) {
     let Ok(button) = buttons.get(event.entity) else {
         return;
@@ -84,7 +84,7 @@ pub fn update(
     mut pages: Query<(Entity, &mut Guide)>,
     windows: Query<&Window, With<PrimaryWindow>>,
     gui: GuiQuery,
-    mut edit: ParamSet<(Query<&mut FairyGuiRoot>, GuiMut)>,
+    mut edit: ParamSet<(Query<&mut GuiView>, GuiMut)>,
 ) {
     let Ok(window) = windows.single() else { return };
     let size = Vec2::new(window.width(), window.height());

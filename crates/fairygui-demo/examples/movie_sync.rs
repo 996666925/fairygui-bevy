@@ -68,7 +68,7 @@ fn label(
 ) -> Entity {
     commands
         .spawn((
-            FairyGuiRoot::from_type(ObjectType::Text)
+            GuiView::from_type(ObjectType::Text)
                 .with_parent(panel)
                 .with_position(position)
                 .with_size(size),
@@ -85,7 +85,7 @@ fn label(
 fn setup(mut commands: Commands, server: Res<AssetServer>) {
     commands.spawn(Camera2d);
     let panel = commands
-        .spawn(FairyGuiRoot::from_type(ObjectType::Component).with_window_size())
+        .spawn(GuiView::from_type(ObjectType::Component).with_window_size())
         .id();
     label(
         &mut commands,
@@ -110,9 +110,9 @@ fn setup(mut commands: Commands, server: Res<AssetServer>) {
             20,
         );
         let root = if index == 1 {
-            FairyGuiRoot::from_type(ObjectType::Loader)
+            GuiView::from_type(ObjectType::Loader)
         } else {
-            FairyGuiRoot::new(asset.clone(), "quan")
+            GuiView::new(asset.clone(), "quan")
         };
         let mut movie = commands.spawn(
             root.with_parent(panel)

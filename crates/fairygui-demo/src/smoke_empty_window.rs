@@ -77,7 +77,7 @@ fn drive(
             source.visible = false;
             source.modal = true;
             state.owner = Some(commands.spawn(source).id());
-            let mut pane = FairyGuiRoot::new(assets.load("ui/Basics.fui"), "WindowA");
+            let mut pane = GuiView::new(assets.load("ui/Basics.fui"), "WindowA");
             pane.active = false;
             state.pane = Some(commands.spawn(pane).id());
             next = true;

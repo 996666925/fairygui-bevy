@@ -30,7 +30,7 @@ fn observe_change(_: On<GuiStateChanged>, mut events: ResMut<Events>) {
 }
 
 fn initialize(
-    roots: Query<Entity, (With<Panel>, Added<GuiRootView>)>,
+    roots: Query<Entity, (With<Panel>, Added<GuiReady>)>,
     mut ui: ParamSet<(
         GuiQuery,
         Query<&mut GuiTransform>,
@@ -117,7 +117,7 @@ fn drive(
                 commands
                     .spawn((
                         Panel,
-                        FairyGuiRoot::new(assets.load("ui/Basics.fui"), "Button2")
+                        GuiView::new(assets.load("ui/Basics.fui"), "Button2")
                             .with_position(Vec2::new(100., 120.))
                             .with_size(Vec2::new(420., 110.)),
                         GuiButtonSettings {
@@ -362,7 +362,7 @@ fn drive(
             });
             state.owner = Some(
                 commands
-                    .spawn(FairyGuiRoot::new(asset, "Main").with_position(Vec2::new(100., 100.)))
+                    .spawn(GuiView::new(asset, "Main").with_position(Vec2::new(100., 100.)))
                     .id(),
             );
             state.cursor = None;

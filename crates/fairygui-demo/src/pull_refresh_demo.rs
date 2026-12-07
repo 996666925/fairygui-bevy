@@ -7,6 +7,7 @@ use fairygui_bevy::prelude::*;
 #[derive(Default, Resource)]
 pub(crate) struct PullDemo {
     root: Option<Entity>,
+    lists: Option<[Entity; 2]>,
     jobs: Vec<Job>,
 }
 struct Job {
@@ -60,6 +61,7 @@ pub(crate) fn update(
     let root = controller.root_owner;
     if controller.package.as_deref() != Some(ui::PACKAGE_NAME) || root.is_none() {
         state.root = None;
+        state.lists = None;
         state.jobs.clear();
         return;
     }
@@ -83,9 +85,10 @@ pub(crate) fn update(
     };
     let first = panel.list1.entity();
     let second = panel.list2.entity();
-    // The materialized view changes when an owner replaces/reloads its template.
-    if state.root != Some(panel.root.entity()) {
+    // View entities are stable; exported children identify each built template.
+    if state.root != Some(panel.root.entity()) || state.lists != Some([first, second]) {
         state.root = Some(panel.root.entity());
+        state.lists = Some([first, second]);
         state.jobs.clear();
         for (list, reverse) in [(first, true), (second, false)] {
             commands.entity(list).insert(content(1, reverse));
@@ -188,7 +191,7 @@ mod tests {
             });
         let owner = app
             .world_mut()
-            .spawn(FairyGuiRoot::new(asset, ui::Main::ITEM_NAME))
+            .spawn(GuiView::new(asset, ui::Main::ITEM_NAME))
             .id();
         {
             let mut controller = app.world_mut().resource_mut::<demos::DemoController>();
@@ -219,21 +222,16 @@ mod tests {
 
         // Keep the owner but replace its native tree. The outstanding job now
         // points to a disposed list and must never edit the replacement tree.
-        app.world_mut()
-            .get_mut::<FairyGuiRoot>(owner)
-            .unwrap()
-            .item_name = Header::ITEM_NAME.into();
+        app.world_mut().get_mut::<GuiView>(owner).unwrap().item_name = Header::ITEM_NAME.into();
         app.update();
-        app.world_mut()
-            .get_mut::<FairyGuiRoot>(owner)
-            .unwrap()
-            .item_name = ui::Main::ITEM_NAME.into();
+        app.world_mut().get_mut::<GuiView>(owner).unwrap().item_name = ui::Main::ITEM_NAME.into();
         for _ in 0..3 {
             app.update();
         }
         let gui = query.get(app.world()).unwrap();
         let second = ui::Main::bind(&gui, owner).unwrap();
-        assert_ne!(first.root.entity(), second.root.entity());
+        assert_eq!(first.root.entity(), second.root.entity());
+        assert_ne!(first.list1.entity(), second.list1.entity());
         assert!(app.world().get_entity(old_list).is_err());
         assert_eq!(gui.list(second.list1.entity()).unwrap().item_count(), 1);
         assert_eq!(gui.list(second.list2.entity()).unwrap().item_count(), 1);

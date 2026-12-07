@@ -514,7 +514,7 @@ fn direct_focus_rejects_destroyed_or_unready_views_without_leaving_a_request() {
         .reserve_handle();
     let owner = app
         .world_mut()
-        .spawn(crate::FairyGuiRoot::new(pending, "Input"))
+        .spawn(crate::GuiView::new(pending, "Input"))
         .id();
     with_input(&mut app, |input| {
         assert!(!input.focus(owner));
@@ -1733,7 +1733,7 @@ fn selection_consumes_text_on_ready_root_and_window_owners_even_when_called_on_t
         });
     let root = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "Button1"))
+        .spawn(GuiView::new(asset.clone(), "Button1"))
         .id();
     let mut source = FairyGuiWindow::new(asset, "Button1");
     source.center_on_create = false;
@@ -1745,7 +1745,7 @@ fn selection_consumes_text_on_ready_root_and_window_owners_even_when_called_on_t
             .into_iter()
             .map(|entity| {
                 let parent = runtime
-                    .ecs_root_object(entity)
+                    .view_object(entity)
                     .or_else(|| runtime.ecs_window_object(entity))
                     .unwrap();
                 let store = runtime.store_mut();
@@ -1769,7 +1769,7 @@ fn selection_consumes_text_on_ready_root_and_window_owners_even_when_called_on_t
             .entity_of(input)
             .unwrap();
         sync_property::<GuiText>(app.world_mut());
-        assert!(app.world().get::<GuiText>(entity).is_none());
+        assert_eq!(app.world().get::<GuiText>(entity).is_some(), index == 0);
         app.world_mut()
             .entity_mut(entity)
             .insert(GuiText::new("A中😀Z"));

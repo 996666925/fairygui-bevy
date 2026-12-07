@@ -79,7 +79,7 @@ fn drive(
             state.owner = Some(
                 commands
                     .spawn(
-                        FairyGuiRoot::new(assets.load("ui/Basics.fui"), "Demo_Text")
+                        GuiView::new(assets.load("ui/Basics.fui"), "Demo_Text")
                             .with_position(Vec2::new(70., 80.)),
                     )
                     .id(),

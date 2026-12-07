@@ -18,7 +18,7 @@ pub(super) fn install(app: &mut App) {
 }
 
 fn initialize(
-    roots: Query<(Entity, &GuiRootView), Added<GuiRootView>>,
+    roots: Query<(Entity, &GuiReady), Added<GuiReady>>,
     gui: GuiQuery,
     mut state: ResMut<State>,
 ) {
@@ -40,9 +40,9 @@ fn drive(
     mut state: ResMut<State>,
     demo: Res<Demo>,
     gui: GuiQuery,
-    progress: Query<&GuiRootBuildProgress>,
-    mounts: Query<&GuiRootMountState>,
-    mut roots: Query<&mut FairyGuiRoot>,
+    progress: Query<&GuiBuildProgress>,
+    mounts: Query<&GuiMountState>,
+    mut roots: Query<&mut GuiView>,
     mut commands: Commands,
     mut exit: MessageWriter<AppExit>,
 ) {
@@ -58,7 +58,7 @@ fn drive(
         state.owner = Some(
             commands
                 .spawn(
-                    FairyGuiRoot::new(demo.menu_asset.as_ref().unwrap().clone(), "Main")
+                    GuiView::new(demo.menu_asset.as_ref().unwrap().clone(), "Main")
                         .with_build_budget(1)
                         .with_position(Vec2::new(64., 48.)),
                 )
@@ -74,7 +74,7 @@ fn drive(
         state.progress = progress.constructed;
         if progress.constructed < progress.total {
             assert!(gui.view(owner).is_none());
-            assert_eq!(mounts.get(owner).unwrap(), &GuiRootMountState::Building);
+            assert_eq!(mounts.get(owner).unwrap(), &GuiMountState::Building);
             if progress.constructed == 3 {
                 roots.get_mut(owner).unwrap().position = Some(Vec2::new(32., 24.));
                 commands

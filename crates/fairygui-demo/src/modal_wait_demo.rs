@@ -23,7 +23,7 @@ pub(crate) struct GlobalDemo {
 
 pub fn bind(
     mut commands: Commands,
-    pages: Query<(Entity, &FairyGuiRoot), Without<PageBound>>,
+    pages: Query<(Entity, &GuiView), Without<PageBound>>,
     windows: Query<Entity, (With<DemoWindow>, Without<WindowBound>)>,
     gui: GuiQuery,
     mut global: ResMut<GlobalDemo>,

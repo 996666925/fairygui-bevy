@@ -33,9 +33,9 @@ impl GuiTooltipSettings {
 pub struct GuiTooltip<'w, 's> {
     runtime: NonSendMut<'w, GuiRuntime>,
     objects: Query<'w, 's, &'static GObjectRef>,
-    roots: Query<'w, 's, &'static FairyGuiRoot>,
+    roots: Query<'w, 's, &'static GuiView>,
     windows: Query<'w, 's, &'static windows::FairyGuiWindow>,
-    removed_roots: RemovedComponents<'w, 's, FairyGuiRoot>,
+    removed_roots: RemovedComponents<'w, 's, GuiView>,
     removed_windows: RemovedComponents<'w, 's, windows::FairyGuiWindow>,
 }
 impl std::fmt::Debug for GuiTooltip<'_, '_> {
@@ -72,7 +72,7 @@ impl GuiTooltip<'_, '_> {
         }
         let source = owner_template(view, &self.roots, &self.windows);
         let (recent_removal, removals_before) = match source.as_ref() {
-            Some(GuiOwnerTemplate::Root(_)) => {
+            Some(GuiOwnerTemplate::View(_)) => {
                 crate::ecs::removal_status(&self.removed_roots, view)
             }
             Some(GuiOwnerTemplate::Window(_)) => {
@@ -139,14 +139,14 @@ impl GuiTooltip<'_, '_> {
 
 fn owner_template(
     entity: Entity,
-    roots: &Query<&FairyGuiRoot>,
+    roots: &Query<&GuiView>,
     windows: &Query<&windows::FairyGuiWindow>,
 ) -> Option<GuiOwnerTemplate> {
     roots
         .get(entity)
         .ok()
         .cloned()
-        .map(GuiOwnerTemplate::Root)
+        .map(GuiOwnerTemplate::View)
         .or_else(|| {
             windows
                 .get(entity)
@@ -360,9 +360,9 @@ pub(crate) fn sync_tooltips(
     state: Res<GuiInputState>,
     time: Res<Time>,
     objects: Query<&GObjectRef>,
-    sources: Query<&FairyGuiRoot>,
+    sources: Query<&GuiView>,
     window_sources: Query<&windows::FairyGuiWindow>,
-    mut removed_roots: RemovedComponents<FairyGuiRoot>,
+    mut removed_roots: RemovedComponents<GuiView>,
     mut removed_windows: RemovedComponents<windows::FairyGuiWindow>,
     mut runtime: NonSendMut<GuiRuntime>,
 ) {
@@ -382,7 +382,7 @@ pub(crate) fn sync_tooltips(
     }) = runtime.tooltip.request.as_ref()
     {
         let removed = match expected {
-            GuiOwnerTemplate::Root(_) => &removed_roots,
+            GuiOwnerTemplate::View(_) => &removed_roots,
             GuiOwnerTemplate::Window(_) => &removed_windows,
         };
         if removed

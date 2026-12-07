@@ -52,7 +52,7 @@ impl FairyGuiWindow {
         }
     }
     /// Create a native window without loading a package. Add children with
-    /// FairyGuiRoot::with_parent or install a ready pane with GuiMut.
+    /// GuiView::with_parent or install a ready pane with GuiMut.
     pub fn empty() -> Self {
         Self {
             asset: None,
@@ -342,6 +342,9 @@ pub(crate) fn viewport(
     windows: &Query<(Entity, &Window, Has<PrimaryWindow>)>,
     settings: &GuiInputSettings,
 ) {
+    if runtime.stage_entity.is_some() {
+        return;
+    }
     if let Some((_, window, _)) = windows
         .iter()
         .find(|(entity, _, primary)| settings.window.map_or(*primary, |chosen| chosen == *entity))
@@ -379,7 +382,7 @@ pub(crate) fn sync_ecs_windows(
         if existing.contains(entity) {
             commands
                 .entity(entity)
-                .remove::<(GuiWindowState, GuiRootView)>();
+                .remove::<(GuiWindowState, GuiReady)>();
         }
     }
     for (entity, source) in &sources {
@@ -422,7 +425,7 @@ pub(crate) fn sync_ecs_windows(
             binding.wait_error = None;
             commands
                 .entity(entity)
-                .remove::<(GuiWindowState, GuiRootView)>();
+                .remove::<(GuiWindowState, GuiReady)>();
         }
         if binding
             .object
@@ -435,7 +438,7 @@ pub(crate) fn sync_ecs_windows(
             binding.failed = true;
             commands
                 .entity(entity)
-                .remove::<(GuiWindowState, GuiRootView)>();
+                .remove::<(GuiWindowState, GuiReady)>();
         }
         if let Some(object) = binding.object {
             if let Some(index) = runtime.window_index(object) {
@@ -531,7 +534,7 @@ pub(crate) fn sync_window_state(
         Entity,
         &mut FairyGuiWindow,
         Option<&GuiWindowState>,
-        Option<&GuiRootView>,
+        Option<&GuiReady>,
     )>,
     states: Query<&GuiWindowState, Without<FairyGuiWindow>>,
 ) {
@@ -575,7 +578,7 @@ pub(crate) fn sync_window_state(
             commands.entity(view).insert(state.clone());
         }
         if root_view.map(|root| root.0) != Some(view) {
-            commands.entity(entity).insert(GuiRootView(view));
+            commands.entity(entity).insert(GuiReady(view));
         }
         let binding = runtime.ecs_windows.get_mut(&entity).unwrap();
         // Do not overwrite a new application visibility request before reconciliation.

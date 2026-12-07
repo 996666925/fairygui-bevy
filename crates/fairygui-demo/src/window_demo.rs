@@ -10,7 +10,7 @@ struct ShowWindow(Entity);
 
 pub fn bind(
     mut commands: Commands,
-    pages: Query<(Entity, &FairyGuiRoot), Without<Bound>>,
+    pages: Query<(Entity, &GuiView), Without<Bound>>,
     gui: GuiQuery,
 ) {
     for (page, source) in &pages {
@@ -80,7 +80,7 @@ mod tests {
             });
         let page = app
             .world_mut()
-            .spawn(FairyGuiRoot::new(asset, "Demo_Window"))
+            .spawn(GuiView::new(asset, "Demo_Window"))
             .id();
         app.update();
         app.update();

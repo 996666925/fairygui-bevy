@@ -1284,7 +1284,7 @@ fn drive(
                     0 => {
                         runtime.store_mut().set_sorting_order(root, 9);
                         let handle = runtime.asset_handle_for(root).unwrap();
-                        let mut source = FairyGuiRoot::new(handle, "Component12");
+                        let mut source = GuiView::new(handle, "Component12");
                         source.active = false;
                         let popup = commands.spawn(source).id();
                         commands
@@ -1303,7 +1303,7 @@ fn drive(
                         smoke.popup_stage += 1;
                     }
                     2 | 6 if smoke.frames - smoke.button_since >= 8 => {
-                        let popup = runtime.ecs_root_object(smoke.popup_owner.unwrap()).unwrap();
+                        let popup = runtime.view_object(smoke.popup_owner.unwrap()).unwrap();
                         assert_eq!(
                             runtime.popup_stack(),
                             &[popup],

@@ -122,10 +122,10 @@ fn image_fill_edits_keep_the_instantiated_package_texture_slice_and_grid() {
     for name in ["stretch", "sliced", "tiled"] {
         let owner = app
             .world_mut()
-            .spawn(FairyGuiRoot::new(source.clone(), name))
+            .spawn(GuiView::new(source.clone(), name))
             .id();
         app.update();
-        let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+        let view = app.world().get::<GuiReady>(owner).unwrap().0;
         let index = source_package.item_index_by_name(name).unwrap();
         let sprite = source_package.sprite_for(index).unwrap();
         let item = source_package.item(index).unwrap();

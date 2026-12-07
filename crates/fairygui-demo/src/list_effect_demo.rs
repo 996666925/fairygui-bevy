@@ -25,7 +25,7 @@ pub(crate) fn content() -> GuiListContent {
 
 pub fn bind(
     mut commands: Commands,
-    pages: Query<(Entity, &FairyGuiRoot), Without<Bound>>,
+    pages: Query<(Entity, &GuiView), Without<Bound>>,
     gui: GuiQuery,
 ) {
     for (page, source) in &pages {

@@ -39,7 +39,7 @@ fn drive(
     gui: GuiQuery,
     clicks: Res<Clicks>,
     guides: Query<&crate::guide_demo::Guide>,
-    roots: Query<&FairyGuiRoot>,
+    roots: Query<&GuiView>,
     existing: Query<()>,
     nodes: Query<(&ComputedNode, &UiGlobalTransform)>,
     assets: Res<AssetServer>,
@@ -73,7 +73,7 @@ fn drive(
             gui_edit.edit(menu, |object: &mut GuiObjectMut| object.set_visible(false));
             state.page = Some(
                 commands
-                    .spawn(FairyGuiRoot::new(assets.load("ui/Guide.fui"), "Main"))
+                    .spawn(GuiView::new(assets.load("ui/Guide.fui"), "Main"))
                     .id(),
             );
             next = true;

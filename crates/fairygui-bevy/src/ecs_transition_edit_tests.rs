@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
-    FairyGuiPlugin, FairyGuiRoot, FuiAsset, GuiMut, GuiQuery, GuiRootView, GuiTransform,
-    GuiTransitionCallback, GuiTransitionComplete, GuiTransitionHook, GuiTransitions,
+    FairyGuiPlugin, FuiAsset, GuiMut, GuiQuery, GuiReady, GuiTransform, GuiTransitionCallback,
+    GuiTransitionComplete, GuiTransitionHook, GuiTransitions, GuiView,
 };
 use bevy::ecs::system::SystemState;
 use fairygui_core::FuiPackage;
@@ -30,12 +30,9 @@ fn fixture() -> (App, Entity, Entity, Entity) {
             package,
             res_key: "ui/Transition".into(),
         });
-    let owner = app
-        .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "PowerUp"))
-        .id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, "PowerUp")).id();
     app.update();
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     let mut query = SystemState::<GuiQuery>::new(app.world_mut());
     let value = query
         .get(app.world())
@@ -127,10 +124,10 @@ fn entity_transition_retargeting_live_tween_uses_child_owner_and_none_restores_s
     let (mut app, owner, _, value) = fixture();
     let external = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(crate::ObjectType::Component).with_parent(owner))
+        .spawn(GuiView::from_type(crate::ObjectType::Component).with_parent(owner))
         .id();
     app.update();
-    let external_view = app.world().get::<GuiRootView>(external).unwrap().0;
+    let external_view = app.world().get::<GuiReady>(external).unwrap().0;
     edit(&mut app, owner, |transition| {
         transition.set_duration("play_num_now", 2.).unwrap();
         transition
@@ -162,7 +159,7 @@ fn entity_transition_retargeting_live_tween_uses_child_owner_and_none_restores_s
     });
     app.update();
     assert_eq!(xy(&app, external_view), held);
-    let window_view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let window_view = app.world().get::<GuiReady>(owner).unwrap().0;
     assert_ne!(xy(&app, window_view), Vec2::ZERO);
 }
 
@@ -171,12 +168,12 @@ fn entity_transition_editor_rejects_unready_owners_and_invalid_targets_atomicall
     let (mut app, owner, view, value) = fixture();
     let empty = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(crate::ObjectType::Component))
+        .spawn(GuiView::from_type(crate::ObjectType::Component))
         .id();
     let unavailable = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let pending = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(unavailable, "Main"))
+        .spawn(GuiView::new(unavailable, "Main"))
         .id();
     let missing = app.world_mut().spawn_empty().id();
     app.world_mut().despawn(missing);
@@ -213,14 +210,11 @@ fn entity_transition_editor_rejects_unready_owners_and_invalid_targets_atomicall
         ));
     }
     service.apply(app.world_mut());
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
-        .unwrap()
-        .item_name = "GoodHit".into();
+    app.world_mut().get_mut::<GuiView>(owner).unwrap().item_name = "GoodHit".into();
     {
         let mut gui = service.get_mut(app.world_mut()).unwrap();
         assert!(gui.transition_mut(owner, "t0").is_none());
-        assert!(gui.transition_mut(view, "t0").is_some());
+        assert!(gui.transition_mut(view, "t0").is_none());
     }
 }
 

@@ -5,8 +5,8 @@
 
 use bevy::prelude::*;
 use fairygui_bevy::{
-    FairyGuiRoot, GuiListSelection, GuiMenuAction, GuiMut, GuiObjectMut, GuiPopup, GuiPopupMenu,
-    GuiQuery, GuiRootInstance,
+    GuiListSelection, GuiMenuAction, GuiMut, GuiObjectMut, GuiPopup, GuiPopupMenu, GuiQuery,
+    GuiView, GuiViewState,
 };
 use fairygui_core::object::GObjectId;
 
@@ -71,12 +71,12 @@ pub fn dispose_dynamic_roots(commands: &mut Commands, controller: &mut DemoContr
     controller.transition_sample = None;
 }
 
-/// Resolve roots created by FairyGuiRoot and issue their one-time setup through
+/// Resolve roots created by GuiView and issue their one-time setup through
 /// direct entity edits. This keeps temporary pages in ECS ownership too.
 pub fn initialize_demo_roots(
     mut commands: Commands,
     mut objects: GuiMut,
-    roots: Query<(Entity, &GuiRootInstance, &DemoRootKind), Without<DemoRootInitialized>>,
+    roots: Query<(Entity, &GuiViewState, &DemoRootKind), Without<DemoRootInitialized>>,
     gui: GuiQuery,
     mut controller: ResMut<DemoController>,
 ) {
@@ -229,7 +229,7 @@ pub fn navigate_transition(
     ];
     let owner = commands
         .spawn((
-            FairyGuiRoot::new(handle, samples[index as usize]),
+            GuiView::new(handle, samples[index as usize]),
             DemoRootKind::TransitionSample {
                 index: index as usize,
             },
@@ -271,7 +271,7 @@ pub fn navigate_basics(
     if let Some(page) = page {
         let owner = commands
             .spawn((
-                FairyGuiRoot::new(handle, format!("Demo_{page}")),
+                GuiView::new(handle, format!("Demo_{page}")),
                 DemoRootKind::BasicsPage,
             ))
             .id();

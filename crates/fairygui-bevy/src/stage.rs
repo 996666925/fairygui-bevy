@@ -15,9 +15,9 @@ impl GuiRuntime {
                 .and_then(|id| self.entities.get(&id).copied());
             images_to_preserve.push((entity, parent));
             if let Some(parent) = parent {
-                commands.entity(entity).insert(ChildOf(parent));
+                commands.entity(entity).try_insert(ChildOf(parent));
             } else {
-                commands.entity(entity).remove::<ChildOf>();
+                commands.entity(entity).try_remove::<ChildOf>();
             }
         }
         // Read the relationship target when commands apply, so parts spawned
@@ -121,7 +121,7 @@ pub(crate) fn sync_stage_hierarchy(
     for (object, entity) in removed {
         runtime.entities.remove(&object);
         runtime.pending_spawn.retain(|id| *id != object);
-        commands.entity(entity).despawn();
+        runtime.remove_view_entity(&mut commands, object, entity);
     }
 }
 

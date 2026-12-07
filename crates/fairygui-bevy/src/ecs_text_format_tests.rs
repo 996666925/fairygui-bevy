@@ -22,7 +22,7 @@ fn fixture(item: &str, loaded: bool) -> (App, Entity, Handle<FuiAsset>) {
     let asset = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), item))
+        .spawn(GuiView::new(asset.clone(), item))
         .id();
     if loaded {
         load(&mut app, &asset);
@@ -58,7 +58,7 @@ fn child(app: &mut App, owner: Entity, name: &str) -> Entity {
 fn owner_format_waits_for_assets_forwards_to_title_and_is_ready_at_initialize() {
     #[derive(Resource, Default)]
     struct Seen(bool);
-    fn inspect(roots: Query<Entity, Added<GuiRootView>>, gui: GuiQuery, mut seen: ResMut<Seen>) {
+    fn inspect(roots: Query<Entity, Added<GuiReady>>, gui: GuiQuery, mut seen: ResMut<Seen>) {
         for owner in &roots {
             assert_eq!(gui.text_format(owner).unwrap().font_size, 32);
             assert_eq!(
@@ -93,7 +93,7 @@ fn owner_format_waits_for_assets_forwards_to_title_and_is_ready_at_initialize() 
     load(&mut app, &asset);
     app.update();
     assert!(app.world().resource::<Seen>().0);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     let title = child(&mut app, owner, "title");
     let font = app.world().get::<TextFont>(title).unwrap();
     assert_eq!(font.font_size, FontSize::Px(32.));
@@ -141,7 +141,7 @@ fn owner_format_waits_for_assets_forwards_to_title_and_is_ready_at_initialize() 
 #[test]
 fn controller_color_and_font_gears_merge_with_style_edits_using_native_capture_rules() {
     let (mut app, owner, _) = fixture("Demo_Controller", true);
-    let root = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let root = app.world().get::<GuiReady>(owner).unwrap().0;
     let color_text = child(&mut app, owner, "n6");
     let sized_text = child(&mut app, owner, "n17");
     let red = Color::srgb(1., 0., 0.);
@@ -206,7 +206,7 @@ fn controller_color_and_font_gears_merge_with_style_edits_using_native_capture_r
 #[test]
 fn direct_model_changes_and_component_title_edits_merge_without_replaying_stale_fields() {
     let (mut app, owner, _) = fixture("Button1", true);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     let title = child(&mut app, view, "title");
     let initial = app.world().get::<GuiTextFormat>(view).unwrap().clone();
     app.world_mut().entity_mut(owner).insert(initial);

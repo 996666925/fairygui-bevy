@@ -1,6 +1,6 @@
 use super::*;
 use crate::GuiWorldExt as _;
-use crate::{FairyGuiPlugin, GuiQuery, GuiRootView};
+use crate::{FairyGuiPlugin, GuiQuery, GuiReady};
 use bevy::ecs::system::SystemState;
 use fairygui_core::package::FuiPackage;
 
@@ -72,9 +72,9 @@ fn anchored_popup_uses_live_anchor_geometry_directions_and_retained_owner_views(
     load(&mut app, &asset, false);
     let anchor = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "CloseButton"))
+        .spawn(GuiView::new(asset.clone(), "CloseButton"))
         .id();
-    let mut source = FairyGuiRoot::new(asset, "CloseButton");
+    let mut source = GuiView::new(asset, "CloseButton");
     source.active = false;
     let popup = app.world_mut().spawn(source).id();
     app.update();
@@ -84,7 +84,7 @@ fn anchored_popup_uses_live_anchor_geometry_directions_and_retained_owner_views(
     if let Some(mut object) = app.world_mut().gui_mut(popup) {
         object.set_size(Vec2::new(150., 70.))
     }
-    let view = app.world().get::<GuiRootView>(popup).unwrap().0;
+    let view = app.world().get::<GuiReady>(popup).unwrap().0;
     // Native GRoot.showPopup branches: overflow shifts by anchor width minus
     // popup width; Up adds -1; an above-screen popup shifts x by half the anchor.
     for (direction, position, expected) in [
@@ -139,7 +139,7 @@ fn ecs_popup_roots_wait_for_assets_retain_views_and_close_the_stack_above_a_targ
     let (mut app, asset) = fixture();
     let first = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "CloseButton"))
+        .spawn(GuiView::new(asset.clone(), "CloseButton"))
         .id();
     with_popup(&mut app, |popups| {
         assert!(popups.show(first, Vec2::new(21., 32.)));
@@ -150,7 +150,7 @@ fn ecs_popup_roots_wait_for_assets_retain_views_and_close_the_stack_above_a_targ
     assert!(app.world().resource::<GuiPopupState>().stack().is_empty());
     load(&mut app, &asset, false);
     app.update();
-    let first_view = app.world().get::<GuiRootView>(first).unwrap().0;
+    let first_view = app.world().get::<GuiReady>(first).unwrap().0;
     assert_eq!(
         app.world().resource::<GuiPopupState>().stack(),
         &[first_view]
@@ -167,13 +167,13 @@ fn ecs_popup_roots_wait_for_assets_retain_views_and_close_the_stack_above_a_targ
     );
     let second = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "CloseButton"))
+        .spawn(GuiView::new(asset, "CloseButton"))
         .id();
     with_popup(&mut app, |popups| {
         assert!(popups.show(second, Vec2::new(50., 60.)));
     });
     app.update();
-    let second_view = app.world().get::<GuiRootView>(second).unwrap().0;
+    let second_view = app.world().get::<GuiReady>(second).unwrap().0;
     assert_eq!(
         app.world().resource::<GuiPopupState>().stack(),
         &[first_view, second_view]
@@ -220,7 +220,7 @@ fn ecs_popup_pending_requests_cancel_on_hide_replacement_removal_and_disposal() 
         let (mut app, asset) = fixture();
         let owner = app
             .world_mut()
-            .spawn(FairyGuiRoot::new(asset.clone(), "Demo_Popup"))
+            .spawn(GuiView::new(asset.clone(), "Demo_Popup"))
             .id();
         show_menu(&mut app, owner);
         app.update();
@@ -230,26 +230,19 @@ fn ecs_popup_pending_requests_cancel_on_hide_replacement_removal_and_disposal() 
                 assert!(popups.hide(owner));
             }),
             2 => with_popup(&mut app, |popups| popups.dispose_menu()),
-            3 => {
-                app.world_mut()
-                    .get_mut::<FairyGuiRoot>(owner)
-                    .unwrap()
-                    .item_name = "Demo_Text".into()
-            }
+            3 => app.world_mut().get_mut::<GuiView>(owner).unwrap().item_name = "Demo_Text".into(),
             4 => {
-                app.world_mut().entity_mut(owner).remove::<FairyGuiRoot>();
+                app.world_mut().entity_mut(owner).remove::<GuiView>();
                 app.world_mut()
                     .entity_mut(owner)
-                    .insert(FairyGuiRoot::new(asset.clone(), "Demo_Popup"));
+                    .insert(GuiView::new(asset.clone(), "Demo_Popup"));
             }
             5 => {
                 app.world_mut().despawn(owner);
             }
             _ => {
-                app.world_mut()
-                    .get_mut::<FairyGuiRoot>(owner)
-                    .unwrap()
-                    .asset = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
+                app.world_mut().get_mut::<GuiView>(owner).unwrap().asset =
+                    app.world().resource::<Assets<FuiAsset>>().reserve_handle();
             }
         }
         // Cancellation applies while assets are still unavailable.
@@ -269,10 +262,10 @@ fn ecs_popup_menu_resolves_the_source_package_and_reuses_checked_rows_until_disp
     let (mut app, asset) = fixture();
     let unrelated = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     load(&mut app, &unrelated, false);
-    app.world_mut().spawn(FairyGuiRoot::new(unrelated, "Main"));
+    app.world_mut().spawn(GuiView::new(unrelated, "Main"));
     let source = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "Demo_Popup"))
+        .spawn(GuiView::new(asset.clone(), "Demo_Popup"))
         .id();
     show_menu(&mut app, source);
     for _ in 0..4 {
@@ -395,15 +388,15 @@ fn ready_popups_change_the_native_stack_immediately_and_reject_invalid_arguments
     load(&mut app, &asset, false);
     let first = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "CloseButton"))
+        .spawn(GuiView::new(asset.clone(), "CloseButton"))
         .id();
     let second = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "CloseButton"))
+        .spawn(GuiView::new(asset, "CloseButton"))
         .id();
     app.update();
-    let first_view = app.world().get::<GuiRootView>(first).unwrap().0;
-    let second_view = app.world().get::<GuiRootView>(second).unwrap().0;
+    let first_view = app.world().get::<GuiReady>(first).unwrap().0;
+    let second_view = app.world().get::<GuiReady>(second).unwrap().0;
     let first_id = app.world().get::<GObjectRef>(first_view).unwrap().0;
     with_popup(&mut app, |popups| {
         assert!(popups.show(first, Vec2::ZERO));
@@ -454,7 +447,7 @@ fn ready_popups_change_the_native_stack_immediately_and_reject_invalid_arguments
 #[test]
 fn pending_shows_keep_only_latest_intent_and_new_requests_survive_owner_reinsertion() {
     let (mut app, asset) = fixture();
-    let source = FairyGuiRoot::new(asset.clone(), "CloseButton");
+    let source = GuiView::new(asset.clone(), "CloseButton");
     let owner = app.world_mut().spawn(source.clone()).id();
     with_popup(&mut app, |popups| {
         assert!(popups.show(owner, Vec2::splat(10.)));
@@ -465,7 +458,7 @@ fn pending_shows_keep_only_latest_intent_and_new_requests_survive_owner_reinsert
     app.update();
     app.world_mut()
         .entity_mut(owner)
-        .remove::<FairyGuiRoot>()
+        .remove::<GuiView>()
         .insert(source);
     with_popup(&mut app, |popups| {
         assert!(popups.show(owner, Vec2::splat(30.)));
@@ -478,7 +471,7 @@ fn pending_shows_keep_only_latest_intent_and_new_requests_survive_owner_reinsert
         assert!(!popups.is_pending(owner));
         assert!(popups.is_open(owner));
     });
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     assert_eq!(
         app.world()
             .get::<crate::GuiTransform>(view)
@@ -494,23 +487,20 @@ fn a_show_after_template_replacement_waits_for_the_new_native_object() {
     load(&mut app, &asset, false);
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "CloseButton"))
+        .spawn(GuiView::new(asset, "CloseButton"))
         .id();
     app.update();
-    let old_view = app.world().get::<GuiRootView>(owner).unwrap().0;
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
-        .unwrap()
-        .item_name = "Main".into();
+    let old_view = app.world().get::<GuiReady>(owner).unwrap().0;
+    app.world_mut().get_mut::<GuiView>(owner).unwrap().item_name = "Main".into();
     with_popup(&mut app, |popups| {
         assert!(popups.show(owner, Vec2::new(12., 34.)));
         assert!(popups.is_pending(owner));
         assert!(!popups.is_open(old_view));
     });
     app.update();
-    let new_view = app.world().get::<GuiRootView>(owner).unwrap().0;
-    assert_ne!(new_view, old_view);
-    assert!(app.world().get_entity(old_view).is_err());
+    let new_view = app.world().get::<GuiReady>(owner).unwrap().0;
+    assert_eq!(new_view, old_view);
+    assert!(app.world().get_entity(old_view).is_ok());
     assert!(app.world().resource::<GuiPopupState>().is_open(new_view));
     assert_eq!(
         app.world()
@@ -567,7 +557,7 @@ fn post_layout_menu_calls_materialize_and_project_in_the_same_frame() {
     load(&mut app, &asset, true);
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "Demo_Popup"))
+        .spawn(GuiView::new(asset, "Demo_Popup"))
         .id();
     app.insert_resource(Source(owner))
         .add_systems(crate::GuiSchedule::AfterLayout, open);
@@ -590,9 +580,9 @@ fn anchored_popup_inherits_sorting_order_and_retains_higher_order_on_reopen() {
     load(&mut app, &asset, false);
     let anchor = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "CloseButton"))
+        .spawn(GuiView::new(asset.clone(), "CloseButton"))
         .id();
-    let mut source = FairyGuiRoot::new(asset, "CloseButton");
+    let mut source = GuiView::new(asset, "CloseButton");
     source.active = false;
     let popup = app.world_mut().spawn(source).id();
     app.update();
@@ -604,7 +594,7 @@ fn anchored_popup_inherits_sorting_order_and_retains_higher_order_on_reopen() {
         assert!(popups.show_anchored(popup, anchor, GuiPopupDirection::Down));
     });
     app.update();
-    let view = app.world().get::<GuiRootView>(popup).unwrap().0;
+    let view = app.world().get::<GuiReady>(popup).unwrap().0;
     assert_eq!(
         app.world().get::<crate::GuiSortingOrder>(view).unwrap().0,
         7
@@ -639,5 +629,5 @@ fn anchored_popup_inherits_sorting_order_and_retains_higher_order_on_reopen() {
         app.world().get::<crate::GuiSortingOrder>(view).unwrap().0,
         11
     );
-    assert_eq!(app.world().get::<GuiRootView>(popup).unwrap().0, view);
+    assert_eq!(app.world().get::<GuiReady>(popup).unwrap().0, view);
 }

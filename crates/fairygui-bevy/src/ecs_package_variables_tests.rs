@@ -29,12 +29,12 @@ fn fixture(loaded: bool, item: &str) -> (App, Handle<FuiAsset>, Entity) {
     }
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), item))
+        .spawn(GuiView::new(asset.clone(), item))
         .id();
     (app, asset, owner)
 }
 fn view(app: &App, owner: Entity) -> Entity {
-    app.world().get::<GuiRootView>(owner).unwrap().0
+    app.world().get::<GuiReady>(owner).unwrap().0
 }
 fn selected(app: &App, owner: Entity) -> i32 {
     app.world()
@@ -76,7 +76,7 @@ fn late_assets_read_variables_before_initialize_and_publish_initial_gear_geometr
     };
     app.init_resource::<Seen>().add_systems(
         crate::GuiSchedule::Initialize,
-        move |gui: GuiQuery, roots: Query<Entity, Added<GuiRootView>>, mut seen: ResMut<Seen>| {
+        move |gui: GuiQuery, roots: Query<Entity, Added<GuiReady>>, mut seen: ResMut<Seen>| {
             for root in &roots {
                 assert_eq!(gui.controller(root, "c1").unwrap().selected_index, 1);
                 assert_eq!(gui.controller(root, "c1").unwrap().previous_index(), -1);
@@ -117,7 +117,7 @@ fn replacing_and_removing_variables_only_changes_new_controllers() {
         .remove("mode");
     let next = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "Demo_Controller"))
+        .spawn(GuiView::new(asset, "Demo_Controller"))
         .id();
     app.update();
     assert_eq!(selected(&app, owner), 1);
@@ -136,18 +136,18 @@ fn replacing_and_removing_variables_only_changes_new_controllers() {
 fn pending_builds_use_current_variables_instead_of_capturing_the_request_frame() {
     let (mut app, _, owner) = fixture(true, "Demo_Controller");
     app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
+        .get_mut::<GuiView>(owner)
         .unwrap()
         .build_budget = Some(1);
     app.update();
-    assert!(app.world().get::<GuiRootView>(owner).is_none());
+    assert!(app.world().get::<GuiReady>(owner).is_none());
     app.world_mut()
         .resource_mut::<GuiConfig>()
         .package_variables
         .insert("mode".into(), "".into());
     for _ in 0..200 {
         app.update();
-        if app.world().get::<GuiRootView>(owner).is_some() {
+        if app.world().get::<GuiReady>(owner).is_some() {
             break;
         }
     }
@@ -191,10 +191,7 @@ fn nested_and_replaced_roots_use_the_same_global_variables() {
         .resource_mut::<GuiConfig>()
         .package_variables
         .clear();
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
-        .unwrap()
-        .item_name = "Demo_Controller".into();
+    app.world_mut().get_mut::<GuiView>(owner).unwrap().item_name = "Demo_Controller".into();
     app.update();
     assert_eq!(selected(&app, owner), 0);
 }

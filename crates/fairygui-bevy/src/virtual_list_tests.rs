@@ -474,7 +474,7 @@ fn gui_config_is_captured_by_ecs_roots_without_rebuilding_existing_panes() {
         .init_asset::<FuiAsset>()
         .init_resource::<GuiConfig>()
         .insert_non_send(GuiRuntime::default())
-        .add_systems(Update, (sync_ui_config, sync_ecs_roots).chain());
+        .add_systems(Update, (sync_ui_config, sync_ecs_views).chain());
     let asset = app
         .world_mut()
         .resource_mut::<Assets<FuiAsset>>()
@@ -484,7 +484,7 @@ fn gui_config_is_captured_by_ecs_roots_without_rebuilding_existing_panes() {
         });
     let first = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "Main"))
+        .spawn(GuiView::new(asset.clone(), "Main"))
         .id();
     app.world_mut().resource_mut::<GuiConfig>().scroll = fairygui_core::scroll::ScrollDefaults {
         bar_display: fairygui_core::scroll::ScrollBarDisplayType::Auto,
@@ -498,7 +498,7 @@ fn gui_config_is_captured_by_ecs_roots_without_rebuilding_existing_panes() {
     };
 
     app.update();
-    let first_root = app.world().get::<GuiRootInstance>(first).unwrap().object;
+    let first_root = app.world().get::<GuiViewState>(first).unwrap().object;
     let first_list = app
         .world()
         .non_send::<GuiRuntime>()
@@ -518,9 +518,9 @@ fn gui_config_is_captured_by_ecs_roots_without_rebuilding_existing_panes() {
         .resource_mut::<GuiConfig>()
         .scroll
         .scroll_step = 21.0;
-    let second = app.world_mut().spawn(FairyGuiRoot::new(asset, "Main")).id();
+    let second = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
     app.update();
-    let second_root = app.world().get::<GuiRootInstance>(second).unwrap().object;
+    let second_root = app.world().get::<GuiViewState>(second).unwrap().object;
     let runtime = app.world().non_send::<GuiRuntime>();
     let second_list = runtime
         .store()
@@ -548,7 +548,7 @@ fn gui_config_is_captured_by_ecs_roots_without_rebuilding_existing_panes() {
             .scroll_step(),
         14.0
     );
-    assert_eq!(runtime.ecs_root_object(first), Some(first_root));
+    assert_eq!(runtime.view_object(first), Some(first_root));
 }
 
 #[test]
@@ -640,19 +640,19 @@ fn ecs_root_component_waits_for_asset_and_owns_view_lifetime() {
     let asset = Handle::<FuiAsset>::default();
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "Main"))
+        .spawn(GuiView::new(asset.clone(), "Main"))
         .id();
     app.insert_non_send(GuiRuntime::default()).add_systems(
         Update,
-        (sync_ecs_roots, spawn_pending_roots, spawn_pending_objects).chain(),
+        (sync_ecs_views, spawn_pending_roots, spawn_pending_objects).chain(),
     );
 
     app.update();
-    assert!(app.world().get::<GuiRootInstance>(owner).is_none());
+    assert!(app.world().get::<GuiViewState>(owner).is_none());
     assert!(
         app.world()
             .non_send::<GuiRuntime>()
-            .ecs_root_object(owner)
+            .view_object(owner)
             .is_none()
     );
     app.world_mut()
@@ -667,11 +667,11 @@ fn ecs_root_component_waits_for_asset_and_owns_view_lifetime() {
         .unwrap();
 
     app.update();
-    let instance = *app.world().get::<GuiRootInstance>(owner).unwrap();
+    let instance = *app.world().get::<GuiViewState>(owner).unwrap();
     let view = {
         let gui = app.world().non_send::<GuiRuntime>();
-        assert_eq!(gui.ecs_root_handle(owner), Some(instance.handle));
-        assert_eq!(gui.ecs_root_object(owner), Some(instance.object));
+        assert_eq!(gui.view_handle(owner), Some(instance.handle));
+        assert_eq!(gui.view_object(owner), Some(instance.object));
         assert!(gui.store().is_on_stage(instance.object));
         gui.entity_of(instance.object).unwrap()
     };
@@ -680,10 +680,7 @@ fn ecs_root_component_waits_for_asset_and_owns_view_lifetime() {
     app.update();
     assert_eq!(app.world().non_send::<GuiRuntime>().root_count(), 1);
 
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
-        .unwrap()
-        .active = false;
+    app.world_mut().get_mut::<GuiView>(owner).unwrap().active = false;
     app.update();
     {
         let gui = app.world().non_send::<GuiRuntime>();
@@ -691,10 +688,7 @@ fn ecs_root_component_waits_for_asset_and_owns_view_lifetime() {
         assert_eq!(gui.entity_of(instance.object), Some(view));
     }
 
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
-        .unwrap()
-        .active = true;
+    app.world_mut().get_mut::<GuiView>(owner).unwrap().active = true;
     app.update();
     assert!(
         app.world()
@@ -703,16 +697,16 @@ fn ecs_root_component_waits_for_asset_and_owns_view_lifetime() {
             .is_on_stage(instance.object)
     );
 
-    app.world_mut().entity_mut(owner).remove::<FairyGuiRoot>();
+    app.world_mut().entity_mut(owner).remove::<GuiView>();
     app.update();
     let gui = app.world().non_send::<GuiRuntime>();
     assert!(gui.store().object(instance.object).is_none());
     assert!(gui.entity_of(instance.object).is_none());
-    assert!(app.world().get::<GuiRootInstance>(owner).is_none());
+    assert!(app.world().get::<GuiViewState>(owner).is_none());
 
-    let owner = app.world_mut().spawn(FairyGuiRoot::new(asset, "Main")).id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
     app.update();
-    let instance = *app.world().get::<GuiRootInstance>(owner).unwrap();
+    let instance = *app.world().get::<GuiViewState>(owner).unwrap();
     app.world_mut().despawn(owner);
     app.update();
     let gui = app.world().non_send::<GuiRuntime>();
@@ -744,11 +738,11 @@ fn ecs_object_commands_mutate_the_model_by_entity() {
             },
         )
         .unwrap();
-    let owner = app.world_mut().spawn(FairyGuiRoot::new(asset, "Main")).id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
     app.insert_non_send(GuiRuntime::default()).add_systems(
         Update,
         (
-            sync_ecs_roots,
+            sync_ecs_views,
             crate::properties::sync,
             spawn_pending_roots,
             spawn_pending_objects,
@@ -756,7 +750,7 @@ fn ecs_object_commands_mutate_the_model_by_entity() {
             .chain(),
     );
     app.update();
-    let instance = *app.world().get::<GuiRootInstance>(owner).unwrap();
+    let instance = *app.world().get::<GuiViewState>(owner).unwrap();
     let text = app
         .world_mut()
         .non_send_mut::<GuiRuntime>()

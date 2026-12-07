@@ -110,11 +110,11 @@ fn hover(app: &mut App, target: Option<Entity>) {
 fn control(app: &mut App, handle: Handle<FuiAsset>) -> (Entity, Entity) {
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(handle, "Demo_Button"))
+        .spawn(GuiView::new(handle, "Demo_Button"))
         .id();
     app.update();
     let runtime = app.world().non_send::<GuiRuntime>();
-    let root = app.world().get::<GuiRootInstance>(owner).unwrap().object;
+    let root = app.world().get::<GuiViewState>(owner).unwrap().object;
     let button = runtime.store().child_by_name(root, "n3").unwrap();
     (owner, runtime.entity_of(button).unwrap())
 }
@@ -394,14 +394,14 @@ fn custom_root_request_waits_for_assets_and_cancels_on_replacement() {
     let (mut app, asset, _) = fixture(false);
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "Component3"))
+        .spawn(GuiView::new(asset.clone(), "Component3"))
         .id();
     show_view(&mut app, owner, None);
     frames(&mut app, 4);
     assert!(app.world().resource::<GuiTooltipState>().is_requested());
     load(&mut app, &asset);
     app.update();
-    let pane = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let pane = app.world().get::<GuiReady>(owner).unwrap().0;
     assert_eq!(view(&app), pane);
     assert!(app.world().resource::<GuiTooltipState>().is_showing());
     hide(&mut app);
@@ -422,15 +422,12 @@ fn custom_root_request_waits_for_assets_and_cancels_on_replacement() {
     let pending = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(pending.clone(), "Component3"))
+        .spawn(GuiView::new(pending.clone(), "Component3"))
         .id();
     show_view(&mut app, owner, None);
     app.update();
     assert!(app.world().resource::<GuiTooltipState>().is_requested());
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
-        .unwrap()
-        .item_name = "WindowFrame".into();
+    app.world_mut().get_mut::<GuiView>(owner).unwrap().item_name = "WindowFrame".into();
     app.update();
     assert!(!app.world().resource::<GuiTooltipState>().is_requested());
     load(&mut app, &pending);
@@ -444,7 +441,7 @@ fn ancestor_tooltip_keeps_delay_across_children_and_cancels_on_blur_and_disposal
     let (owner, button) = control(&mut app, asset);
     let second = {
         let runtime = app.world().non_send::<GuiRuntime>();
-        let root = app.world().get::<GuiRootInstance>(owner).unwrap().object;
+        let root = app.world().get::<GuiViewState>(owner).unwrap().object;
         runtime
             .entity_of(runtime.store().child_by_name(root, "n6").unwrap())
             .unwrap()
@@ -457,7 +454,7 @@ fn ancestor_tooltip_keeps_delay_across_children_and_cancels_on_blur_and_disposal
     assert!(app.world().resource::<GuiTooltipState>().is_showing());
     assert_eq!(
         app.world().resource::<GuiTooltipState>().source(),
-        app.world().get::<GuiRootView>(owner).map(|view| view.0)
+        app.world().get::<GuiReady>(owner).map(|view| view.0)
     );
     app.world_mut().get_mut::<Window>(window).unwrap().focused = false;
     app.update();
@@ -589,7 +586,7 @@ fn direct_view_requests_reject_removed_and_despawned_owners_before_sync() {
     let (mut app, asset, _) = fixture(true);
     let root = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "Component3"))
+        .spawn(GuiView::new(asset.clone(), "Component3"))
         .id();
     let window = app
         .world_mut()
@@ -599,7 +596,7 @@ fn direct_view_requests_reject_removed_and_despawned_owners_before_sync() {
     assert!(
         app.world()
             .non_send::<GuiRuntime>()
-            .ecs_root_object(root)
+            .view_object(root)
             .is_some()
     );
     assert!(
@@ -611,7 +608,7 @@ fn direct_view_requests_reject_removed_and_despawned_owners_before_sync() {
     show(&mut app, None);
     app.update();
     let pane = view(&app);
-    app.world_mut().entity_mut(root).remove::<FairyGuiRoot>();
+    app.world_mut().entity_mut(root).remove::<GuiView>();
     app.world_mut()
         .entity_mut(window)
         .remove::<windows::FairyGuiWindow>();
@@ -642,7 +639,7 @@ fn pending_custom_tooltip_is_canceled_when_its_owner_component_is_reinserted() {
                 .id()
         } else {
             app.world_mut()
-                .spawn(FairyGuiRoot::new(asset.clone(), "Component3"))
+                .spawn(GuiView::new(asset.clone(), "Component3"))
                 .id()
         };
         show_view(&mut app, owner, None);
@@ -658,10 +655,10 @@ fn pending_custom_tooltip_is_canceled_when_its_owner_component_is_reinserted() {
                 .remove::<windows::FairyGuiWindow>()
                 .insert(source);
         } else {
-            let source = app.world().get::<FairyGuiRoot>(owner).unwrap().clone();
+            let source = app.world().get::<GuiView>(owner).unwrap().clone();
             app.world_mut()
                 .entity_mut(owner)
-                .remove::<FairyGuiRoot>()
+                .remove::<GuiView>()
                 .insert(source);
         }
         load(&mut app, &asset);
@@ -680,7 +677,7 @@ fn post_layout_custom_tooltip_waits_for_the_owners_current_template() {
     struct Target(Entity);
     fn replace(
         target: Res<Target>,
-        mut edit: ParamSet<(Query<&mut FairyGuiRoot>, GuiTooltip)>,
+        mut edit: ParamSet<(Query<&mut GuiView>, GuiTooltip)>,
         mut once: Local<bool>,
     ) {
         if !*once {
@@ -692,18 +689,18 @@ fn post_layout_custom_tooltip_waits_for_the_owners_current_template() {
     let (mut app, asset, _) = fixture(true);
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "Component3"))
+        .spawn(GuiView::new(asset, "Component3"))
         .id();
     app.update();
-    let old = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let old = app.world().get::<GuiReady>(owner).unwrap().0;
     app.insert_resource(Target(owner))
         .add_systems(crate::GuiSchedule::AfterLayout, replace);
     app.update();
     assert!(!app.world().resource::<GuiTooltipState>().is_showing());
     assert!(app.world().resource::<GuiTooltipState>().is_requested());
     app.update();
-    let new = app.world().get::<GuiRootView>(owner).unwrap().0;
-    assert_ne!(old, new);
+    let new = app.world().get::<GuiReady>(owner).unwrap().0;
+    assert_eq!(old, new);
     assert_eq!(view(&app), new);
     assert!(app.world().resource::<GuiTooltipState>().is_showing());
     assert_eq!(at(&app), Vec2::new(80., 90.));
@@ -730,11 +727,8 @@ fn post_layout_custom_tooltip_after_reinsertion_uses_only_the_new_instance() {
                 .remove::<windows::FairyGuiWindow>()
                 .insert(source);
         } else {
-            let source = world.get::<FairyGuiRoot>(owner).unwrap().clone();
-            world
-                .entity_mut(owner)
-                .remove::<FairyGuiRoot>()
-                .insert(source);
+            let source = world.get::<GuiView>(owner).unwrap().clone();
+            world.entity_mut(owner).remove::<GuiView>().insert(source);
         }
         let mut state = SystemState::<GuiTooltip>::new(world);
         assert!(
@@ -753,11 +747,11 @@ fn post_layout_custom_tooltip_after_reinsertion_uses_only_the_new_instance() {
                 .id()
         } else {
             app.world_mut()
-                .spawn(FairyGuiRoot::new(asset, "Component3"))
+                .spawn(GuiView::new(asset, "Component3"))
                 .id()
         };
         app.update();
-        let old = app.world().get::<GuiRootView>(owner).unwrap().0;
+        let old = app.world().get::<GuiReady>(owner).unwrap().0;
         app.insert_resource(Replace {
             owner,
             window,
@@ -771,9 +765,9 @@ fn post_layout_custom_tooltip_after_reinsertion_uses_only_the_new_instance() {
             "window={window}"
         );
         app.update();
-        let new = app.world().get::<GuiRootView>(owner).unwrap().0;
-        assert_ne!(new, old);
-        assert!(app.world().get_entity(old).is_err());
+        let new = app.world().get::<GuiReady>(owner).unwrap().0;
+        assert_eq!(new == old, !window);
+        assert_eq!(app.world().get_entity(old).is_err(), window);
         assert_eq!(view(&app), new);
         assert!(app.world().resource::<GuiTooltipState>().is_showing());
         assert_eq!(at(&app), Vec2::new(36., 48.));

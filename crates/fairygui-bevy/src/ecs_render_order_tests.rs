@@ -13,7 +13,7 @@ fn fixture(item: &str, loaded: bool) -> (App, Entity, Handle<FuiAsset>) {
     let asset = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), item))
+        .spawn(GuiView::new(asset.clone(), item))
         .id();
     if loaded {
         load(&mut app, &asset);
@@ -46,7 +46,7 @@ fn paint(app: &App, children: &[Entity]) -> Vec<Entity> {
 #[test]
 fn paint_modes_change_z_indices_without_changing_logical_children_or_selection() {
     let (mut app, owner, _) = fixture("Demo_Button", true);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     let children = app
         .world()
         .get::<GuiObjectInfo>(view)
@@ -102,7 +102,7 @@ fn render_properties_wait_for_assets_and_apply_to_the_first_view() {
     #[derive(Resource, Default)]
     struct Seen(bool);
     fn inspect(
-        roots: Query<&GuiRootView, Added<GuiRootView>>,
+        roots: Query<&GuiReady, Added<GuiReady>>,
         gui: GuiQuery,
         z: Query<&ZIndex>,
         mut seen: ResMut<Seen>,
@@ -131,7 +131,7 @@ fn render_properties_wait_for_assets_and_apply_to_the_first_view() {
     load(&mut app, &asset);
     app.update();
     assert!(app.world().resource::<Seen>().0);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     let tick = app
         .world()
         .entity(view)
@@ -156,7 +156,7 @@ fn render_properties_wait_for_assets_and_apply_to_the_first_view() {
 #[test]
 fn untouched_mode_and_apex_fields_follow_native_edits_instead_of_replaying_stale_values() {
     let (mut app, owner, _) = fixture("Demo_Button", true);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     app.world_mut()
         .gui_mut(view)
         .unwrap()

@@ -46,9 +46,8 @@ fn main() {
 
 fn setup(mut commands: Commands, server: Res<AssetServer>) {
     commands.spawn(Camera2d);
-    commands.spawn(
-        FairyGuiRoot::new(server.load("fairygui://ui/MainMenu.fui"), "Main").with_window_size(),
-    );
+    commands
+        .spawn(GuiView::new(server.load("fairygui://ui/MainMenu.fui"), "Main").with_window_size());
 }
 
 fn smoke(
@@ -56,7 +55,7 @@ fn smoke(
     server: Res<AssetServer>,
     packages: Res<Assets<FuiAsset>>,
     images: Res<Assets<Image>>,
-    owners: Query<(Entity, &FairyGuiRoot)>,
+    owners: Query<(Entity, &GuiView)>,
     views: Query<&ImageNode>,
     gui: GuiQuery,
     mut ready_frames: Local<u32>,

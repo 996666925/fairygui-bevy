@@ -40,7 +40,7 @@ pub(super) fn fixture(item: &str, delayed: bool) -> (App, Entity, Handle<FuiAsse
     let handle = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(handle.clone(), name))
+        .spawn(GuiView::new(handle.clone(), name))
         .id();
     if !delayed {
         let package = crate::core::FuiPackage::parse(
@@ -79,7 +79,7 @@ pub(super) fn send(app: &mut App, entity: Entity, action: impl FnOnce(&mut crate
     );
 }
 pub(super) fn view(app: &App, owner: Entity) -> Entity {
-    app.world().get::<GuiRootView>(owner).unwrap().0
+    app.world().get::<GuiReady>(owner).unwrap().0
 }
 pub(super) fn state(app: &mut App, entity: Entity) -> GuiAnimationState {
     let mut queries = SystemState::<GuiQuery>::new(app.world_mut());
@@ -111,7 +111,7 @@ fn initial_and_post_layout_animation_methods_apply_in_the_same_sync() {
     let (mut app, owner, handle, asset) = fixture("movie", true);
     app.add_systems(
         crate::GuiSchedule::Initialize,
-        |roots: Query<Entity, Added<GuiRootView>>, mut gui: GuiMut| {
+        |roots: Query<Entity, Added<GuiReady>>, mut gui: GuiMut| {
             for owner in &roots {
                 let mut object = gui.get_mut(owner).unwrap();
                 object.set_animation_playing(false);
@@ -130,7 +130,7 @@ fn initial_and_post_layout_animation_methods_apply_in_the_same_sync() {
     for _ in 0..4 {
         app.update();
     }
-    assert!(app.world().get::<GuiRootView>(owner).is_none());
+    assert!(app.world().get::<GuiReady>(owner).is_none());
     app.world_mut()
         .resource_mut::<Assets<FuiAsset>>()
         .insert(handle.id(), asset)

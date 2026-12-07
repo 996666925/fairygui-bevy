@@ -78,7 +78,7 @@ fn inspect_environment_first_frame(
     results.first_frame_checked = true;
 }
 fn initialize(
-    roots: Query<Entity, (With<Panel>, Added<GuiRootView>)>,
+    roots: Query<Entity, (With<Panel>, Added<GuiReady>)>,
     gui: GuiQuery,
     mut results: ResMut<Results>,
 ) {
@@ -156,7 +156,7 @@ fn drive(
                 .as_ref()
                 .map_or_else(|| assets.load("ui/Basics.fui"), |env| env.0.clone());
             let mut root = commands.spawn((
-                FairyGuiRoot::new(asset, "Demo_Controller").with_position(Vec2::new(40., 60.)),
+                GuiView::new(asset, "Demo_Controller").with_position(Vec2::new(40., 60.)),
                 Panel,
             ));
             if environment.is_none() {
@@ -239,7 +239,7 @@ fn drive(
         6 if elapsed >= 4 => {
             if let Some(environment) = &environment {
                 config.package_variables.remove("mode");
-                let mut source = FairyGuiRoot::new(environment.0.clone(), "Demo_Controller");
+                let mut source = GuiView::new(environment.0.clone(), "Demo_Controller");
                 source.active = false;
                 state.fresh = Some(commands.spawn(source).id());
             }

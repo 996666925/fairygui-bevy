@@ -1,5 +1,5 @@
 use super::*;
-use crate::{FairyGuiPlugin, FairyGuiRoot, FuiAsset, GuiWorldExt};
+use crate::{FairyGuiPlugin, FuiAsset, GuiView, GuiWorldExt};
 use bevy::ecs::system::SystemState;
 use fairygui_core::{
     geom::Rect,
@@ -34,10 +34,10 @@ fn fixture() -> (App, Entity, GObjectId, Entity) {
             package,
             res_key: "ui/VirtualList".into(),
         });
-    let owner = app.world_mut().spawn(FairyGuiRoot::new(asset, "Main")).id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
     app.update();
     let list = {
-        let root = app.world().get::<GuiRootInstance>(owner).unwrap().object;
+        let root = app.world().get::<GuiViewState>(owner).unwrap().object;
         let mut runtime = app.world_mut().non_send_mut::<GuiRuntime>();
         let list = runtime.store().child_by_name(root, "mailList").unwrap();
         runtime
@@ -229,7 +229,7 @@ fn ecs_scroll_observers_see_input_changes_before_publishing_and_commands_use_cur
     let (mut app, owner, list, view) = fixture();
     let (button, id) = {
         let runtime = app.world().non_send::<GuiRuntime>();
-        let root = app.world().get::<GuiRootInstance>(owner).unwrap().object;
+        let root = app.world().get::<GuiViewState>(owner).unwrap().object;
         let id = runtime.store().child_by_name(root, "n8").unwrap();
         (runtime.entity_of(id).unwrap(), id)
     };

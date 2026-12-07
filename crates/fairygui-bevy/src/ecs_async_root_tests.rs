@@ -1,5 +1,5 @@
 use super::*;
-use crate::GuiRootMountState;
+use crate::GuiMountState;
 use bevy::ecs::system::RunSystemOnce;
 
 fn package_app(bytes: &[u8], resource: &str) -> (App, Handle<FuiAsset>) {
@@ -31,7 +31,7 @@ fn root_waits_for_assets_builds_with_an_object_budget_and_publishes_one_complete
     #[derive(Resource, Default)]
     struct Initialized(usize);
     fn initialize(
-        roots: Query<&GuiRootView, Added<GuiRootView>>,
+        roots: Query<&GuiReady, Added<GuiReady>>,
         gui: GuiQuery,
         mut count: ResMut<Initialized>,
     ) {
@@ -61,31 +61,28 @@ fn root_waits_for_assets_builds_with_an_object_budget_and_publishes_one_complete
     let owner = app
         .world_mut()
         .spawn(
-            FairyGuiRoot::new(asset.clone(), "Main")
+            GuiView::new(asset.clone(), "Main")
                 .with_build_budget(1)
                 .with_window_size(),
         )
         .id();
     app.update();
     assert_eq!(
-        app.world().get::<GuiRootMountState>(owner),
-        Some(&GuiRootMountState::WaitingForAsset)
+        app.world().get::<GuiMountState>(owner),
+        Some(&GuiMountState::WaitingForAsset)
     );
     assert!(object_ids(&app).is_empty());
-    assert!(app.world().get::<GuiRootBuildProgress>(owner).is_none());
+    assert!(app.world().get::<GuiBuildProgress>(owner).is_none());
     load(&mut app, &asset);
     app.update();
-    let first = *app.world().get::<GuiRootBuildProgress>(owner).unwrap();
+    let first = *app.world().get::<GuiBuildProgress>(owner).unwrap();
     assert_eq!(first.constructed, 1);
     assert!(first.total > 10);
     assert_eq!(
-        app.world().get::<GuiRootMountState>(owner),
-        Some(&GuiRootMountState::Building)
+        app.world().get::<GuiMountState>(owner),
+        Some(&GuiMountState::Building)
     );
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
-        .unwrap()
-        .position = Some(Vec2::new(31., 47.));
+    app.world_mut().get_mut::<GuiView>(owner).unwrap().position = Some(Vec2::new(31., 47.));
     app.world_mut()
         .get_mut::<Window>(window)
         .unwrap()
@@ -93,11 +90,11 @@ fn root_waits_for_assets_builds_with_an_object_budget_and_publishes_one_complete
         .set(700., 500.);
     for expected in 2..=first.total {
         app.update();
-        let progress = app.world().get::<GuiRootBuildProgress>(owner).unwrap();
+        let progress = app.world().get::<GuiBuildProgress>(owner).unwrap();
         assert_eq!(progress.constructed, expected);
         assert_eq!(progress.total, first.total);
         if expected < first.total {
-            assert!(app.world().get::<GuiRootInstance>(owner).is_none());
+            assert!(app.world().get::<GuiViewState>(owner).is_none());
             assert!(
                 app.world_mut()
                     .query::<&GObjectRef>()
@@ -115,14 +112,14 @@ fn root_waits_for_assets_builds_with_an_object_budget_and_publishes_one_complete
         }
     }
     assert_eq!(app.world().resource::<Initialized>().0, 1);
-    let root = *app.world().get::<GuiRootInstance>(owner).unwrap();
-    let view = *app.world().get::<GuiRootView>(owner).unwrap();
+    let root = *app.world().get::<GuiViewState>(owner).unwrap();
+    let view = *app.world().get::<GuiReady>(owner).unwrap();
     for _ in 0..3 {
         app.update();
     }
     assert_eq!(app.world().resource::<Initialized>().0, 1);
-    assert_eq!(app.world().get::<GuiRootInstance>(owner), Some(&root));
-    assert_eq!(app.world().get::<GuiRootView>(owner), Some(&view));
+    assert_eq!(app.world().get::<GuiViewState>(owner), Some(&root));
+    assert_eq!(app.world().get::<GuiReady>(owner), Some(&view));
     assert!(
         app.world()
             .non_send::<GuiRuntime>()
@@ -138,29 +135,26 @@ fn cancelling_or_replacing_pending_roots_reclaims_every_prepared_object() {
         load(&mut app, &asset);
         let owner = app
             .world_mut()
-            .spawn(FairyGuiRoot::new(asset.clone(), "Main").with_build_budget(3))
+            .spawn(GuiView::new(asset.clone(), "Main").with_build_budget(3))
             .id();
         app.update();
         let previous = object_ids(&app);
         assert_eq!(previous.len(), 3);
         match operation {
             0 => {
-                app.world_mut().entity_mut(owner).remove::<FairyGuiRoot>();
+                app.world_mut().entity_mut(owner).remove::<GuiView>();
             }
             1 => {
                 app.world_mut().entity_mut(owner).despawn();
             }
             2 => {
-                app.world_mut()
-                    .get_mut::<FairyGuiRoot>(owner)
-                    .unwrap()
-                    .item_name = "missing".into();
+                app.world_mut().get_mut::<GuiView>(owner).unwrap().item_name = "missing".into();
             }
             _ => {
-                app.world_mut().entity_mut(owner).remove::<FairyGuiRoot>();
+                app.world_mut().entity_mut(owner).remove::<GuiView>();
                 app.world_mut()
                     .entity_mut(owner)
-                    .insert(FairyGuiRoot::new(asset, "Main").with_build_budget(1));
+                    .insert(GuiView::new(asset, "Main").with_build_budget(1));
             }
         }
         app.update();
@@ -175,12 +169,12 @@ fn cancelling_or_replacing_pending_roots_reclaims_every_prepared_object() {
         assert_eq!(runtime.store().len(), usize::from(operation == 3));
         if operation == 2 {
             assert_eq!(
-                app.world().get::<GuiRootMountState>(owner),
-                Some(&GuiRootMountState::CreationFailed)
+                app.world().get::<GuiMountState>(owner),
+                Some(&GuiMountState::CreationFailed)
             );
         }
         if operation == 0 {
-            assert!(app.world().get::<GuiRootBuildProgress>(owner).is_none());
+            assert!(app.world().get::<GuiBuildProgress>(owner).is_none());
         }
     }
 }
@@ -189,20 +183,20 @@ fn cancelling_or_replacing_pending_roots_reclaims_every_prepared_object() {
 fn changing_the_budget_keeps_prepared_objects_and_inactive_roots_remain_off_stage() {
     let (mut app, asset) = app();
     load(&mut app, &asset);
-    let mut source = FairyGuiRoot::new(asset, "Main").with_build_budget(0);
+    let mut source = GuiView::new(asset, "Main").with_build_budget(0);
     source.active = false;
     let owner = app.world_mut().spawn(source).id();
     app.update();
     let previous = object_ids(&app);
     assert_eq!(previous.len(), 1);
     app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
+        .get_mut::<GuiView>(owner)
         .unwrap()
         .build_budget = Some(4);
     app.update();
     assert_eq!(
         app.world()
-            .get::<GuiRootBuildProgress>(owner)
+            .get::<GuiBuildProgress>(owner)
             .unwrap()
             .constructed,
         5
@@ -213,20 +207,17 @@ fn changing_the_budget_keeps_prepared_objects_and_inactive_roots_remain_off_stag
             .all(|&id| app.world().non_send::<GuiRuntime>().store().contains(id))
     );
     app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
+        .get_mut::<GuiView>(owner)
         .unwrap()
         .build_budget = None;
     app.update();
-    let root = *app.world().get::<GuiRootInstance>(owner).unwrap();
+    let root = *app.world().get::<GuiViewState>(owner).unwrap();
     let runtime = app.world().non_send::<GuiRuntime>();
     assert!(!runtime.store().is_on_stage(root.object));
     assert!(previous.iter().all(|&id| runtime.store().contains(id)));
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
-        .unwrap()
-        .active = true;
+    app.world_mut().get_mut::<GuiView>(owner).unwrap().active = true;
     app.update();
-    assert_eq!(app.world().get::<GuiRootInstance>(owner), Some(&root));
+    assert_eq!(app.world().get::<GuiViewState>(owner), Some(&root));
     assert!(
         app.world()
             .non_send::<GuiRuntime>()
@@ -241,48 +232,44 @@ fn a_completed_child_waits_for_its_incrementally_built_parent_without_becoming_a
     load(&mut app, &asset);
     let parent = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "Main").with_build_budget(1))
+        .spawn(GuiView::new(asset.clone(), "Main").with_build_budget(1))
         .id();
     let child = app
         .world_mut()
         .spawn(
-            FairyGuiRoot::new(asset, "Main")
+            GuiView::new(asset, "Main")
                 .with_build_budget(usize::MAX)
                 .with_parent(parent),
         )
         .id();
     app.update();
-    let object = app.world().get::<GuiRootInstance>(child).unwrap().object;
+    let object = app.world().get::<GuiViewState>(child).unwrap().object;
     assert_eq!(
-        app.world().get::<GuiRootMountState>(child),
-        Some(&GuiRootMountState::WaitingForParent)
+        app.world().get::<GuiMountState>(child),
+        Some(&GuiMountState::WaitingForParent)
     );
-    assert!(app.world().get::<GuiRootView>(child).is_none());
+    assert!(app.world().get::<GuiReady>(child).is_none());
     assert!(
         !app.world()
             .non_send::<GuiRuntime>()
             .store()
             .is_on_stage(object)
     );
-    let remaining = app
-        .world()
-        .get::<GuiRootBuildProgress>(parent)
-        .unwrap()
-        .total;
+    let remaining = app.world().get::<GuiBuildProgress>(parent).unwrap().total;
     for _ in 0..remaining {
         app.update();
     }
-    let parent_object = app.world().get::<GuiRootInstance>(parent).unwrap().object;
+    let parent_object = app.world().get::<GuiViewState>(parent).unwrap().object;
     let runtime = app.world().non_send::<GuiRuntime>();
     assert_eq!(
         runtime.store().object(object).unwrap().parent(),
         Some(parent_object)
     );
     assert!(runtime.store().is_on_stage(object));
-    let child_view = app.world().get::<GuiRootView>(child).unwrap().0;
+    let child_view = app.world().get::<GuiReady>(child).unwrap().0;
     assert_eq!(
         app.world().get::<ChildOf>(child_view).unwrap().parent(),
-        app.world().get::<GuiRootView>(parent).unwrap().0
+        app.world().get::<GuiReady>(parent).unwrap().0
     );
 }
 
@@ -291,7 +278,7 @@ fn list_and_tree_rows_are_built_under_the_root_budget_and_ready_during_initializ
     #[derive(Resource, Default)]
     struct Seen(usize);
     fn initialize(
-        roots: Query<&GuiRootView, Added<GuiRootView>>,
+        roots: Query<&GuiReady, Added<GuiReady>>,
         references: Query<&GObjectRef>,
         mut seen: ResMut<Seen>,
         runtime: NonSend<GuiRuntime>,
@@ -343,13 +330,13 @@ fn list_and_tree_rows_are_built_under_the_root_budget_and_ready_during_initializ
             .add_systems(crate::GuiSchedule::Initialize, initialize);
         let owner = app
             .world_mut()
-            .spawn(FairyGuiRoot::new(asset, item).with_build_budget(1))
+            .spawn(GuiView::new(asset, item).with_build_budget(1))
             .id();
         let mut completed = false;
         let mut before = Vec::new();
         for _ in 0..2500 {
             app.update();
-            let progress = app.world().get::<GuiRootBuildProgress>(owner).unwrap();
+            let progress = app.world().get::<GuiBuildProgress>(owner).unwrap();
             assert!(progress.total > 10);
             let runtime = app.world().non_send::<GuiRuntime>();
             if progress.constructed < progress.total {
@@ -358,7 +345,7 @@ fn list_and_tree_rows_are_built_under_the_root_budget_and_ready_during_initializ
                     progress.constructed,
                     "{package_name}/{item}"
                 );
-                assert!(app.world().get::<GuiRootInstance>(owner).is_none());
+                assert!(app.world().get::<GuiViewState>(owner).is_none());
                 assert!(
                     runtime
                         .store()
@@ -397,7 +384,7 @@ fn unpublished_loader_content_and_error_signs_cannot_allocate_outside_the_build_
     );
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "Demo_List").with_build_budget(1))
+        .spawn(GuiView::new(asset, "Demo_List").with_build_budget(1))
         .id();
     let loader = (0..1000)
         .find_map(|_| {

@@ -217,7 +217,7 @@ type DragStateViews<'w, 's> = Query<
         With<GuiDraggable>,
         With<GObjectRef>,
         With<GuiObjectDragState>,
-        With<FairyGuiRoot>,
+        With<GuiView>,
         With<windows::FairyGuiWindow>,
     )>,
 >;

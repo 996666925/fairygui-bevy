@@ -21,10 +21,10 @@ fn app() -> App {
     app
 }
 fn view(app: &App, owner: Entity) -> Entity {
-    app.world().get::<GuiRootView>(owner).unwrap().0
+    app.world().get::<GuiReady>(owner).unwrap().0
 }
 fn object(app: &App, owner: Entity) -> GObjectId {
-    app.world().get::<GuiRootInstance>(owner).unwrap().object
+    app.world().get::<GuiViewState>(owner).unwrap().object
 }
 
 #[test]
@@ -32,12 +32,12 @@ fn plain_controls_publish_first_frame_properties_without_loading_or_registering_
     let mut app = app();
     let movie = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::MovieClip))
+        .spawn(GuiView::from_type(ObjectType::MovieClip))
         .id();
     let text = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::from_type(ObjectType::Text)
+            GuiView::from_type(ObjectType::Text)
                 .with_position(Vec2::new(12., 24.))
                 .with_size(Vec2::new(200., 40.)),
             GuiText::new("Hello ECS"),
@@ -46,7 +46,7 @@ fn plain_controls_publish_first_frame_properties_without_loading_or_registering_
     let graph = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::from_type(ObjectType::Graph).with_size(Vec2::new(100., 80.)),
+            GuiView::from_type(ObjectType::Graph).with_size(Vec2::new(100., 80.)),
             GuiGraph {
                 kind: GraphType::Rect,
                 fill_color: Color::srgb(1., 0., 0.),
@@ -57,7 +57,7 @@ fn plain_controls_publish_first_frame_properties_without_loading_or_registering_
     let input = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::from_type(ObjectType::InputText).with_size(Vec2::new(200., 40.)),
+            GuiView::from_type(ObjectType::InputText).with_size(Vec2::new(200., 40.)),
             GuiText::new(""),
             GuiTextInputSettings {
                 prompt_text: Some("Type here".into()),
@@ -127,14 +127,14 @@ fn native_list_and_tree_defaults_are_projected_before_the_first_view_layout() {
     let mut app = app();
     let list = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::List).with_size(Vec2::new(240., 160.)))
+        .spawn(GuiView::from_type(ObjectType::List).with_size(Vec2::new(240., 160.)))
         .id();
     let rows: Vec<_> = [50., 80.]
         .into_iter()
         .map(|width| {
             app.world_mut()
                 .spawn(
-                    FairyGuiRoot::from_type(ObjectType::Component)
+                    GuiView::from_type(ObjectType::Component)
                         .with_parent(list)
                         .with_size(Vec2::new(width, 20.)),
                 )
@@ -143,7 +143,7 @@ fn native_list_and_tree_defaults_are_projected_before_the_first_view_layout() {
         .collect();
     let tree = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::Tree))
+        .spawn(GuiView::from_type(ObjectType::Tree))
         .id();
     app.update();
     assert!(
@@ -204,14 +204,14 @@ fn plain_loader_movies_play_by_default_and_explicit_pause_still_wins() {
     let active = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::from_type(ObjectType::Loader),
+            GuiView::from_type(ObjectType::Loader),
             GuiIcon::new("ui://Bag/quan"),
         ))
         .id();
     let paused = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::from_type(ObjectType::Loader),
+            GuiView::from_type(ObjectType::Loader),
             GuiIcon::new("ui://Bag/quan"),
             GuiAnimationState::new(false, 2, 1.),
         ))
@@ -245,7 +245,7 @@ fn plain_rich_text_loads_images_rebuilds_owned_content_and_accepts_bitmap_fonts_
     let owner = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::from_type(ObjectType::RichText).with_size(Vec2::new(200., 60.)),
+            GuiView::from_type(ObjectType::RichText).with_size(Vec2::new(200., 60.)),
             GuiText::new("<b>Before</b><img src='inline-animation.png' width='16' height='8'>"),
         ))
         .id();
@@ -336,7 +336,7 @@ fn native_loader_uses_external_images_and_retains_its_root_entity_on_url_changes
     let owner = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::from_type(ObjectType::Loader).with_size(Vec2::new(80., 40.)),
+            GuiView::from_type(ObjectType::Loader).with_size(Vec2::new(80., 40.)),
             GuiIcon::new("inline-animation.png"),
             GuiLoaderSettings {
                 auto_size: true,
@@ -379,16 +379,16 @@ fn nested_plain_roots_mount_reparent_hide_and_dispose_using_existing_owner_alias
     let mut app = app();
     let parent = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::Component))
+        .spawn(GuiView::from_type(ObjectType::Component))
         .id();
     let other = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::Component))
+        .spawn(GuiView::from_type(ObjectType::Component))
         .id();
     let child = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::from_type(ObjectType::Text).with_parent(parent),
+            GuiView::from_type(ObjectType::Text).with_parent(parent),
             GuiText::new("nested"),
         ))
         .id();
@@ -409,10 +409,8 @@ fn nested_plain_roots_mount_reparent_hide_and_dispose_using_existing_owner_alias
     app.world_mut().gui_mut(child).unwrap().set_text("direct");
     app.update();
     assert_eq!(app.world().get::<Text>(entity).unwrap().0, "direct");
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(child)
-        .unwrap()
-        .parent = Some(other);
+    app.world_mut().get_mut::<GuiView>(child).unwrap().parent = Some(other);
+    app.world_mut().entity_mut(child).insert(ChildOf(other));
     app.world_mut().entity_mut(parent).despawn();
     app.update();
     assert_eq!(view(&app, child), entity);
@@ -425,22 +423,17 @@ fn nested_plain_roots_mount_reparent_hide_and_dispose_using_existing_owner_alias
             .parent(),
         Some(object(&app, other))
     );
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(child)
-        .unwrap()
-        .active = false;
+    app.world_mut().get_mut::<GuiView>(child).unwrap().active = false;
     app.update();
     assert!(!app.world().non_send::<GuiRuntime>().store.is_on_stage(id));
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(child)
-        .unwrap()
-        .active = true;
+    app.world_mut().get_mut::<GuiView>(child).unwrap().active = true;
     app.update();
     assert!(app.world().non_send::<GuiRuntime>().store.is_on_stage(id));
-    app.world_mut().entity_mut(child).remove::<FairyGuiRoot>();
+    app.world_mut().entity_mut(child).remove::<GuiView>();
     assert!(app.world_mut().gui_mut(child).is_none());
     app.update();
-    assert!(app.world().get_entity(entity).is_err());
+    assert!(app.world().get_entity(entity).is_ok());
+    assert!(app.world().get::<GObjectRef>(entity).is_none());
     assert!(!app.world().non_send::<GuiRuntime>().store.contains(id));
 }
 
@@ -462,7 +455,7 @@ fn replacing_package_and_plain_sources_invalidates_stale_aliases_and_preserves_o
     let owner = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::new(asset.clone(), "Button1"),
+            GuiView::new(asset.clone(), "Button1"),
             GuiText::new("Owner"),
         ))
         .id();
@@ -470,18 +463,18 @@ fn replacing_package_and_plain_sources_invalidates_stale_aliases_and_preserves_o
     let old = view(&app, owner);
     app.world_mut()
         .entity_mut(owner)
-        .insert(FairyGuiRoot::from_type(ObjectType::Text));
+        .insert(GuiView::from_type(ObjectType::Text));
     assert!(app.world_mut().gui_mut(owner).is_none());
     app.update();
-    assert!(app.world().get_entity(old).is_err());
+    assert!(app.world().get_entity(old).is_ok());
     let plain = view(&app, owner);
     assert_eq!(app.world().get::<Text>(plain).unwrap().0, "Owner");
     app.world_mut()
         .entity_mut(owner)
-        .insert(FairyGuiRoot::new(asset, "Button1"));
+        .insert(GuiView::new(asset, "Button1"));
     assert!(app.world_mut().gui_mut(owner).is_none());
     app.update();
-    assert!(app.world().get_entity(plain).is_err());
+    assert!(app.world().get_entity(plain).is_ok());
     assert_eq!(
         app.world()
             .get::<GuiText>(view(&app, owner))
@@ -499,11 +492,11 @@ fn typed_events_use_plain_view_entities_and_follow_the_native_parent_chain() {
     app.init_resource::<Seen>();
     let parent = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::Component))
+        .spawn(GuiView::from_type(ObjectType::Component))
         .id();
     let child = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::Graph).with_parent(parent))
+        .spawn(GuiView::from_type(ObjectType::Graph).with_parent(parent))
         .id();
     for _ in 0..3 {
         app.update();
@@ -540,7 +533,7 @@ fn native_roots_follow_window_size_and_kind_changes_invalidate_owner_aliases_imm
         .id();
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::Component).with_window_size())
+        .spawn(GuiView::from_type(ObjectType::Component).with_window_size())
         .id();
     app.update();
     let entity = view(&app, owner);
@@ -564,12 +557,12 @@ fn native_roots_follow_window_size_and_kind_changes_invalidate_owner_aliases_imm
         Val::Px(1000.)
     );
     app.world_mut()
-        .get_mut::<FairyGuiRoot>(owner)
+        .get_mut::<GuiView>(owner)
         .unwrap()
         .object_type = Some(ObjectType::Graph);
     assert!(app.world_mut().gui_mut(owner).is_none());
     app.update();
-    assert!(app.world().get_entity(entity).is_err());
+    assert!(app.world().get_entity(entity).is_ok());
     assert_eq!(
         app.world()
             .get::<GuiObjectInfo>(view(&app, owner))
@@ -578,13 +571,13 @@ fn native_roots_follow_window_size_and_kind_changes_invalidate_owner_aliases_imm
         ObjectType::Graph
     );
     let replacement = view(&app, owner);
-    app.world_mut().entity_mut(owner).remove::<FairyGuiRoot>();
+    app.world_mut().entity_mut(owner).remove::<GuiView>();
     app.world_mut()
         .entity_mut(owner)
-        .insert(FairyGuiRoot::from_type(ObjectType::Graph));
+        .insert(GuiView::from_type(ObjectType::Graph));
     assert!(app.world_mut().gui_mut(owner).is_none());
     app.update();
-    assert!(app.world().get_entity(replacement).is_err());
+    assert!(app.world().get_entity(replacement).is_ok());
 }
 
 #[test]
@@ -592,16 +585,16 @@ fn native_nested_first_views_and_parent_cycles_use_the_existing_mount_states() {
     let mut app = app();
     let parent = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::Component))
+        .spawn(GuiView::from_type(ObjectType::Component))
         .id();
     let child = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::Component).with_parent(parent))
+        .spawn(GuiView::from_type(ObjectType::Component).with_parent(parent))
         .id();
     let leaf = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::from_type(ObjectType::Text).with_parent(child),
+            GuiView::from_type(ObjectType::Text).with_parent(child),
             GuiText::new("first frame"),
         ))
         .id();
@@ -612,18 +605,15 @@ fn native_nested_first_views_and_parent_cycles_use_the_existing_mount_states() {
         app.world().get::<ChildOf>(entity).unwrap().parent(),
         view(&app, child)
     );
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(parent)
-        .unwrap()
-        .parent = Some(child);
+    app.world_mut().get_mut::<GuiView>(parent).unwrap().parent = Some(child);
     app.update();
     assert_eq!(
-        app.world().get::<GuiRootMountState>(parent),
-        Some(&GuiRootMountState::ParentCycle)
+        app.world().get::<GuiMountState>(parent),
+        Some(&GuiMountState::ParentCycle)
     );
     assert_eq!(
-        app.world().get::<GuiRootMountState>(child),
-        Some(&GuiRootMountState::ParentCycle)
+        app.world().get::<GuiMountState>(child),
+        Some(&GuiMountState::ParentCycle)
     );
     assert!(
         !app.world()
@@ -631,10 +621,7 @@ fn native_nested_first_views_and_parent_cycles_use_the_existing_mount_states() {
             .store
             .is_on_stage(object(&app, leaf))
     );
-    app.world_mut()
-        .get_mut::<FairyGuiRoot>(parent)
-        .unwrap()
-        .parent = None;
+    app.world_mut().get_mut::<GuiView>(parent).unwrap().parent = None;
     app.update();
     assert_eq!(view(&app, leaf), entity);
     assert!(
@@ -660,14 +647,11 @@ fn plain_children_do_not_borrow_an_exported_parents_local_font_namespace() {
             package,
             res_key: "fonts/BitmapText".into(),
         });
-    let parent = app
-        .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "Demo_Text"))
-        .id();
+    let parent = app.world_mut().spawn(GuiView::new(asset, "Demo_Text")).id();
     let child = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::from_type(ObjectType::Text).with_parent(parent),
+            GuiView::from_type(ObjectType::Text).with_parent(parent),
             GuiText::new("123"),
             GuiTextFormat {
                 font: Some("HitNumber".into()),

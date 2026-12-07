@@ -117,7 +117,7 @@ fn drive(
             gui_edit.edit(menu, |object: &mut GuiObjectMut| object.set_visible(false));
             let page = commands
                 .spawn(
-                    FairyGuiRoot::new(assets.load("ui/Basics.fui"), "Demo_MovieClip")
+                    GuiView::new(assets.load("ui/Basics.fui"), "Demo_MovieClip")
                         .with_position(Vec2::new(50., 60.)),
                 )
                 .id();

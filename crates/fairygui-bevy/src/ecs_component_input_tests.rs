@@ -5,7 +5,7 @@ use bevy::{ecs::system::SystemState, prelude::*};
 fn delayed_root_opaque_is_ready_before_initialize_and_direct_edits_preserve_visibility() {
     #[derive(Resource, Default)]
     struct Seen(bool);
-    fn inspect(roots: Query<Entity, Added<GuiRootView>>, gui: GuiQuery, mut seen: ResMut<Seen>) {
+    fn inspect(roots: Query<Entity, Added<GuiReady>>, gui: GuiQuery, mut seen: ResMut<Seen>) {
         for owner in &roots {
             assert_eq!(gui.opaque(owner), Some(true));
             seen.0 = true;
@@ -24,10 +24,7 @@ fn delayed_root_opaque_is_ready_before_initialize_and_direct_edits_preserve_visi
     let asset = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let owner = app
         .world_mut()
-        .spawn((
-            FairyGuiRoot::new(asset.clone(), "Demo_Graph"),
-            GuiOpaque(true),
-        ))
+        .spawn((GuiView::new(asset.clone(), "Demo_Graph"), GuiOpaque(true)))
         .id();
     for _ in 0..3 {
         app.update();
@@ -49,7 +46,7 @@ fn delayed_root_opaque_is_ready_before_initialize_and_direct_edits_preserve_visi
         .unwrap();
     app.update();
     assert!(app.world().resource::<Seen>().0);
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     let display = *app.world().get::<GuiDisplay>(view).unwrap();
     app.world_mut().get_mut::<GuiOpaque>(view).unwrap().0 = false;
     app.update();

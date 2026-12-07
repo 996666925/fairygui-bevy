@@ -1,6 +1,6 @@
 use super::*;
 use crate::core::package::ObjectType;
-use crate::{FairyGuiPlugin, FairyGuiRoot, GuiRootView, GuiWorldExt};
+use crate::{FairyGuiPlugin, GuiReady, GuiView, GuiWorldExt};
 
 fn fixture() -> (App, Entity, Entity) {
     let mut app = App::new();
@@ -16,10 +16,10 @@ fn fixture() -> (App, Entity, Entity) {
     ));
     let owner = app
         .world_mut()
-        .spawn(FairyGuiRoot::from_type(ObjectType::Component))
+        .spawn(GuiView::from_type(ObjectType::Component))
         .id();
     app.update();
-    let view = app.world().get::<GuiRootView>(owner).unwrap().0;
+    let view = app.world().get::<GuiReady>(owner).unwrap().0;
     (app, owner, view)
 }
 fn seek(app: &mut App, owner: Entity, seconds: f32) {

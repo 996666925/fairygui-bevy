@@ -113,7 +113,7 @@ fn entity_relation_edits_publish_in_the_same_frame_and_propagate_to_exported_chi
     let target = app
         .world_mut()
         .spawn(
-            FairyGuiRoot::new(asset.clone(), "Button1")
+            GuiView::new(asset.clone(), "Button1")
                 .with_position(Vec2::new(30., 40.))
                 .with_size(Vec2::new(100., 60.)),
         )
@@ -121,7 +121,7 @@ fn entity_relation_edits_publish_in_the_same_frame_and_propagate_to_exported_chi
     let owner = app
         .world_mut()
         .spawn(
-            FairyGuiRoot::new(asset, "Button1")
+            GuiView::new(asset, "Button1")
                 .with_position(Vec2::new(240., 160.))
                 .with_size(Vec2::new(160., 80.)),
         )
@@ -160,18 +160,12 @@ fn entity_relation_edits_publish_in_the_same_frame_and_propagate_to_exported_chi
 fn world_relations_reject_unready_aliases_and_stale_entities_without_latching_future_targets() {
     let (mut app, asset) = app();
     let missing = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
-    let pending = app
-        .world_mut()
-        .spawn(FairyGuiRoot::new(missing, "Button1"))
-        .id();
+    let pending = app.world_mut().spawn(GuiView::new(missing, "Button1")).id();
     let target = app
         .world_mut()
-        .spawn(FairyGuiRoot::new(asset.clone(), "Button1"))
+        .spawn(GuiView::new(asset.clone(), "Button1"))
         .id();
-    let owner = app
-        .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "Button1"))
-        .id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, "Button1")).id();
     let ordinary = app.world_mut().spawn_empty().id();
     app.update();
     let mut query = SystemState::<GuiQuery>::new(app.world_mut());
@@ -222,10 +216,7 @@ fn window_owners_and_views_resolve_the_same_relation_target() {
     let mut window = FairyGuiWindow::new(asset.clone(), "WindowA");
     window.center_on_create = false;
     let target = app.world_mut().spawn(window).id();
-    let owner = app
-        .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "Button1"))
-        .id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, "Button1")).id();
     app.update();
     let target_view = app.world().get::<GuiWindowState>(target).unwrap().view();
     assert!(
@@ -249,7 +240,7 @@ fn child_extension_relations_restore_design_edges_after_manual_resize_and_size_l
     let owner = app
         .world_mut()
         .spawn(
-            FairyGuiRoot::new(asset, "Button1")
+            GuiView::new(asset, "Button1")
                 .with_position(Vec2::new(400., 200.))
                 .with_size(Vec2::new(200., 120.)),
         )
@@ -313,10 +304,7 @@ fn exported_chat_height_relation_uses_design_size_after_runtime_row_height_overr
             .unwrap(),
             res_key: "ui/Chat".into(),
         });
-    let owner = app
-        .world_mut()
-        .spawn(FairyGuiRoot::new(asset, "chatLeft"))
-        .id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, "chatLeft")).id();
     app.update();
     let mut queries = SystemState::<GuiQuery>::new(app.world_mut());
     let gui = queries.get(app.world()).unwrap();
@@ -351,7 +339,7 @@ fn direct_edit_services_reject_replaced_removed_or_despawned_owner_aliases_befor
                     .id()
             } else {
                 app.world_mut()
-                    .spawn(FairyGuiRoot::new(asset.clone(), "Button1"))
+                    .spawn(GuiView::new(asset.clone(), "Button1"))
                     .id()
             };
             app.update();
@@ -363,7 +351,7 @@ fn direct_edit_services_reject_replaced_removed_or_despawned_owner_aliases_befor
             } else {
                 app.world()
                     .non_send::<GuiRuntime>()
-                    .ecs_root_object(owner)
+                    .view_object(owner)
                     .unwrap()
             };
             let view = app.world().non_send::<GuiRuntime>().entity_of(old).unwrap();
@@ -382,17 +370,15 @@ fn direct_edit_services_reject_replaced_removed_or_despawned_owner_aliases_befor
                             .unwrap()
                             .item_name = "Button2".into();
                     } else {
-                        app.world_mut()
-                            .get_mut::<FairyGuiRoot>(owner)
-                            .unwrap()
-                            .item_name = "Button2".into();
+                        app.world_mut().get_mut::<GuiView>(owner).unwrap().item_name =
+                            "Button2".into();
                     }
                 }
                 1 => {
                     if window {
                         app.world_mut().entity_mut(owner).remove::<FairyGuiWindow>();
                     } else {
-                        app.world_mut().entity_mut(owner).remove::<FairyGuiRoot>();
+                        app.world_mut().entity_mut(owner).remove::<GuiView>();
                     }
                 }
                 2 => {
@@ -406,10 +392,7 @@ fn direct_edit_services_reject_replaced_removed_or_despawned_owner_aliases_befor
                             .unwrap()
                             .asset = Some(pending);
                     } else {
-                        app.world_mut()
-                            .get_mut::<FairyGuiRoot>(owner)
-                            .unwrap()
-                            .asset = pending;
+                        app.world_mut().get_mut::<GuiView>(owner).unwrap().asset = pending;
                     }
                 }
                 _ => {
@@ -420,10 +403,10 @@ fn direct_edit_services_reject_replaced_removed_or_despawned_owner_aliases_befor
                             .remove::<FairyGuiWindow>()
                             .insert(source);
                     } else {
-                        let source = app.world().get::<FairyGuiRoot>(owner).unwrap().clone();
+                        let source = app.world().get::<GuiView>(owner).unwrap().clone();
                         app.world_mut()
                             .entity_mut(owner)
-                            .remove::<FairyGuiRoot>()
+                            .remove::<GuiView>()
                             .insert(source);
                     }
                 }
@@ -455,10 +438,9 @@ fn direct_edit_services_reject_replaced_removed_or_despawned_owner_aliases_befor
             );
             // A still-materialized old view remains an explicit, stable handle
             // until scheduled lifecycle cleanup; only the owner alias is invalid.
-            assert!(app.world_mut().gui_mut(view).is_some());
+            assert_eq!(app.world_mut().gui_mut(view).is_some(), window);
             app.update();
             assert!(!app.world().non_send::<GuiRuntime>().store().contains(old));
-            assert!(app.world_mut().gui_mut(view).is_none());
             if change == 0 || change == 4 {
                 assert!(app.world_mut().gui_mut(owner).is_some());
             } else {

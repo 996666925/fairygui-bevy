@@ -45,7 +45,7 @@ fn drive(
             state.owners.push(
                 commands
                     .spawn((
-                        FairyGuiRoot::new(asset.clone(), "Label")
+                        GuiView::new(asset.clone(), "Label")
                             .with_position(Vec2::new(120. + index as f32 * 260., 100.)),
                         GuiText::new(source),
                         GuiTextFormat {

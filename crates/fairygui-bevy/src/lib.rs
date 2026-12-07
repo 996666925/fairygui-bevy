@@ -1,7 +1,7 @@
 //! FairyGUI 运行时的 Bevy 集成层。
 //!
 //! 面向应用的界面生命周期、事件响应与控件修改都通过 Bevy ECS 完成：用
-//! [`FairyGuiRoot`] 拥有界面，用 [`GuiQuery`] 查找控件实体，用 [`GuiClick`] 等具体事件的
+//! [`GuiView`] 拥有界面，用 [`GuiQuery`] 查找控件实体，用 [`GuiClick`] 等具体事件的
 //! observer 响应交互，直接修改可变属性组件（如 [`GuiText`]、[`GuiTextFormat`]）；
 //! 播放、滚动等使用 [`GuiMut`]。
 //!
@@ -36,9 +36,9 @@
 //!
 //! ```no_run
 //! # use bevy::prelude::*;
-//! # use fairygui_bevy::FairyGuiRoot;
+//! # use fairygui_bevy::GuiView;
 //! fn spawn_ui(mut commands: Commands, asset_server: Res<AssetServer>) {
-//!     commands.spawn(FairyGuiRoot::new(
+//!     commands.spawn(GuiView::new(
 //!         asset_server.load("ui/MainMenu.fui"),
 //!         "Main",
 //!     ));
@@ -46,7 +46,7 @@
 //! ```
 //!
 //! The plugin waits for the asset, creates the root once and removes it when
-//! the component is removed. `GuiRootInstance` exposes a stable entity-owned
+//! the component is removed. `GuiViewState` exposes a stable entity-owned
 //! root reference when advanced package operations need it.
 
 pub mod animation;
@@ -130,8 +130,10 @@ pub use progress::{GuiProgressState, GuiProgressTweenComplete};
 pub mod runtime;
 pub use events::*;
 pub use runtime::events;
-pub use runtime::root_mount::GuiRootMountState;
+pub use runtime::root_mount::GuiMountState;
+pub(crate) use runtime::view;
 pub use runtime::{GuiMut, GuiObjectMut, GuiWorldExt};
+pub use view::FairyGuiRoot;
 pub mod slider;
 pub use slider::GuiSliderState;
 pub mod text;
@@ -164,7 +166,7 @@ pub use tween::{
 pub use asset::{FuiAsset, FuiAssetLoader, FuiLoadError};
 pub use ecs::{
     GuiControllerState, GuiControllers, GuiDisplay, GuiIcon, GuiObjectInfo, GuiPullPart, GuiQuery,
-    GuiRenderOrder, GuiRootView, GuiScrollState, GuiSortingOrder, GuiSpace, GuiText, GuiTransform,
+    GuiReady, GuiRenderOrder, GuiScrollState, GuiSortingOrder, GuiSpace, GuiText, GuiTransform,
     GuiTransitionState, GuiTransitions,
 };
 pub use extension::{FairyGuiAppExt, GuiExtension, GuiExtensionError, GuiExtensionState};
@@ -184,10 +186,10 @@ pub use runtime::object_drag::{GuiDragBounds, GuiDraggable, GuiObjectDragState};
 pub use runtime::tooltip::{GuiTooltip, GuiTooltipError, GuiTooltipSettings, GuiTooltipState};
 pub use runtime::windows::{FairyGuiWindow, GuiModalLayer, GuiWindowState};
 pub use runtime::{
-    FairyGuiRoot, GObjectRef, GuiAnimationComplete, GuiButtonSelected, GuiConfig, GuiEvent,
+    GObjectRef, GuiAnimationComplete, GuiBuildProgress, GuiButtonSelected, GuiConfig, GuiEvent,
     GuiFont, GuiLink, GuiListItemClick, GuiListSelection, GuiLoaderFailure, GuiLoaderState,
-    GuiMenuAction, GuiProgressValue, GuiRootBuildProgress, GuiRootInstance, GuiRuntime,
-    GuiSliderValue, GuiTextInput, GuiTransitionCallback, GuiTransitionComplete, GuiTransitionHook,
+    GuiMenuAction, GuiProgressValue, GuiRuntime, GuiSliderValue, GuiTextInput,
+    GuiTransitionCallback, GuiTransitionComplete, GuiTransitionHook, GuiView, GuiViewState,
     PopupMenuTemplates,
 };
 pub use tree::{
@@ -217,13 +219,14 @@ use schedule::{GuiInputSchedule, GuiSystems, GuiUpdateSchedule, SyncPhase};
 
 /// Common application imports; the existing crate-root API remains supported.
 pub mod prelude {
+    pub use crate::FairyGuiRoot;
     pub use crate::ObjectType;
     pub use crate::events::*;
     pub use crate::{
         BlendMode, ButtonDefaults, ButtonMode, ChildrenRenderOrder, ColorFilterParams,
-        FairyGuiPlugin, FairyGuiRoot, FairyGuiWindow, FillMethod, FlipType, FuiAsset, GObjectRef,
-        GraphType, GroupLayoutSettings, GroupLayoutType, GuiAnimationComplete,
-        GuiAnimationPlaySettings, GuiAnimationState, GuiAnimations, GuiBlendMode, GuiButtonPopup,
+        FairyGuiPlugin, FairyGuiWindow, FillMethod, FlipType, FuiAsset, GObjectRef, GraphType,
+        GroupLayoutSettings, GroupLayoutType, GuiAnimationComplete, GuiAnimationPlaySettings,
+        GuiAnimationState, GuiAnimations, GuiBlendMode, GuiBuildProgress, GuiButtonPopup,
         GuiButtonSelected, GuiButtonSettings, GuiClipSoftness, GuiColor, GuiColorFilter,
         GuiComboBoxState, GuiConfig, GuiControllerState, GuiControllers, GuiData, GuiDisplay,
         GuiDrag, GuiDragBounds, GuiDragSource, GuiDragState, GuiDraggable, GuiDrop, GuiDropTarget,
@@ -232,25 +235,25 @@ pub mod prelude {
         GuiInputSettings, GuiInputState, GuiLink, GuiListContent, GuiListContentError,
         GuiListContentState, GuiListItem, GuiListItemClick, GuiListLayout, GuiListRow,
         GuiListSelection, GuiListSettings, GuiListState, GuiLoaderFailure, GuiLoaderSettings,
-        GuiLoaderState, GuiMargin, GuiMask, GuiMaskState, GuiMenuAction, GuiModalLayer, GuiMut,
-        GuiName, GuiObjectDrag, GuiObjectDragState, GuiObjectInfo, GuiObjectMut, GuiOpaque,
-        GuiPixelSnapping, GuiPointerCapture, GuiPointerId, GuiPopup, GuiPopupDirection,
-        GuiPopupMenu, GuiPopupState, GuiProgressState, GuiProgressTweenComplete, GuiProgressValue,
-        GuiPullDownRelease, GuiPullPart, GuiPullUpRelease, GuiQuery, GuiRenderOrder,
-        GuiRootBuildProgress, GuiRootInstance, GuiRootMountState, GuiRootView, GuiRuntime,
-        GuiSchedule, GuiScrollSettings, GuiScrollState, GuiSizeConstraints, GuiSliderState,
-        GuiSliderValue, GuiSortingOrder, GuiSpace, GuiText, GuiTextFormat, GuiTextInput,
-        GuiTextInputSettings, GuiTextSelection, GuiTextVars, GuiTooltip, GuiTooltipError,
-        GuiTooltipSettings, GuiTooltipState, GuiTooltips, GuiTransform, GuiTransitionCallback,
-        GuiTransitionComplete, GuiTransitionHook, GuiTransitionMut, GuiTransitionState,
-        GuiTransitions, GuiTreeContent, GuiTreeContentError, GuiTreeContentState, GuiTreeItem,
-        GuiTreeNode, GuiTreeNodeState, GuiTreeSettings, GuiTreeState, GuiTweenComplete,
-        GuiTweenMut, GuiTweenOptions, GuiTweenProperty, GuiTweenState, GuiTweenTarget, GuiTweens,
-        GuiTypedTransitionMut, GuiViewSize, GuiVirtualList, GuiVirtualListState, GuiWindowState,
-        GuiWorldExt, ListInteractionSettings, ListLayoutSettings, ListLayoutType,
-        ListNavigationDirection, ListSelectionMode, PopupMenuTemplates, RelationType,
-        TransitionEditError, TransitionEditValue, TransitionListenerId, TransitionPlayOptions,
-        TranslationTable, TreeSettings,
+        GuiLoaderState, GuiMargin, GuiMask, GuiMaskState, GuiMenuAction, GuiModalLayer,
+        GuiMountState, GuiMut, GuiName, GuiObjectDrag, GuiObjectDragState, GuiObjectInfo,
+        GuiObjectMut, GuiOpaque, GuiPixelSnapping, GuiPointerCapture, GuiPointerId, GuiPopup,
+        GuiPopupDirection, GuiPopupMenu, GuiPopupState, GuiProgressState, GuiProgressTweenComplete,
+        GuiProgressValue, GuiPullDownRelease, GuiPullPart, GuiPullUpRelease, GuiQuery, GuiReady,
+        GuiRenderOrder, GuiRuntime, GuiSchedule, GuiScrollSettings, GuiScrollState,
+        GuiSizeConstraints, GuiSliderState, GuiSliderValue, GuiSortingOrder, GuiSpace, GuiText,
+        GuiTextFormat, GuiTextInput, GuiTextInputSettings, GuiTextSelection, GuiTextVars,
+        GuiTooltip, GuiTooltipError, GuiTooltipSettings, GuiTooltipState, GuiTooltips,
+        GuiTransform, GuiTransitionCallback, GuiTransitionComplete, GuiTransitionHook,
+        GuiTransitionMut, GuiTransitionState, GuiTransitions, GuiTreeContent, GuiTreeContentError,
+        GuiTreeContentState, GuiTreeItem, GuiTreeNode, GuiTreeNodeState, GuiTreeSettings,
+        GuiTreeState, GuiTweenComplete, GuiTweenMut, GuiTweenOptions, GuiTweenProperty,
+        GuiTweenState, GuiTweenTarget, GuiTweens, GuiTypedTransitionMut, GuiView, GuiViewSize,
+        GuiViewState, GuiVirtualList, GuiVirtualListState, GuiWindowState, GuiWorldExt,
+        ListInteractionSettings, ListLayoutSettings, ListLayoutType, ListNavigationDirection,
+        ListSelectionMode, PopupMenuTemplates, RelationType, TransitionEditError,
+        TransitionEditValue, TransitionListenerId, TransitionPlayOptions, TranslationTable,
+        TreeSettings,
     };
     pub use crate::{FairyGuiAppExt, GuiExtension, GuiExtensionError, GuiExtensionState};
     pub use crate::{
@@ -379,6 +382,7 @@ impl Plugin for FairyGuiPlugin {
                     // ECS roots register packages after the Advance snapshot.
                     // Refresh before preparing or spawning their first text views.
                     runtime::text_measure::sync_assets,
+                    runtime::spawn_pending_objects,
                     runtime::spawn_pending_roots,
                     ecs::sync_gui_objects,
                     properties::sync,
@@ -497,8 +501,9 @@ impl Plugin for FairyGuiPlugin {
         app.add_systems(
             GuiUpdateSchedule,
             (
+                view::sync_root,
                 runtime::root_mount::prepare_mounts,
-                runtime::sync_ecs_roots,
+                runtime::sync_ecs_views,
                 runtime::windows::sync_ecs_windows,
                 runtime::root_mount::sync_mounts,
                 properties::sync,

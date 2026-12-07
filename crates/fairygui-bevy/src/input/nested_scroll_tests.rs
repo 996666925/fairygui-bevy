@@ -1,8 +1,6 @@
 use super::*;
 use crate::GuiWorldExt as _;
-use crate::{
-    FairyGuiPlugin, FairyGuiRoot, FuiAsset, GuiInput, GuiQuery, GuiTouchBegin, GuiVirtualList,
-};
+use crate::{FairyGuiPlugin, FuiAsset, GuiInput, GuiQuery, GuiTouchBegin, GuiView, GuiVirtualList};
 use bevy::ecs::system::SystemState;
 use bevy::window::PrimaryWindow;
 
@@ -40,7 +38,7 @@ fn fixture() -> (App, Entity, Entity, Vec<Entity>) {
             package,
             res_key: "ui/ScrollPane".into(),
         });
-    let owner = app.world_mut().spawn(FairyGuiRoot::new(asset, "Main")).id();
+    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
     let mut window = Window {
         focused: true,
         ..default()

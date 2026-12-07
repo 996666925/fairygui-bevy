@@ -96,7 +96,7 @@ fn fixture_with_fonts(
     let owner = app
         .world_mut()
         .spawn((
-            FairyGuiRoot::new(asset, "Label"),
+            GuiView::new(asset, "Label"),
             GuiText::new(source),
             GuiTextFormat {
                 font_size: 24,
