@@ -31,6 +31,9 @@ pub(crate) mod global_wait;
 #[cfg(test)]
 #[path = "group_tests.rs"]
 mod group_tests;
+#[cfg(test)]
+#[path = "image_source_tests.rs"]
+mod image_source_tests;
 #[path = "object_drag.rs"]
 pub(crate) mod object_drag;
 #[cfg(test)]
@@ -3313,60 +3316,6 @@ fn spawn_object(
     Some(entity_id)
 }
 
-/// 按对象当前引用的资源取出它的图集切片。
-///
-/// 有两条查找路径：
-/// - **图片对象**记的是条目编号，按编号找；
-/// - **装载器与按钮**的图标是地址（`url` / `icon`），齿轮与过渡改的正是它，
-///   因此要按名字找。
-///
-/// 按对象记录的源包过滤资源编号；显式 ui:// 地址只接受它声明的所属包。
-fn resolve_current_sprite(
-    assets: &Assets<FuiAsset>,
-    gobject: &fairygui_core::GObject,
-) -> Option<fairygui_core::package::AtlasSprite> {
-    if let Some(item_id) = gobject.content_item_id()
-        && let Some(sprite) = assets.iter().find_map(|(_, asset)| {
-            if gobject
-                .source_package_id()
-                .is_some_and(|id| id != asset.package.id())
-            {
-                return None;
-            }
-            let index = asset.package.item_index_by_id(item_id)?;
-            asset.package.sprite_for(index).cloned()
-        })
-    {
-        return Some(sprite);
-    }
-
-    let url = match gobject.control() {
-        fairygui_core::widget::ControlData::Loader(data) => data.url.as_deref(),
-        fairygui_core::widget::ControlData::Button(data) => data.icon.as_deref(),
-        fairygui_core::widget::ControlData::Label(data) => data.icon.as_deref(),
-        _ => None,
-    }?;
-
-    assets.iter().find_map(|(_, asset)| {
-        let index = if url.starts_with("ui://") {
-            asset.package.resolve_local_url(url)?
-        } else {
-            if gobject
-                .source_package_id()
-                .is_some_and(|id| id != asset.package.id())
-            {
-                return None;
-            }
-            asset.package.item_index_by_name(url.rsplit('/').next()?)?
-        };
-        let index = asset.package.resolve(
-            index,
-            &gobject.resource_context().load_context(&asset.package),
-        );
-        asset.package.sprite_for(index).cloned()
-    })
-}
-
 /// 装载器解析出来的资源。
 struct LoadedSource {
     /// 图集或独立图片的文件路径。
@@ -3795,6 +3744,7 @@ pub(crate) fn sync_input_text(
 /// 把脏对象的变化同步到已有实体。
 ///
 /// 只有被属性 setter 标记过的对象才会被处理，因此界面静止时几乎没有开销。
+/// 图片保留生成时的图集描述；Loader 换源和图片填充由各自的系统处理。
 // 这里一次性列出同步所需的全部组件；拆成类型别名反而更难对照。
 #[allow(clippy::type_complexity)]
 pub(crate) fn sync_dirty(
@@ -3810,8 +3760,6 @@ pub(crate) fn sync_dirty(
         &mut UiTransform,
         &mut Visibility,
         Option<&mut ScrollPosition>,
-        Option<&mut ImageNode>,
-        Option<&BaseTint>,
         Option<&mut Text>,
         Option<&mut TextFont>,
         Option<&mut bevy::text::LineHeight>,
@@ -3847,8 +3795,6 @@ pub(crate) fn sync_dirty(
             mut transform,
             mut visibility,
             scroll_position,
-            mut image_node,
-            _base_tint,
             mut text,
             mut text_font,
             mut line_height,
@@ -3935,22 +3881,6 @@ pub(crate) fn sync_dirty(
                     **height = next;
                 }
             }
-        }
-
-        // 图标或纹理变化：按新的条目重取图集切片。
-        //
-        // 这里只更新子区域，不换纹理句柄——同一切换通常发生在同一张图集内。
-        // 若切换到了另一张图集，需要重建实体才会生效。
-        if flags & dirty::IMAGE != 0
-            && let Some(image_node) = image_node.as_mut()
-            && let Some(sprite) = resolve_current_sprite(&assets, gobject)
-        {
-            image_node.rect = Some(Rect::new(
-                sprite.rect.x,
-                sprite.rect.y,
-                sprite.rect.x + sprite.rect.width,
-                sprite.rect.y + sprite.rect.height,
-            ));
         }
 
         // Center-origin compensation depends on size. GImage's cached Sprite

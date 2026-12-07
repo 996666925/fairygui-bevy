@@ -354,3 +354,52 @@ fn component_loaders_retain_their_branch_until_an_explicit_reload() {
         fairygui_core::Size::new(40., 20.)
     );
 }
+
+#[test]
+fn image_fill_keeps_captured_branch_and_hd_slice_after_global_defaults_change() {
+    let (mut app, asset, package) = fixture();
+    let item = package
+        .items()
+        .iter()
+        .find(|item| item.item_type == PackageItemType::Image)
+        .unwrap();
+    select(&mut app, "night", Some(1));
+    let owner = app
+        .world_mut()
+        .spawn(FairyGuiRoot::new(asset, &item.name))
+        .id();
+    app.update();
+    let id = object(&app, owner);
+    let entity = view(&app, id);
+    let expected = app.world().get::<ImageNode>(entity).unwrap().clone();
+    select(&mut app, "day", Some(0));
+    for amount in [0.25, 0.75, 1.] {
+        {
+            let mut fill = app
+                .world_mut()
+                .get_mut::<crate::GuiImageFill>(entity)
+                .unwrap();
+            fill.method = fairygui_core::widget::FillMethod::Horizontal;
+            fill.amount = amount;
+        }
+        app.update();
+        assert_eq!(view(&app, id), entity);
+        assert_eq!(
+            app.world().get::<ImageNode>(entity).unwrap().image,
+            expected.image
+        );
+        assert_eq!(
+            app.world().get::<ImageNode>(entity).unwrap().rect,
+            expected.rect
+        );
+        assert_eq!(
+            app.world()
+                .non_send::<GuiRuntime>()
+                .store()
+                .object(id)
+                .unwrap()
+                .content_item_id(),
+            Some("v0hd")
+        );
+    }
+}

@@ -74,17 +74,12 @@ fn drive(
         }
         1 if elapsed >= 16 && ui.p0().view(state.owner.unwrap()).is_some() => {
             let view = ui.p0().view(state.owner.unwrap()).unwrap();
-            // Preserve the exported atlas descriptor. IMAGE dirtiness can
-            // republish that rect when fill changes; a 2x2 replacement texture
-            // would then sample coordinates outside the synthetic texture.
+            // Use a custom rectangle so fill edits cannot accidentally restore
+            // the exported package slice. The four GPU quadrants use this rect.
             let mut descriptor = images.get(view).unwrap().clone();
-            let Some(original) = textures.get(&descriptor.image) else {
-                return;
-            };
-            let size = original.size();
-            let rect = descriptor
-                .rect
-                .unwrap_or(Rect::from_corners(Vec2::ZERO, size.as_vec2()));
+            let size = UVec2::new(64, 48);
+            let rect = Rect::new(8., 6., 56., 42.);
+            descriptor.rect = Some(rect);
             let mut rgba = Vec::with_capacity((size.x * size.y * 4) as usize);
             for y in 0..size.y {
                 for x in 0..size.x {
@@ -119,6 +114,11 @@ fn drive(
             assert!(entities.contains(state.child.unwrap()));
             let image = images.get(view).unwrap();
             assert!(!image.flip_x && !image.flip_y);
+            assert_eq!(
+                image.rect,
+                Some(Rect::new(8., 6., 56., 42.)),
+                "display edits must retain the image descriptor"
+            );
             let expected_flip = match state.stage {
                 0 | 4..=11 => FlipType::Horizontal,
                 1 => FlipType::Vertical,

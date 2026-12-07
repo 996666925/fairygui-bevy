@@ -2427,6 +2427,9 @@ cargo run -p fairygui-core --bin dump_fui -- crates/fairygui-core/tests/fixtures
 
 部分不支持的子特性通过 `tracing` 输出提示；完整限制以此表及各专题文档为准。
 
+GImage 的填充、翻转和颜色修改保留创建时的图集与裁切区域，不会因同 ID 包的其他副本而重新选取资源。
+`--smoke-image-flip` 同时验证自定义裁切区域在填充和显示属性变更后保持不变。
+
 ## 测试
 
 ```bash
