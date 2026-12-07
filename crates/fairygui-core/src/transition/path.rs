@@ -53,7 +53,7 @@ pub struct PathPoint {
 }
 
 impl PathPoint {
-    /// 直线段的锚点。
+    /// 使用默认 Catmull-Rom 样条类型的锚点。
     pub fn new(x: f32, y: f32) -> Self {
         Self {
             x,
@@ -197,7 +197,8 @@ impl GPath {
             }
         }
 
-        self.evaluate(&self.segments[last], 1.0)
+        // Native paths with zero total length do not select a segment until t == 1.
+        Point::ZERO
     }
 
     /// 求某一小段在比例 `t` 处的位置。
@@ -301,7 +302,7 @@ impl GPath {
 
             if current.curve_type == CurveType::CatmullRom {
                 spline.push(current.position());
-            } else if spline.len() > 1 {
+            } else if !spline.is_empty() {
                 spline.push(current.position());
                 self.push_spline_segment(&mut spline);
             }
@@ -410,6 +411,10 @@ pub fn bounding_box(path: &GPath) -> Size {
 
     Size::new(max_x - min_x, max_y - min_y)
 }
+
+#[cfg(test)]
+#[path = "path_reference_tests.rs"]
+mod reference_tests;
 
 #[cfg(test)]
 mod tests {

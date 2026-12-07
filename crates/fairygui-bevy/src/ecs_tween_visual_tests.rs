@@ -190,3 +190,72 @@ fn invalid_path_or_color_preserves_playback_and_empty_path_uses_native_origin() 
         GuiTweenOptions::default()
     ));
 }
+
+#[test]
+fn isolated_spline_segment_follows_native_path_through_seek_yoyo_and_completion() {
+    let (mut app, owner, view) = fixture(ObjectType::Image);
+    let path = GPath::new(&[
+        PathPoint::straight(10., 20.),
+        PathPoint::spline(110., 20.),
+        PathPoint::straight(210., 120.),
+        PathPoint::straight(310., 120.),
+    ]);
+    assert!(app.world_mut().gui_mut(owner).unwrap().tween_with_options(
+        GuiTweenTarget::Path(path),
+        GuiTweenOptions {
+            duration: 2.,
+            repeat: 1,
+            yoyo: true,
+            ease: 0,
+            ..default()
+        }
+    ));
+    advance(&mut app, 1.);
+    assert_eq!(position(&app, view), Vec2::new(160., 70.));
+    app.world_mut()
+        .gui_mut(view)
+        .unwrap()
+        .tween_mut(GuiTweenProperty::Xy)
+        .unwrap()
+        .set_paused(true);
+    app.world_mut()
+        .gui_mut(owner)
+        .unwrap()
+        .tween_mut(GuiTweenProperty::Xy)
+        .unwrap()
+        .seek(0.5);
+    app.update();
+    assert!((position(&app, view) - Vec2::new(95.35534, 20.)).length() < 0.001);
+    app.world_mut()
+        .gui_mut(owner)
+        .unwrap()
+        .tween_mut(GuiTweenProperty::Xy)
+        .unwrap()
+        .seek(3.);
+    app.update();
+    assert_eq!(position(&app, view), Vec2::new(160., 70.));
+    app.world_mut()
+        .gui_mut(view)
+        .unwrap()
+        .tween_mut(GuiTweenProperty::Xy)
+        .unwrap()
+        .finish();
+    app.update();
+    assert_eq!(position(&app, view), Vec2::new(10., 20.));
+}
+#[test]
+fn coincident_path_anchors_use_native_origin_until_final_sample() {
+    let (mut app, owner, view) = fixture(ObjectType::Image);
+    app.world_mut().gui_mut(owner).unwrap().tween(
+        GuiTweenTarget::Path(GPath::new(&[
+            PathPoint::straight(40., 30.),
+            PathPoint::straight(40., 30.),
+        ])),
+        1.,
+        0,
+    );
+    advance(&mut app, 0.5);
+    assert_eq!(position(&app, view), Vec2::ZERO);
+    advance(&mut app, 0.5);
+    assert_eq!(position(&app, view), Vec2::new(40., 30.));
+}
