@@ -185,12 +185,7 @@ fn load_state(
     if !url.starts_with("ui://") {
         return image_state(server, images, url.to_owned(), retry);
     }
-    let Some((asset, index)) = assets.iter().find_map(|(_, asset)| {
-        asset
-            .package
-            .resolve_local_url(url)
-            .map(|index| (asset, index))
-    }) else {
+    let Some((_, asset, index)) = gui.resolve_package_asset(assets, url) else {
         return State::Failed(Failure::MissingResource);
     };
     let context = gui
@@ -307,12 +302,8 @@ pub(crate) fn sync_loader_status(
             && show_error
             && let Some(reference) = gui.loader_error_template.clone()
         {
-            assets.iter().find_map(|(id, asset)| {
-                asset
-                    .package
-                    .resolve_local_url(&reference)
-                    .map(|index| (id, asset.package.clone(), index))
-            })
+            gui.resolve_package_asset(&assets, &reference)
+                .map(|(id, asset, index)| (id, asset.package.clone(), index))
         } else {
             None
         };

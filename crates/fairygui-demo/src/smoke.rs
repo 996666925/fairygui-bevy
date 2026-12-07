@@ -1,5 +1,10 @@
 //! Optional end-to-end demo check using actual Bevy layout and focus handling.
 use super::*;
+#[path = "smoke_package_assets.rs"]
+mod package_assets;
+pub(super) fn install_package_assets(app: &mut App) {
+    package_assets::install(app);
+}
 #[path = "smoke_tween_visual.rs"]
 mod tween_visual;
 pub(super) fn install_tween_visual(app: &mut App) {

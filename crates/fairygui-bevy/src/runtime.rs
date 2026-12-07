@@ -34,6 +34,9 @@ mod group_tests;
 #[path = "object_drag.rs"]
 pub(crate) mod object_drag;
 #[cfg(test)]
+#[path = "package_asset_tests.rs"]
+mod package_asset_tests;
+#[cfg(test)]
 #[path = "plain_root_tests.rs"]
 mod plain_root_tests;
 #[cfg(test)]
@@ -2388,7 +2391,11 @@ pub fn spawn_pending_roots(
             store,
             entities,
             asset,
-            &assets,
+            templates::PackageAssets {
+                assets: &assets,
+                registry: &runtime.registry,
+                handles: &runtime.package_handles,
+            },
             &runtime.object_assets,
             &asset_server,
             image_assets.resources(),
@@ -2809,7 +2816,11 @@ pub fn spawn_pending_objects(
             &runtime.store,
             &mut runtime.entities,
             asset,
-            &assets,
+            templates::PackageAssets {
+                assets: &assets,
+                registry: &runtime.registry,
+                handles: &runtime.package_handles,
+            },
             &runtime.object_assets,
             &asset_server,
             image_assets.resources(),
@@ -2890,7 +2901,7 @@ fn spawn_object(
     store: &ObjectStore,
     entities: &mut HashMap<GObjectId, Entity>,
     asset: Option<&FuiAsset>,
-    assets: &Assets<FuiAsset>,
+    package_assets: templates::PackageAssets<'_, '_>,
     object_assets: &HashMap<GObjectId, Handle<FuiAsset>>,
     asset_server: &AssetServer,
     image_assets: crate::atlas::ImageResources<'_>,
@@ -2899,6 +2910,7 @@ fn spawn_object(
     object: GObjectId,
     parent: Option<Entity>,
 ) -> Option<Entity> {
+    let assets = package_assets.assets;
     let gobject = store.object(object)?;
     // A layout parent can own a different package (e.g. GRoot/MainMenu with a
     // Basics dropdown). Resolve at every recursion boundary before view creation.
@@ -3096,13 +3108,7 @@ fn spawn_object(
         && let Some(url) = data.url.as_deref()
     {
         let source_asset = if url.starts_with("ui://") {
-            if asset.is_some_and(|asset| asset.package.resolve_local_url(url).is_some()) {
-                asset
-            } else {
-                assets
-                    .iter()
-                    .find_map(|(_, asset)| asset.package.resolve_local_url(url).map(|_| asset))
-            }
+            package_assets.resolve(url).map(|(_, asset, _)| asset)
         } else {
             asset
         };
@@ -3284,7 +3290,7 @@ fn spawn_object(
             store,
             entities,
             asset,
-            assets,
+            package_assets,
             object_assets,
             asset_server,
             image_assets,

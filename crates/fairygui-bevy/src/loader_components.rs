@@ -133,11 +133,16 @@ pub(crate) fn sync_loader_components(
         else {
             continue;
         };
-        let Some((asset_id, package, index)) = assets.iter().find_map(|(id, asset)| {
-            let index = asset.package.resolve_local_url(&url)?;
-            (asset.package.item(index)?.item_type == PackageItemType::Component)
-                .then(|| (id, asset.package.clone(), index))
-        }) else {
+        let Some((asset_id, package, index)) = gui
+            .resolve_package_asset(&assets, &url)
+            .filter(|(_, asset, index)| {
+                asset
+                    .package
+                    .item(*index)
+                    .is_some_and(|item| item.item_type == PackageItemType::Component)
+            })
+            .map(|(id, asset, index)| (id, asset.package.clone(), index))
+        else {
             continue;
         };
         let Some(handle) = assets.get_strong_handle(asset_id) else {

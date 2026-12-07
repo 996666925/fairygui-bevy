@@ -75,12 +75,9 @@ pub(crate) fn sync_movie_sources(
             continue;
         }
         let package = if url.starts_with("ui://") {
-            assets.iter().find_map(|(_, asset)| {
-                asset
-                    .package
-                    .resolve_local_url(url)
-                    .map(|index| (asset, index))
-            })
+            runtime
+                .resolve_package_asset(&assets, url)
+                .map(|(_, asset, index)| (asset, index))
         } else {
             None
         };

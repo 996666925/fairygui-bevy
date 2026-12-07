@@ -9,7 +9,53 @@ pub(super) struct ResolvedTemplate {
     pub handle: Handle<FuiAsset>,
 }
 
+/// Package URL selection shared by initial view creation and later Loader updates.
+#[derive(Clone, Copy)]
+pub(super) struct PackageAssets<'a, 'r> {
+    pub assets: &'a Assets<FuiAsset>,
+    pub registry: &'r fairygui_core::package::PackageRegistry,
+    pub handles: &'r HashMap<String, Handle<FuiAsset>>,
+}
+impl<'a> PackageAssets<'a, '_> {
+    /// Registered packages are authoritative, including missing items/assets.
+    /// Otherwise discover late-loaded assets that have not been registered yet.
+    pub fn resolve(
+        self,
+        url: &str,
+    ) -> Option<(bevy::asset::AssetId<FuiAsset>, &'a FuiAsset, usize)> {
+        let rest = url.strip_prefix("ui://")?;
+        let registered = if let Some((name, _)) = rest.split_once('/') {
+            self.registry.get_by_name(name)
+        } else {
+            self.registry.get_by_id(rest.get(..8)?)
+        };
+        if let Some(package) = registered {
+            let handle = self.handles.get(package.id())?;
+            let asset = self.assets.get(handle)?;
+            let index = asset.package.resolve_local_url(url)?;
+            return Some((handle.id(), asset, index));
+        }
+        self.assets.iter().find_map(|(id, asset)| {
+            let index = asset.package.resolve_local_url(url)?;
+            Some((id, asset, index))
+        })
+    }
+}
+
 impl GuiRuntime {
+    pub(super) fn resolve_package_asset<'a>(
+        &self,
+        assets: &'a Assets<FuiAsset>,
+        url: &str,
+    ) -> Option<(bevy::asset::AssetId<FuiAsset>, &'a FuiAsset, usize)> {
+        PackageAssets {
+            assets,
+            registry: &self.registry,
+            handles: &self.package_handles,
+        }
+        .resolve(url)
+    }
+
     /// Resolve a local resource name or either native ui:// URL form. Pool
     /// identities always use package/item IDs, independent of the input alias.
     pub(super) fn resolve_template(
