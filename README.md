@@ -1443,14 +1443,19 @@ fn play(mut gui: GuiMut, target: Entity) {
 
 通过 `object.tween_with_options(target, GuiTweenOptions { .. })` 可设置延迟、缓动、
 重复次数、往返、取整和时间倍率；负数重复次数表示无限循环，正数表示额外重复次数。
-默认缓动为 QuadOut。`GuiTweenTarget::Progress(value)` 修改进度条的原始数值，显示比例
+默认缓动为 QuadOut，未知缓动编号也按原版回退到 QuadOut。
+`ease_overshoot_or_amplitude` 控制 Back 超调量或 Elastic 振幅，默认 `1.70158`；
+`ease_period` 为 Elastic 周期（秒），默认 `0` 自动取时长的 `0.3` 倍，
+ElasticInOut 取 `0.45` 倍。Elastic 振幅小于 `1` 时按 `1` 计算，
+这些参数不影响其他缓动。非有限参数返回 false 并保留当前播放。
+`GuiTweenTarget::Progress(value)` 修改进度条的原始数值，显示比例
 仍按范围裁剪；通用补间使用 f32 数值。无效参数返回 false，并保留当前补间。
 `GuiProgressState::is_tweening()` 同时反映通用进度值补间和进度条自身的数值补间。
 Cooldown 演示使用生成绑定和两条独立的原生循环补间（0→100 用 5 秒，10→0 用 10 秒），
 界面销毁时自动回收；`--smoke-cooldown` 验证缓动、循环、图标和销毁。
 
 通用补间可以通过 `gui.tween(entity, property)` 或只读 `GuiTweens` 查询当前样本、
-经过时间、时长、延迟、暂停状态和时间倍率。`gui.tween_mut(entity, property)` 与
+经过时间、时长、延迟、缓动编号及参数、暂停状态和时间倍率。`gui.tween_mut(entity, property)` 与
 `object.tween_mut(property)` 返回直接编辑器，提供 `set_paused`、`set_time_scale`、
 `seek`、`finish` 和 `stop`，根／窗口拥有者与实际视图实体均可使用。
 `seek` 时间包含初始延迟，已开始的补间回跳到延迟前时停在起点；暂停或零倍率不自动恢复。
@@ -1474,7 +1479,7 @@ Cooldown 演示使用生成绑定和两条独立的原生循环补间（0→100 
 不额外叠加当前位置，使用原版分段长度比例；与 Position 共用 `GuiTweenProperty::Xy`，
 互相替换。非有限路径和颜色保留旧补间，空路径按原版取 `(0, 0)`。
 路径和颜色都支持循环、往返、暂停、调速、跳转及完成事件；
-`--smoke-tween-visual` 验证实际图形、图片和文字渲染，以及抖动的运动、暂停、归位和销毁。
+`--smoke-tween-visual` 验证实际图形、图片和文字渲染，以及抖动的运动、暂停、归位、销毁和自定义 Elastic 超调。
 
 `GuiTweenTarget::Shake { amplitude }` 围绕调用时的局部位置抖动，振幅随缓动衰减，
 两个轴独立选择正负方向，不累计位置偏移；取整选项不影响抖动样本。它与位置和路径

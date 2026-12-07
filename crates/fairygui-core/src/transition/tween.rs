@@ -10,7 +10,7 @@
 
 use crate::geom::Point;
 use crate::object::{GObjectId, ObjectStore};
-use crate::transition::ease::{EaseType, evaluate};
+use crate::transition::ease::{EaseType, evaluate_with_parameters};
 use crate::transition::path::GPath;
 
 /// 补间值：四个浮点分量。
@@ -103,6 +103,9 @@ pub struct TweenState {
     value: TweenValue,
     elapsed: f32,
     duration: f32,
+    ease_type: EaseType,
+    ease_overshoot_or_amplitude: f32,
+    ease_period: f32,
     delay: f32,
     time_scale: f32,
     paused: bool,
@@ -122,6 +125,15 @@ impl TweenState {
     }
     pub fn duration(&self) -> f32 {
         self.duration
+    }
+    pub fn ease_type(&self) -> EaseType {
+        self.ease_type
+    }
+    pub fn ease_overshoot_or_amplitude(&self) -> f32 {
+        self.ease_overshoot_or_amplitude
+    }
+    pub fn ease_period(&self) -> f32 {
+        self.ease_period
     }
     pub fn delay(&self) -> f32 {
         self.delay
@@ -157,6 +169,8 @@ pub struct Tween {
     duration: f32,
     /// 缓动类型。
     ease_type: EaseType,
+    ease_overshoot_or_amplitude: f32,
+    ease_period: f32,
     /// 重复次数，`0` 表示不重复。
     repeat: i32,
     /// 是否往复。
@@ -191,6 +205,8 @@ impl Default for Tween {
             duration: 0.0,
             // 官方默认缓动是 QuadOut。
             ease_type: 5,
+            ease_overshoot_or_amplitude: 1.70158,
+            ease_period: 0.0,
             repeat: 0,
             yoyo: false,
             snapping: false,
@@ -244,6 +260,18 @@ impl Tween {
         self
     }
 
+    /// Set the native elastic amplitude or back overshoot.
+    pub fn with_ease_overshoot_or_amplitude(mut self, value: f32) -> Self {
+        self.ease_overshoot_or_amplitude = value;
+        self
+    }
+
+    /// Set the elastic period in seconds; zero chooses the native duration ratio.
+    pub fn with_ease_period(mut self, period: f32) -> Self {
+        self.ease_period = period;
+        self
+    }
+
     /// 设置重复与往复。
     pub fn with_repeat(mut self, repeat: i32, yoyo: bool) -> Self {
         self.repeat = repeat;
@@ -287,6 +315,9 @@ impl Tween {
             value: self.value,
             elapsed: self.elapsed,
             duration: self.duration,
+            ease_type: self.ease_type,
+            ease_overshoot_or_amplitude: self.ease_overshoot_or_amplitude,
+            ease_period: self.ease_period,
             delay: self.delay,
             time_scale: self.time_scale,
             paused: self.paused,
@@ -415,10 +446,12 @@ impl Tween {
         }
 
         // 往复时把时间镜像，使缓动曲线反向走一遍。
-        let progress = evaluate(
+        let progress = evaluate_with_parameters(
             self.ease_type,
             if reversed { self.duration - time } else { time },
             self.duration,
+            self.ease_overshoot_or_amplitude,
+            self.ease_period,
         );
 
         let previous = self.value;

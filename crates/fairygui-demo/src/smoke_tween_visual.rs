@@ -264,6 +264,55 @@ fn drive(
             );
             assert!(gui.tweens(graph).is_none());
             assert_eq!(done.0.len(), 6);
+            let mut object = edit.get_mut(graph).unwrap();
+            object.set_position(Vec2::new(180., 200.));
+            assert!(object.tween_with_options(
+                GuiTweenTarget::Position(Vec2::new(620., 200.)),
+                GuiTweenOptions {
+                    duration: 2.5,
+                    ease: 23,
+                    ease_overshoot_or_amplitude: 2.,
+                    ease_period: 0.7,
+                    ..default()
+                },
+            ));
+            let mut tween = object.tween_mut(GuiTweenProperty::Xy).unwrap();
+            tween.set_paused(true);
+            tween.seek(0.3125);
+            next = true;
+        }
+        9 if elapsed >= 8 => {
+            let graph = state.actors[0];
+            // Official ElasticOut sample at 1/8 duration with amplitude 2, period 0.7s.
+            let position = gui.transform(graph).unwrap().position();
+            assert!((position.x - 900.4453).abs() < 0.01);
+            assert_eq!(position.y, 200.);
+            let tween = gui.tween(graph, GuiTweenProperty::Xy).unwrap();
+            assert_eq!(tween.ease_type(), 23);
+            assert_eq!(tween.ease_period(), 0.7);
+            assert_eq!(tween.ease_overshoot_or_amplitude(), 2.);
+            let node = nodes.get(gui.view(graph).unwrap()).unwrap();
+            assert!(matches!(node.left, Val::Px(x) if (x - position.x).abs() < 0.001));
+            commands
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk("target/fairygui-demo-tween-ease.png"));
+            assert_eq!(done.0.len(), 6);
+            next = true;
+        }
+        10 if elapsed >= 8 => {
+            edit.tween_mut(state.actors[0], GuiTweenProperty::Xy)
+                .unwrap()
+                .finish();
+            next = true;
+        }
+        11 if elapsed >= 8 => {
+            let graph = state.actors[0];
+            assert_eq!(
+                gui.transform(graph).unwrap().position(),
+                Vec2::new(620., 200.)
+            );
+            assert!(gui.tweens(graph).is_none());
+            assert_eq!(done.0.len(), 7);
             // Active shake is disposed with its hierarchy without another completion.
             edit.get_mut(graph).unwrap().tween_with_options(
                 GuiTweenTarget::Shake { amplitude: 40. },
@@ -276,16 +325,16 @@ fn drive(
             commands.entity(state.panel.unwrap()).despawn();
             next = true;
         }
-        9 if elapsed >= 8 => {
+        12 if elapsed >= 8 => {
             assert!(
                 state
                     .views
                     .iter()
                     .all(|&entity| existing.get(entity).is_err())
             );
-            assert_eq!(done.0.len(), 6);
+            assert_eq!(done.0.len(), 7);
             println!(
-                "demo smoke PASSED: native quadratic/cubic path samples, image/graph/text color tweens, rendered positions, paused seek, final values, native shake motion/paused seek/return/disposal and one-shot completions"
+                "demo smoke PASSED: native quadratic/cubic path samples, image/graph/text color tweens, rendered positions, paused seek, final values, native shake motion/paused seek/return/disposal, custom elastic overshoot and one-shot completions"
             );
             exit.write(AppExit::Success);
             next = true;

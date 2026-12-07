@@ -132,6 +132,7 @@ fn delay_speed_yoyo_snapping_and_validation_preserve_active_tweens() {
         yoyo: true,
         snapping: true,
         time_scale: 2.,
+        ..default()
     };
     app.world_mut()
         .gui_mut(owner)

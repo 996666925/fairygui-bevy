@@ -2,6 +2,44 @@
 //!
 //! 类型编号与官方 `EaseType` 一致，因此描述里记录的类型可以直接使用。
 
+// Author: Daniele Giardini - http://www.demigiant.com
+// Created: 2014/07/19 14:11
+//
+// License Copyright (c) Daniele Giardini.
+// This work is subject to the terms at http://dotween.demigiant.com/license.php
+//
+// =============================================================
+// Contains Daniele Giardini's C# port of the easing equations created by Robert Penner
+// (all easing equations except for Flash, InFlash, OutFlash, InOutFlash,
+// which use some parts of Robert Penner's equations but were created by Daniele Giardini)
+// http://robertpenner.com/easing, see license below:
+// =============================================================
+//
+// TERMS OF USE - EASING EQUATIONS
+//
+// Open source under the BSD License.
+//
+// Copyright ? 2001 Robert Penner
+// All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without modification,
+// are permitted provided that the following conditions are met:
+//
+// - Redistributions of source code must retain the above copyright notice,
+// this list of conditions and the following disclaimer.
+// - Redistributions in binary form must reproduce the above copyright notice,
+// this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+// - Neither the name of the author nor the names of contributors may be used to endorse
+// or promote products derived from this software without specific prior written permission.
+// - THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+// AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+// THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
+// IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+// SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+// LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT,
+// STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
+// EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
 use std::f32::consts::PI;
 
 /// 缓动类型编号。
@@ -15,6 +53,19 @@ const DEFAULT_AMPLITUDE: f32 = 1.70158;
 /// `time` 是已过去的时长，`duration` 是总时长，返回值在 0~1 之间
 /// （弹性与回弹类会短暂超出这个范围，这是它们的特性）。
 pub fn evaluate(ease_type: EaseType, time: f32, duration: f32) -> f32 {
+    evaluate_with_parameters(ease_type, time, duration, DEFAULT_AMPLITUDE, 0.0)
+}
+
+/// Evaluate with native elastic amplitude/back overshoot and elastic period.
+/// A zero period selects 0.3 * duration (0.45 for ElasticInOut).
+/// Amplitudes below one use one for elastic curves; back curves use the value directly.
+pub fn evaluate_with_parameters(
+    ease_type: EaseType,
+    time: f32,
+    duration: f32,
+    overshoot_or_amplitude: f32,
+    period: f32,
+) -> f32 {
     if duration <= 0.0 {
         return 1.0;
     }
@@ -124,19 +175,11 @@ pub fn evaluate(ease_type: EaseType, time: f32, duration: f32) -> f32 {
             }
         }
 
-        22 => elastic(t, DEFAULT_AMPLITUDE, 0.3, true),
-        23 => elastic(t, DEFAULT_AMPLITUDE, 0.3, false),
-        24 => {
-            if t < 0.5 {
-                elastic(t * 2.0, DEFAULT_AMPLITUDE, 0.45, true) / 2.0
-            } else {
-                elastic(t * 2.0 - 1.0, DEFAULT_AMPLITUDE, 0.45, false) / 2.0 + 0.5
-            }
-        }
+        22..=24 => elastic(t, duration, overshoot_or_amplitude, period, ease_type),
 
-        25 => back_in(t, DEFAULT_AMPLITUDE),
-        26 => back_out(t, DEFAULT_AMPLITUDE),
-        27 => back_in_out(t, DEFAULT_AMPLITUDE),
+        25 => back_in(t, overshoot_or_amplitude),
+        26 => back_out(t, overshoot_or_amplitude),
+        27 => back_in_out(t, overshoot_or_amplitude),
 
         28 => 1.0 - bounce_out(1.0 - t),
         29 => bounce_out(t),
@@ -148,20 +191,39 @@ pub fn evaluate(ease_type: EaseType, time: f32, duration: f32) -> f32 {
             }
         }
 
-        // 0 与未知类型都按线性处理。
-        _ => t,
+        0 => t,
+        // Native Custom and unknown IDs fall back to QuadOut.
+        _ => -t * (t - 2.0),
     }
 }
 
-fn elastic(t: f32, amplitude: f32, period: f32, entering: bool) -> f32 {
+fn elastic(t: f32, duration: f32, amplitude: f32, period: f32, kind: EaseType) -> f32 {
     if t == 0.0 || t == 1.0 {
         return t;
     }
-
-    let s = period / 4.0;
-    let value = amplitude * 2.0f32.powf(-10.0 * t) * ((t - s) * (2.0 * PI) / period).sin() + 1.0;
-
-    if entering { value } else { 1.0 - (value - 1.0) }
+    let period = if period == 0.0 {
+        duration * if kind == 24 { 0.45 } else { 0.3 }
+    } else {
+        period
+    };
+    let (amplitude, phase) = if amplitude < 1.0 {
+        (1.0, period / 4.0)
+    } else {
+        (amplitude, period / (2.0 * PI) * (1.0 / amplitude).asin())
+    };
+    let wave = |time: f32| ((time * duration - phase) * (2.0 * PI) / period).sin();
+    match kind {
+        22 => -amplitude * 2.0f32.powf(10.0 * (t - 1.0)) * wave(t - 1.0),
+        23 => amplitude * 2.0f32.powf(-10.0 * t) * wave(t) + 1.0,
+        _ => {
+            let time = t * 2.0 - 1.0;
+            if time < 0.0 {
+                -0.5 * amplitude * 2.0f32.powf(10.0 * time) * wave(time)
+            } else {
+                0.5 * amplitude * 2.0f32.powf(-10.0 * time) * wave(time) + 1.0
+            }
+        }
+    }
 }
 
 fn back_in(t: f32, overshoot: f32) -> f32 {
@@ -198,6 +260,10 @@ fn bounce_out(t: f32) -> f32 {
         7.5625 * t * t + 0.984375
     }
 }
+
+#[cfg(test)]
+#[path = "ease_reference_tests.rs"]
+mod reference_tests;
 
 #[cfg(test)]
 mod tests {
@@ -252,8 +318,8 @@ mod tests {
     }
 
     #[test]
-    fn unknown_type_falls_back_to_linear() {
-        assert!((evaluate(999, 0.3, 1.0) - 0.3).abs() < 1e-6);
+    fn unknown_type_falls_back_to_native_quad_out() {
+        assert!((evaluate(999, 0.3, 1.0) - 0.51).abs() < 1e-6);
     }
 
     #[test]

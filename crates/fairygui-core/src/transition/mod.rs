@@ -15,7 +15,7 @@ mod playback;
 mod playback_tests;
 mod tween;
 
-pub use ease::{EaseType, evaluate};
+pub use ease::{EaseType, evaluate, evaluate_with_parameters};
 pub use edit::{
     TransitionCallback, TransitionEditError, TransitionEditValue, TransitionListenerId,
 };

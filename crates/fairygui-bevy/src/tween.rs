@@ -92,6 +92,9 @@ impl GuiTweenMut<'_> {
 #[path = "ecs_tween_control_tests.rs"]
 mod control_tests;
 #[cfg(test)]
+#[path = "ecs_tween_ease_tests.rs"]
+mod ease_tests;
+#[cfg(test)]
 #[path = "ecs_tween_options_tests.rs"]
 mod options_tests;
 #[cfg(test)]
@@ -130,6 +133,10 @@ pub struct GuiTweenOptions {
     pub duration: f32,
     pub delay: f32,
     pub ease: i32,
+    /// Elastic amplitude or back overshoot; native default is 1.70158.
+    pub ease_overshoot_or_amplitude: f32,
+    /// Elastic period in seconds; zero selects the native duration ratio.
+    pub ease_period: f32,
     pub repeat: i32,
     pub yoyo: bool,
     pub snapping: bool,
@@ -141,6 +148,8 @@ impl Default for GuiTweenOptions {
             duration: 0.,
             delay: 0.,
             ease: 5,
+            ease_overshoot_or_amplitude: 1.70158,
+            ease_period: 0.,
             repeat: 0,
             yoyo: false,
             snapping: false,
@@ -176,7 +185,9 @@ impl GuiTweenTarget {
         object: crate::core::GObjectId,
         options: GuiTweenOptions,
     ) -> bool {
-        if !options.duration.is_finite()
+        if !options.ease_overshoot_or_amplitude.is_finite()
+            || !options.ease_period.is_finite()
+            || !options.duration.is_finite()
             || options.duration < 0.
             || !options.delay.is_finite()
             || options.delay < 0.
@@ -258,6 +269,8 @@ impl GuiTweenTarget {
             .with_duration(options.duration)
             .with_delay(options.delay)
             .with_ease(options.ease)
+            .with_ease_overshoot_or_amplitude(options.ease_overshoot_or_amplitude)
+            .with_ease_period(options.ease_period)
             .with_repeat(options.repeat, options.yoyo)
             .with_snapping(options.snapping)
             .with_time_scale(options.time_scale);
