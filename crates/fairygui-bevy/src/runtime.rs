@@ -164,13 +164,20 @@ pub struct GuiView {
 
 impl Default for GuiView {
     fn default() -> Self {
-        Self::new()
+        Self::empty()
     }
 }
 
 impl GuiView {
+    /// Instantiate a build-generated binding without passing its package handle.
+    /// Load and retain the package once before (or after) spawning the view.
+    /// Register its GUI extension separately to attach the binding automatically.
+    pub fn new<T: crate::GuiBinding>() -> Self {
+        Self::from_url(T::URL)
+    }
+
     /// Create an empty component container without loading a package.
-    pub fn new() -> Self {
+    pub fn empty() -> Self {
         Self::from_type(fairygui_core::package::ObjectType::Component)
     }
 
@@ -180,12 +187,6 @@ impl GuiView {
     /// asset handle in application state to keep it loaded.
     pub fn from_url(url: impl Into<String>) -> Self {
         Self::from_package(Handle::default(), url)
-    }
-
-    /// Instantiate a build-generated binding without passing its package handle.
-    /// Load and retain the package once before (or after) spawning the view.
-    pub fn from_binding<T: crate::GuiBinding>() -> Self {
-        Self::from_url(T::URL)
     }
 
     /// Instantiate a named component from an explicit package handle.

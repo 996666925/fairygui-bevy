@@ -35,11 +35,8 @@ mod ui {
 #[cfg(test)]
 mod ui_binding_tests;
 
-/// 主菜单所在的包与界面名。
+/// 主菜单所在的包。
 const MENU_PACKAGE: &str = "ui/MainMenu.fui";
-const MENU_ITEM: &str = "Main";
-/// 关闭按钮的条目名，与官方示例一致。
-const CLOSE_ITEM: &str = "CloseButton";
 
 /// Position manually created roots in the window for focused smoke fixtures.
 fn center_root(runtime: &mut GuiRuntime, index: usize, viewport: (f32, f32)) {
@@ -417,14 +414,10 @@ fn boot_menu(
 
     if demo.menu_owner.is_none() {
         let handle = asset_server.load::<FuiAsset>(MENU_PACKAGE);
-        demo.menu_owner = Some(
-            commands
-                .spawn(GuiView::from_url(format!("ui://MainMenu/{MENU_ITEM}")))
-                .id(),
-        );
+        demo.menu_owner = Some(commands.spawn(GuiView::new::<ui::main_menu::Main>()).id());
         let close_owner = commands
             .spawn((
-                GuiView::from_url(format!("ui://MainMenu/{CLOSE_ITEM}")),
+                GuiView::new::<ui::main_menu::CloseButton>(),
                 GuiDisplay::hidden(),
             ))
             .id();

@@ -32,30 +32,34 @@ Root 默认跟随主窗口的逻辑尺寸，可用 `with_window(window)` 指定�
 运行时将 `GObjectRef`、`GuiTransform` 等组件添加到原实体，初始化阶段添加 `GuiReady`。
 替换资源会重建原生对象及导出子控件，保留 View 实体、业务组件、显式属性和 observer。
 
-空容器直接使用 `GuiView::new()` 或 `GuiView::default()`，不需要 `.fui`：
+默认通过生成的绑定类型创建 View，不需要传包句柄或资源名：
 
 ```rust,ignore
-commands.spawn(GuiView::new().with_size(Vec2::new(320., 200.)));
+commands.spawn(GuiView::new::<ui::basics::DemoWindow>());
 ```
 
-包内组件可以使用 URL 或生成的绑定类型，不用每次传入包句柄：
+在启动时加载一次对应的包，并在应用资源中保留句柄：
 
 ```rust,ignore
 #[derive(Resource)]
 struct UiAssets { package: Handle<FuiAsset> }
 
-// 启动时加载一次，并在应用资源中保留句柄。
 let package = assets.load::<FuiAsset>("ui/Basics.fui");
 commands.insert_resource(UiAssets { package });
-commands.spawn(GuiView::from_url("ui://Basics/Demo_Text"));
-commands.spawn(GuiView::from_binding::<ui::basics::DemoWindow>());
+commands.spawn(GuiView::new::<ui::basics::DemoWindow>());
 ```
 
-`from_url` 同时支持 `ui://包名/组件名` 和 `ui://包ID组件ID`。
 运行时等待包加载完成，再在原实体上创建控件；视图在解析成功后持有包句柄。
-URL 标识包内资源，不是文件路径，因此仍需预先或随后加载相应的 `.fui`。
-需要明确选择某份资产时使用 `GuiView::from_package(handle, "Main")`。
-`from_binding::<T>()` 使用生成类型的 `URL`，自动绑定仍通过 `register_gui_extension::<T>()` 启用。
+`new::<T>()` 使用生成类型的 `URL`，自动绑定仍通过 `register_gui_extension::<T>()` 启用。
+动态选择资源时可用 `GuiView::from_url("ui://Basics/Demo_Text")`，同时支持
+`ui://包名/组件名` 和 `ui://包ID组件ID`。需要明确选择某份资产时使用
+`GuiView::from_package(handle, "Main")`。
+
+空容器使用 `GuiView::empty()` 或 `GuiView::default()`，不需要 `.fui`：
+
+```rust,ignore
+commands.spawn(GuiView::empty().with_size(Vec2::new(320., 200.)));
+```
 
 简单控件也可以直接用 ECS 创建，不需要 `.fui`：
 
@@ -104,7 +108,7 @@ commands.entity(panel.n0.entity()).observe(open_window);
 let button = panel.n0.bind(&gui)?;
 button.c_button.select(&mut controllers, ui::basics::Button1ButtonPage::Down)?;
 // GuiView 可直接按生成类型创建；FairyGuiWindow 可使用生成的 ITEM_NAME。
-commands.spawn(GuiView::from_binding::<ui::basics::WindowA>());
+commands.spawn(GuiView::new::<ui::basics::WindowA>());
 let template = ui::basics::WindowA::ITEM_NAME;
 ```
 
@@ -282,12 +286,21 @@ Windows 下 demo 默认使用 DX12，避免部分 Vulkan 驱动的交换链异�
 use bevy::prelude::*;
 use fairygui_bevy::prelude::*;
 
+// 按上面的 build.rs 配置生成 MainMenu 包的绑定。
+mod ui {
+    include!(concat!(env!("OUT_DIR"), "/fairygui.rs"));
+}
+
 #[derive(Component)]
 struct Menu;
 
+#[derive(Resource)]
+struct UiAssets { menu: Handle<FuiAsset> }
+
 fn spawn_menu(mut commands: Commands, assets: Res<AssetServer>) {
+    commands.insert_resource(UiAssets { menu: assets.load("ui/MainMenu.fui") });
     commands.spawn(FairyGuiRoot::default());
-    commands.spawn((Menu, GuiView::from_package(assets.load("ui/MainMenu.fui"), "Main")));
+    commands.spawn((Menu, GuiView::new::<ui::main_menu::Main>()));
 }
 ```
 
@@ -297,11 +310,12 @@ fn spawn_menu(mut commands: Commands, assets: Res<AssetServer>) {
 外部 URL 使用其自身的 `AssetServer` 路径。`FuiAsset::resolve_asset_path` 也可解析同目录的依赖包。
 可运行示例：`cargo run -p fairygui-demo --example asset_source`。
 
-创建时可直接设置尺寸和位置，资产就绪后会在首次布局与视图生成前应用：
+创建时可直接设置尺寸和位置，资产就绪后会在首次布局与视图生成前应用。
+下面假设已生成 `Chat` 的绑定并加载、保留相应包句柄：
 
 ```rust,ignore
 commands.spawn(
-    GuiView::from_package(assets.load("ui/Chat.fui"), "Main")
+    GuiView::new::<ui::chat::Main>()
         .with_size(Vec2::new(800., 600.))
         .with_position(Vec2::new(100., 50.)),
 );
@@ -316,7 +330,7 @@ commands.spawn(
 
 ```rust,ignore
 commands.spawn(
-    GuiView::from_package(assets.load("ui/Chat.fui"), "Main")
+    GuiView::new::<ui::chat::Main>()
         .with_window_size()
         .with_position(Vec2::ZERO),
 );
@@ -332,7 +346,7 @@ commands.spawn(
 
 ```rust,ignore
 commands.spawn(
-    GuiView::from_package(assets.load("ui/Basics.fui"), "Demo_Window")
+    GuiView::new::<ui::basics::DemoWindow>()
         .with_build_budget(32),
 );
 ```
@@ -2408,7 +2422,8 @@ if let Some(mut transition) = gui.transition_mut(owner, "t0") {
 **`MainMenu.fui`**，从主菜单点击条目切换演示界面。仓库随附的 `Chat` 演示带一条
 纵向滚动条，可以直接看到滚动条的实例化与联动（拖动滑块、点击箭头与轨道、滚动时
 出现并在停止后淡出）；`Bag` 则用于查看序列帧。若要更换启动界面，请修改
-`crates/fairygui-demo/src/main.rs` 中的 `MENU_PACKAGE` 与 `MENU_ITEM`。
+`crates/fairygui-demo/src/main.rs` 中的 `MENU_PACKAGE` 和 `boot_menu` 使用的生成类型，
+并在 `build.rs` 中配置相应的资源包。
 
 滚动条保持在视口边缘，不计入列表行索引、布局或回收；业务访问列表项请使用
 `list_items` / `list_item_at` / `list_item_index`。详见

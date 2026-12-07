@@ -243,7 +243,7 @@ fn empty_views_need_no_asset_and_mount_children_on_the_first_frame() {
     let stage = app.world_mut().spawn(FairyGuiRoot::default()).id();
     let panel = app
         .world_mut()
-        .spawn(GuiView::new().with_size(Vec2::new(320., 200.)))
+        .spawn(GuiView::empty().with_size(Vec2::new(320., 200.)))
         .id();
     let child = app
         .world_mut()

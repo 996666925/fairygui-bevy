@@ -6,6 +6,7 @@ fn main() -> Result<(), fairygui_build::Error> {
         println!("cargo::rustc-link-arg-bin=fairygui-demo=/PDBPAGESIZE:8192");
     }
     fairygui_build::Bindings::new()
+        .package("assets/ui/MainMenu.fui")
         .package("assets/ui/Basics.fui")
         .package("assets/ui/ModalWaiting.fui")
         .package("assets/ui/PullToRefresh.fui")

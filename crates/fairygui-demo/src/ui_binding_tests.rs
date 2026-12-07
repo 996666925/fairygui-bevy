@@ -33,7 +33,7 @@ fn generated_binding_resolves_owner_nested_controls_and_auto_extensions_and_reje
     let (mut app, asset) = fixture();
     let owner = app
         .world_mut()
-        .spawn(GuiView::from_binding::<basics::DemoWindow>())
+        .spawn(GuiView::new::<basics::DemoWindow>())
         .id();
     let other = app
         .world_mut()
@@ -105,7 +105,7 @@ fn generated_binding_resolves_owner_nested_controls_and_auto_extensions_and_reje
     );
     app.world_mut()
         .entity_mut(owner)
-        .insert(GuiView::from_binding::<basics::Button1>());
+        .insert(GuiView::new::<basics::Button1>());
     app.update();
     assert!(
         binding
