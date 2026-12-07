@@ -170,3 +170,28 @@ fn exported_transition_labels_generate_distinct_enums_without_duplicate_variants
     assert!(names.iter().any(|name| name == "End"));
     assert!(source.contains("pub enum BossT0Label"));
 }
+
+#[test]
+fn generated_bindings_keep_runtime_paths_separate_from_build_paths() {
+    for (path, expected) in [
+        ("assets/ui/Main.fui", "ui/Main.fui"),
+        ("C:\\project\\assets\\ui\\Main.fui", "ui/Main.fui"),
+        ("export/Main.fui", "Main.fui"),
+    ] {
+        assert_eq!(default_asset_path(Path::new(path)), expected);
+    }
+    let source = Bindings::new().package(asset("Basics")).generate().unwrap();
+    assert!(source.contains("pub const PACKAGE_PATH: &str = \"ui/Basics.fui\""));
+    assert!(source.contains("const PACKAGE_PATH: &'static str = PACKAGE_PATH;"));
+    let mapped = Bindings::new()
+        .package_at(asset("Basics"), "shared://skins/Basics.fui")
+        .generate()
+        .unwrap();
+    assert!(mapped.contains("pub const PACKAGE_PATH: &str = \"shared://skins/Basics.fui\""));
+    assert!(
+        Bindings::new()
+            .package_at(asset("Basics"), "")
+            .generate()
+            .is_err()
+    );
+}

@@ -20,6 +20,8 @@ pub trait GuiType: Send + Sync + 'static {
 pub trait GuiBinding: GuiType + Component + Sized {
     const URL: &'static str;
     const ITEM_NAME: &'static str;
+    /// Runtime AssetServer path generated from the build-time package mapping.
+    const PACKAGE_PATH: &'static str;
     fn bind(gui: &GuiQuery, entity: Entity) -> Result<Self, GuiBindingError>;
 }
 

@@ -501,3 +501,60 @@ fn generated_transition_schemas_reject_wrong_labels_and_stale_matching_snapshots
             .is_some()
     );
 }
+
+#[test]
+fn typed_views_load_the_generated_package_without_application_handles() {
+    let mut app = App::new();
+    app.add_plugins((
+        MinimalPlugins,
+        bevy::asset::AssetPlugin {
+            file_path: concat!(env!("CARGO_MANIFEST_DIR"), "/assets").into(),
+            ..default()
+        },
+        FairyGuiPlugin,
+    ))
+    .init_resource::<ButtonInput<MouseButton>>()
+    .add_message::<bevy::input::mouse::MouseWheel>()
+    .register_gui_extension::<basics::DemoWindow>();
+    let first = app
+        .world_mut()
+        .spawn(GuiView::new::<basics::DemoWindow>())
+        .id();
+    let second = app
+        .world_mut()
+        .spawn(GuiView::new::<basics::Button1>().with_build_budget(1))
+        .id();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+    loop {
+        app.update();
+        if app.world().get::<GuiReady>(first).is_some()
+            && app.world().get::<GuiReady>(second).is_some()
+        {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "typed package never loaded"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    assert!(app.world().get::<basics::DemoWindow>(first).is_some());
+    let packages = app.world().resource::<Assets<FuiAsset>>();
+    assert_eq!(packages.len(), 1);
+    let (id, package) = packages.iter().next().unwrap();
+    assert_eq!(package.package.id(), basics::PACKAGE_ID);
+    assert_eq!(
+        app.world()
+            .resource::<AssetServer>()
+            .get_path(id)
+            .unwrap()
+            .to_string(),
+        basics::PACKAGE_PATH
+    );
+    app.world_mut().despawn(first);
+    for _ in 0..5 {
+        app.update();
+    }
+    assert!(app.world().get::<GuiReady>(second).is_some());
+    assert!(app.world().resource::<Assets<FuiAsset>>().contains(id));
+}

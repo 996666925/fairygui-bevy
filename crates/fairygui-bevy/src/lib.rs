@@ -34,17 +34,12 @@
 //!
 //! 默认通过生成的绑定类型 `GuiView::new::<T>()` 创建界面。
 //! 空容器使用 `GuiView::empty()`；动态资源可以通过 URL 创建。
-//! `.fui` 只需加载一次并保留句柄，视图会等待它就绪：
+//! 生成绑定携带 `.fui` 路径，视图会自动加载、持有包并等待它就绪：
 //!
 //! ```no_run
 //! # use bevy::prelude::*;
-//! # use fairygui_bevy::{FuiAsset, GuiBinding, GuiView};
-//! #[derive(Resource)]
-//! struct UiAssets { _package: Handle<FuiAsset> }
-//! fn spawn_ui<T: GuiBinding>(mut commands: Commands, asset_server: Res<AssetServer>) {
-//!     commands.insert_resource(UiAssets {
-//!         _package: asset_server.load("ui/MainMenu.fui"),
-//!     });
+//! # use fairygui_bevy::{GuiBinding, GuiView};
+//! fn spawn_ui<T: GuiBinding>(mut commands: Commands) {
 //!     commands.spawn(GuiView::new::<T>());
 //!     commands.spawn(GuiView::empty().with_size(Vec2::new(320., 200.)));
 //! }

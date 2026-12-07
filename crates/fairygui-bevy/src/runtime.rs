@@ -142,6 +142,9 @@ pub struct GuiView {
     pub asset: Handle<FuiAsset>,
     /// Local item name with an explicit package, or a complete `ui://` resource URL.
     pub item_name: String,
+    /// Package path loaded automatically when the requested URL is not already
+    /// available. Generated bindings supply this; explicit packages do not need it.
+    pub package_path: Option<String>,
     /// Detach the root from the stage while keeping its model and views alive.
     pub active: bool,
     /// Requested logical position. Applied before the first view and when this
@@ -170,10 +173,10 @@ impl Default for GuiView {
 
 impl GuiView {
     /// Instantiate a build-generated binding without passing its package handle.
-    /// Load and retain the package once before (or after) spawning the view.
+    /// The package is loaded and retained automatically using its generated path.
     /// Register its GUI extension separately to attach the binding automatically.
     pub fn new<T: crate::GuiBinding>() -> Self {
-        Self::from_url(T::URL)
+        Self::from_url(T::URL).with_package_path(T::PACKAGE_PATH)
     }
 
     /// Create an empty component container without loading a package.
@@ -183,8 +186,8 @@ impl GuiView {
 
     /// Instantiate a resource from a loaded package using either FairyGUI URL
     /// form: `ui://Package/Component` or `ui://<package-id><item-id>`.
-    /// The view waits while the package is unavailable. Retain the package's
-    /// asset handle in application state to keep it loaded.
+    /// Add `with_package_path` to load and retain the package automatically.
+    /// Otherwise, the view waits for a package loaded by the application.
     pub fn from_url(url: impl Into<String>) -> Self {
         Self::from_package(Handle::default(), url)
     }
@@ -195,6 +198,7 @@ impl GuiView {
             object_type: None,
             asset,
             item_name: item_name.into(),
+            package_path: None,
             active: true,
             position: None,
             size: None,
@@ -202,6 +206,13 @@ impl GuiView {
             parent: None,
             build_budget: None,
         }
+    }
+
+    /// Load this AssetServer path if the requested resource is unavailable.
+    /// Supports custom asset sources. Changing it rebuilds the view.
+    pub fn with_package_path(mut self, path: impl Into<String>) -> Self {
+        self.package_path = Some(path.into());
+        self
     }
 
     pub fn with_position(mut self, position: Vec2) -> Self {
@@ -269,6 +280,8 @@ struct EcsViewBinding {
     source_removed: bool,
     asset: Handle<FuiAsset>,
     item_name: String,
+    package_path: Option<String>,
+    requested_asset: Option<Handle<FuiAsset>>,
     handle: Option<usize>,
     active: bool,
     failed: bool,
@@ -987,7 +1000,9 @@ impl GuiRuntime {
             !binding.source_removed
                 && binding.object_type == source.object_type
                 && (source.object_type.is_some()
-                    || binding.asset == source.asset && binding.item_name == source.item_name)
+                    || binding.asset == source.asset
+                        && binding.item_name == source.item_name
+                        && binding.package_path == source.package_path)
         })
     }
 
@@ -2469,6 +2484,7 @@ pub fn sync_ecs_views(
     entities: Query<()>,
     mut removed: RemovedComponents<GuiView>,
     mut assets: ResMut<Assets<FuiAsset>>,
+    asset_server: Res<AssetServer>,
     windows: Query<(Entity, &Window, Has<bevy::window::PrimaryWindow>)>,
     settings: Option<Res<crate::GuiInputSettings>>,
     mut runtime: NonSendMut<GuiRuntime>,
@@ -2491,7 +2507,9 @@ pub fn sync_ecs_views(
         let unchanged = runtime.ecs_views.get(&owner).is_some_and(|binding| {
             binding.object_type == source.object_type
                 && (source.object_type.is_some()
-                    || binding.asset == source.asset && binding.item_name == source.item_name)
+                    || binding.asset == source.asset
+                        && binding.item_name == source.item_name
+                        && binding.package_path == source.package_path)
         });
         if unchanged {
             let handle = runtime.ecs_views[&owner].handle;
@@ -2540,6 +2558,8 @@ pub fn sync_ecs_views(
                 source_removed: false,
                 asset: source.asset.clone(),
                 item_name: source.item_name.clone(),
+                package_path: source.package_path.clone(),
+                requested_asset: None,
                 handle: None,
                 active: source.active,
                 failed: false,
@@ -2586,12 +2606,40 @@ pub fn sync_ecs_views(
         // building so asynchronous construction cannot switch asset sources.
         if source.object_type.is_none() && runtime.ecs_views[&owner].resolved_asset.is_none() {
             let resolved = if source.item_name.starts_with("ui://") {
-                let Some((id, _, index)) =
-                    runtime.resolve_package_asset(&assets, &source.item_name)
-                else {
+                if let Some(handle) = &runtime.ecs_views[&owner].requested_asset {
+                    let Some(asset) = assets.get(handle) else {
+                        if matches!(
+                            asset_server.get_load_state(handle.id()),
+                            Some(bevy::asset::LoadState::Failed(_))
+                        ) {
+                            runtime.ecs_views.get_mut(&owner).unwrap().failed = true;
+                        }
+                        continue;
+                    };
+                    let Some(index) = asset.package.resolve_local_url(&source.item_name) else {
+                        tracing::warn!(owner = ?owner, item = %source.item_name, "FairyGUI resource does not exist in its generated package");
+                        runtime.ecs_views.get_mut(&owner).unwrap().failed = true;
+                        continue;
+                    };
+                    Some((handle.clone(), index))
+                } else if let Some((id, _, index)) = runtime
+                    .resolve_package_asset(&assets, &source.item_name)
+                    .filter(|(id, _, _)| {
+                        source.package_path.as_ref().is_none_or(|path| {
+                            asset_server.get_path(*id).is_none_or(|loaded_path| {
+                                loaded_path == bevy::asset::AssetPath::parse(path)
+                            })
+                        })
+                    })
+                {
+                    assets.get_strong_handle(id).map(|handle| (handle, index))
+                } else {
+                    if let Some(path) = &source.package_path {
+                        let handle = asset_server.load::<FuiAsset>(path.clone());
+                        runtime.ecs_views.get_mut(&owner).unwrap().requested_asset = Some(handle);
+                    }
                     continue;
-                };
-                assets.get_strong_handle(id).map(|handle| (handle, index))
+                }
             } else {
                 let Some(asset) = assets.get(&source.asset) else {
                     continue;

@@ -1703,7 +1703,12 @@ fn drive(
                         ));
                         smoke.inline_images = inline_parts.get(entity).unwrap().iter().collect();
                         assert_eq!(smoke.inline_images.len(), 1);
-                        let menu = assets.get(demo.menu_asset.as_ref().unwrap()).unwrap();
+                        let menu = assets
+                            .iter()
+                            .find_map(|(_, asset)| {
+                                (asset.package.id() == ui::main_menu::PACKAGE_ID).then_some(asset)
+                            })
+                            .unwrap();
                         let external = menu
                             .package
                             .items()

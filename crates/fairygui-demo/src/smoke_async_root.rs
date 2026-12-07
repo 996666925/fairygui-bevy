@@ -58,7 +58,7 @@ fn drive(
         state.owner = Some(
             commands
                 .spawn(
-                    GuiView::from_package(demo.menu_asset.as_ref().unwrap().clone(), "Main")
+                    GuiView::new::<ui::main_menu::Main>()
                         .with_build_budget(1)
                         .with_position(Vec2::new(64., 48.)),
                 )

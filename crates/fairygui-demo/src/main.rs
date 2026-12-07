@@ -35,9 +35,6 @@ mod ui {
 #[cfg(test)]
 mod ui_binding_tests;
 
-/// 主菜单所在的包。
-const MENU_PACKAGE: &str = "ui/MainMenu.fui";
-
 /// Position manually created roots in the window for focused smoke fixtures.
 fn center_root(runtime: &mut GuiRuntime, index: usize, viewport: (f32, f32)) {
     let Some(root) = runtime.root_object(index) else {
@@ -79,8 +76,6 @@ fn center_root_entity(gui: &GuiQuery, objects: &mut GuiMut, owner: Entity, viewp
 /// 示例的运行状态。
 #[derive(Resource, Default)]
 struct Demo {
-    /// 主菜单的资产句柄。
-    menu_asset: Option<Handle<FuiAsset>>,
     /// ECS 实体拥有的主菜单根。
     menu_owner: Option<Entity>,
     /// ECS 实体拥有的关闭按钮根。
@@ -402,7 +397,6 @@ fn setup_camera(mut commands: Commands) {
 fn boot_menu(
     mut commands: Commands,
     mut objects: GuiMut,
-    asset_server: Res<AssetServer>,
     windows: Query<&Window>,
     gui: GuiQuery,
     roots: Query<&GuiViewState>,
@@ -413,7 +407,6 @@ fn boot_menu(
     }
 
     if demo.menu_owner.is_none() {
-        let handle = asset_server.load::<FuiAsset>(MENU_PACKAGE);
         demo.menu_owner = Some(commands.spawn(GuiView::new::<ui::main_menu::Main>()).id());
         let close_owner = commands
             .spawn((
@@ -422,7 +415,6 @@ fn boot_menu(
             ))
             .id();
         demo.close_owner = Some(close_owner);
-        demo.menu_asset = Some(handle);
         return;
     }
 

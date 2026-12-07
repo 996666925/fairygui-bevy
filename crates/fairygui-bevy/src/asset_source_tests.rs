@@ -356,3 +356,77 @@ fn bitmap_glyphs_load_the_atlas_from_the_font_packages_custom_source() {
         assert_image(&app, &image, "shared://ui/BitmapText_atlas0.png");
     }
 }
+
+#[test]
+fn url_views_can_load_and_retain_a_package_from_a_custom_source() {
+    let mut app = app();
+    let view = app
+        .world_mut()
+        .spawn(
+            GuiView::from_url("ui://Basics/Demo_Text").with_package_path("shared://ui/Basics.fui"),
+        )
+        .id();
+    wait(&mut app, "automatic custom-source package loading", |app| {
+        app.world().get::<GuiReady>(view).is_some()
+    });
+    let packages = app.world().resource::<Assets<FuiAsset>>();
+    let (id, asset) = packages
+        .iter()
+        .find(|(_, asset)| asset.package.name() == "Basics")
+        .unwrap();
+    assert_eq!(asset.res_key, "shared://ui/Basics");
+    assert_eq!(
+        app.world()
+            .resource::<AssetServer>()
+            .get_path(id)
+            .unwrap()
+            .to_string(),
+        "shared://ui/Basics.fui"
+    );
+    for _ in 0..5 {
+        app.update();
+    }
+    assert!(app.world().resource::<Assets<FuiAsset>>().contains(id));
+}
+
+#[test]
+fn automatic_package_loading_recovers_from_failure_and_honors_source_changes() {
+    let mut app = app();
+    let view = app
+        .world_mut()
+        .spawn(
+            GuiView::from_url("ui://Basics/Demo_Text").with_package_path("shared://ui/Missing.fui"),
+        )
+        .id();
+    wait(&mut app, "missing package should fail", |app| {
+        app.world().get::<GuiMountState>(view) == Some(&GuiMountState::CreationFailed)
+    });
+    assert!(app.world().get::<GuiReady>(view).is_none());
+    app.world_mut()
+        .get_mut::<GuiView>(view)
+        .unwrap()
+        .package_path = Some("shared://ui/Basics.fui".into());
+    wait(&mut app, "corrected package should load", |app| {
+        app.world().get::<GuiReady>(view).is_some()
+    });
+    let previous = app.world().get::<GObjectRef>(view).unwrap().0;
+    app.world_mut()
+        .get_mut::<GuiView>(view)
+        .unwrap()
+        .package_path = Some("other://ui/Basics.fui".into());
+    assert!(app.world_mut().gui_mut(view).is_none());
+    wait(&mut app, "changed source should load", |app| {
+        app.world()
+            .get::<GObjectRef>(view)
+            .is_some_and(|object| object.0 != previous)
+    });
+    let object = app.world().get::<GObjectRef>(view).unwrap().0;
+    let runtime = app.world().non_send::<crate::GuiRuntime>();
+    let handle = runtime.asset_handle_for(object).unwrap();
+    let package = app
+        .world()
+        .resource::<Assets<FuiAsset>>()
+        .get(&handle)
+        .unwrap();
+    assert_eq!(package.res_key, "other://ui/Basics");
+}

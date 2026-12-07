@@ -38,22 +38,26 @@ Root 默认跟随主窗口的逻辑尺寸，可用 `with_window(window)` 指定�
 commands.spawn(GuiView::new::<ui::basics::DemoWindow>());
 ```
 
-在启动时加载一次对应的包，并在应用资源中保留句柄：
+`GuiView::new::<T>()` 会按照生成绑定携带的路径自动加载并持有 `.fui`，
+无需手动调用 `AssetServer::load`，也无需定义 `UiAssets`。
+同一路径的多个 View 共享加载结果，包加载完成后才在原实体上创建控件。
+自动绑定仍通过 `register_gui_extension::<T>()` 启用。
+
+`fairygui-build` 的 `.package("assets/ui/Basics.fui")` 会生成运行时路径
+`ui/Basics.fui`。自定义目录或资产源在 `build.rs` 中明确映射：
 
 ```rust,ignore
-#[derive(Resource)]
-struct UiAssets { package: Handle<FuiAsset> }
-
-let package = assets.load::<FuiAsset>("ui/Basics.fui");
-commands.insert_resource(UiAssets { package });
-commands.spawn(GuiView::new::<ui::basics::DemoWindow>());
+fairygui_build::Bindings::new()
+    .package_at("export/Basics.fui", "shared://ui/Basics.fui")
+    .generate_to_out_dir("fairygui.rs")?;
 ```
 
-运行时等待包加载完成，再在原实体上创建控件；视图在解析成功后持有包句柄。
-`new::<T>()` 使用生成类型的 `URL`，自动绑定仍通过 `register_gui_extension::<T>()` 启用。
+也可以对单个实例使用 `.with_package_path("skins/Basics.fui")` 覆盖生成路径。
+路径基于 Bevy 的资产根目录；输入不在 `assets` 目录下时，默认运行时路径为文件名。
 动态选择资源时可用 `GuiView::from_url("ui://Basics/Demo_Text")`，同时支持
-`ui://包名/组件名` 和 `ui://包ID组件ID`。需要明确选择某份资产时使用
-`GuiView::from_package(handle, "Main")`。
+`ui://包名/组件名` 和 `ui://包ID组件ID`。URL 本身不包含文件路径，可配合
+`.with_package_path("ui/Basics.fui")` 自动加载，或者引用已加载的包。
+需要明确选择某份资产时使用 `GuiView::from_package(handle, "Main")`。
 
 空容器使用 `GuiView::empty()` 或 `GuiView::default()`，不需要 `.fui`：
 
@@ -294,11 +298,7 @@ mod ui {
 #[derive(Component)]
 struct Menu;
 
-#[derive(Resource)]
-struct UiAssets { menu: Handle<FuiAsset> }
-
-fn spawn_menu(mut commands: Commands, assets: Res<AssetServer>) {
-    commands.insert_resource(UiAssets { menu: assets.load("ui/MainMenu.fui") });
+fn spawn_menu(mut commands: Commands) {
     commands.spawn(FairyGuiRoot::default());
     commands.spawn((Menu, GuiView::new::<ui::main_menu::Main>()));
 }
@@ -311,7 +311,7 @@ fn spawn_menu(mut commands: Commands, assets: Res<AssetServer>) {
 可运行示例：`cargo run -p fairygui-demo --example asset_source`。
 
 创建时可直接设置尺寸和位置，资产就绪后会在首次布局与视图生成前应用。
-下面假设已生成 `Chat` 的绑定并加载、保留相应包句柄：
+下面假设已生成 `Chat` 的绑定，包由运行时自动加载：
 
 ```rust,ignore
 commands.spawn(
@@ -2422,7 +2422,7 @@ if let Some(mut transition) = gui.transition_mut(owner, "t0") {
 **`MainMenu.fui`**，从主菜单点击条目切换演示界面。仓库随附的 `Chat` 演示带一条
 纵向滚动条，可以直接看到滚动条的实例化与联动（拖动滑块、点击箭头与轨道、滚动时
 出现并在停止后淡出）；`Bag` 则用于查看序列帧。若要更换启动界面，请修改
-`crates/fairygui-demo/src/main.rs` 中的 `MENU_PACKAGE` 和 `boot_menu` 使用的生成类型，
+`crates/fairygui-demo/src/main.rs` 中 `boot_menu` 使用的生成类型，
 并在 `build.rs` 中配置相应的资源包。
 
 滚动条保持在视口边缘，不计入列表行索引、布局或回收；业务访问列表项请使用

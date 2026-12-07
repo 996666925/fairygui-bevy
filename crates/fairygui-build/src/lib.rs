@@ -47,21 +47,39 @@ pub type Result<T> = std::result::Result<T, Error>;
 /// packages. Output order and collision suffixes are deterministic.
 #[derive(Debug, Default, Clone)]
 pub struct Bindings {
-    paths: Vec<PathBuf>,
+    paths: Vec<(PathBuf, String)>,
 }
 impl Bindings {
     pub fn new() -> Self {
         Self::default()
     }
+    /// Generate bindings that automatically load this package. Paths beneath
+    /// an `assets` directory use its relative path; other inputs use the filename.
+    /// Use `package_at` for a different runtime path or custom asset source.
     #[must_use]
     pub fn package(mut self, path: impl Into<PathBuf>) -> Self {
-        self.paths.push(path.into());
+        let path = path.into();
+        let asset_path = default_asset_path(&path);
+        self.paths.push((path, asset_path));
+        self
+    }
+    /// Map a source file to an explicit runtime AssetServer path, including
+    /// custom asset sources such as `shared://ui/Basics.fui`.
+    #[must_use]
+    pub fn package_at(mut self, path: impl Into<PathBuf>, asset_path: impl Into<String>) -> Self {
+        self.paths.push((path.into(), asset_path.into()));
         self
     }
     /// Generate source without Cargo output or filesystem mutations.
     pub fn generate(&self) -> Result<String> {
         let mut packages = BTreeMap::new();
-        for path in &self.paths {
+        let mut asset_paths = BTreeMap::new();
+        for (path, asset_path) in &self.paths {
+            if asset_path.is_empty() {
+                return Err(Error::Schema(
+                    "runtime package path must not be empty".into(),
+                ));
+            }
             let bytes = fs::read(path).map_err(|source| Error::Io {
                 path: path.clone(),
                 source,
@@ -74,6 +92,7 @@ impl Bindings {
                     }
                 })?;
             let id = package.id().to_owned();
+            asset_paths.insert(id.clone(), asset_path.clone());
             if packages.insert(id.clone(), package).is_some() {
                 return Err(Error::Schema(format!("duplicate package ID {id:?}")));
             }
@@ -81,13 +100,13 @@ impl Bindings {
         if packages.is_empty() {
             return Err(Error::Schema("no .fui packages configured".into()));
         }
-        generate(&packages)
+        generate(&packages, &asset_paths)
     }
     /// Write only when contents changed; tell Cargo to rerun for each input.
     pub fn generate_to(&self, output: impl AsRef<Path>) -> Result<()> {
         let source = self.generate()?;
         let output = output.as_ref();
-        for path in &self.paths {
+        for (path, _) in &self.paths {
             println!("cargo:rerun-if-changed={}", path.display());
         }
         if fs::read_to_string(output).ok().as_deref() != Some(&source) {
@@ -130,6 +149,17 @@ impl Bindings {
     }
 }
 
+/// Paths below an `assets` directory are relative to that directory. Files
+/// elsewhere default to their filename; package_at handles other layouts.
+fn default_asset_path(path: &Path) -> String {
+    let normalized = path.to_string_lossy().replace('\\', "/");
+    let parts: Vec<_> = normalized.split('/').collect();
+    if let Some(index) = parts.iter().rposition(|part| *part == "assets") {
+        return parts[index + 1..].join("/");
+    }
+    parts.last().unwrap_or(&"").to_string()
+}
+
 fn kind(kind: ObjectType) -> String {
     match kind {
         ObjectType::Extension(code) => format!("Extension::<{code}>"),
@@ -143,7 +173,10 @@ fn kind_expr(kind: ObjectType) -> String {
     }
 }
 
-fn generate(packages: &BTreeMap<String, FuiPackage>) -> Result<String> {
+fn generate(
+    packages: &BTreeMap<String, FuiPackage>,
+    asset_paths: &BTreeMap<String, String>,
+) -> Result<String> {
     let mut modules = BTreeMap::new();
     let mut types = BTreeMap::new();
     let mut module_names = Names::default();
@@ -171,9 +204,10 @@ fn generate(packages: &BTreeMap<String, FuiPackage>) -> Result<String> {
         .unwrap();
         writeln!(
             output,
-            "pub const PACKAGE_ID: &str = {:?};\npub const PACKAGE_NAME: &str = {:?};",
+            "pub const PACKAGE_ID: &str = {:?};\npub const PACKAGE_NAME: &str = {:?};\npub const PACKAGE_PATH: &str = {:?};",
             id,
-            package.name()
+            package.name(),
+            asset_paths[id]
         )
         .unwrap();
         // Reserve every component name before allocating controller enum names.
@@ -367,7 +401,7 @@ fn emit_component(
     let url = format!("ui://{}{}", package.id(), item.id);
     writeln!(out, "/// Exported component {:?} from package {:?}.\n#[derive(::bevy::prelude::Component, Debug, Clone)]\npub struct {name} {{ pub root: ::fairygui_bevy::GuiHandle<Self>,\n{fields}}}", item.name, package.name()).unwrap();
     writeln!(out, "impl ::fairygui_bevy::GuiType for {name} {{ const KIND: ::fairygui_bevy::core::package::ObjectType = ::fairygui_bevy::core::package::ObjectType::{}; const RESOURCE: ::core::option::Option<(&'static str, &'static str)> = ::core::option::Option::Some(({:?}, {:?})); }}", kind_expr(item.object_type), package.id(), item.id).unwrap();
-    writeln!(out, "impl ::fairygui_bevy::GuiBinding for {name} {{ const URL: &'static str = {url:?}; const ITEM_NAME: &'static str = {:?};\nfn bind(gui: &::fairygui_bevy::GuiQuery, entity: ::bevy::prelude::Entity) -> ::core::result::Result<Self, ::fairygui_bevy::GuiBindingError> {{ let root = ::fairygui_bevy::GuiHandle::<Self>::new(gui, entity)?; ::core::result::Result::Ok(Self {{ {values} root }}) }} }}", item.name).unwrap();
+    writeln!(out, "impl ::fairygui_bevy::GuiBinding for {name} {{ const URL: &'static str = {url:?}; const ITEM_NAME: &'static str = {:?}; const PACKAGE_PATH: &'static str = PACKAGE_PATH;\nfn bind(gui: &::fairygui_bevy::GuiQuery, entity: ::bevy::prelude::Entity) -> ::core::result::Result<Self, ::fairygui_bevy::GuiBindingError> {{ let root = ::fairygui_bevy::GuiHandle::<Self>::new(gui, entity)?; ::core::result::Result::Ok(Self {{ {values} root }}) }} }}", item.name).unwrap();
     writeln!(out, "impl {name} {{ pub const URL: &'static str = <Self as ::fairygui_bevy::GuiBinding>::URL; pub const ITEM_NAME: &'static str = <Self as ::fairygui_bevy::GuiBinding>::ITEM_NAME; pub fn bind(gui: &::fairygui_bevy::GuiQuery, entity: ::bevy::prelude::Entity) -> ::core::result::Result<Self, ::fairygui_bevy::GuiBindingError> {{ <Self as ::fairygui_bevy::GuiBinding>::bind(gui, entity) }} }}").unwrap();
     writeln!(out, "impl ::fairygui_bevy::GuiExtension for {name} {{ const URL: &'static str = Self::URL; fn construct(entity: ::bevy::prelude::Entity, gui: &::fairygui_bevy::GuiQuery) -> ::core::result::Result<Self, ::fairygui_bevy::GuiExtensionError> {{ Self::bind(gui, entity).map_err(|error| ::fairygui_bevy::GuiExtensionError::Construction(error.to_string())) }} }}").unwrap();
     Ok(())
