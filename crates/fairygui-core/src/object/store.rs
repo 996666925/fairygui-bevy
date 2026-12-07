@@ -2144,6 +2144,14 @@ impl ObjectStore {
     ) -> bool {
         self.tweens.set_paused(owner, property, paused)
     }
+    pub fn set_tween_breakpoint(
+        &mut self,
+        owner: GObjectId,
+        property: crate::transition::TweenProperty,
+        breakpoint: Option<f32>,
+    ) -> bool {
+        self.tweens.set_breakpoint(owner, property, breakpoint)
+    }
     pub fn set_tween_time_scale(
         &mut self,
         owner: GObjectId,
@@ -2181,11 +2189,11 @@ impl ObjectStore {
 
     /// Natural property tween completions; stopping/replacing a tween discards
     /// its unconsumed completion, and disposed targets are never reported.
-    pub fn take_tween_completions(&mut self) -> Vec<(GObjectId, crate::transition::TweenProperty)> {
+    pub fn take_tween_completions(&mut self) -> Vec<crate::transition::TweenCompletion> {
         self.tweens
             .take_completions()
             .into_iter()
-            .filter(|(owner, _)| self.contains(*owner))
+            .filter(|completion| self.contains(completion.owner))
             .collect()
     }
 

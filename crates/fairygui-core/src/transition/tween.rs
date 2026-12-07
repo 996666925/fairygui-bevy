@@ -96,6 +96,15 @@ impl TweenProperty {
     }
 }
 
+/// Completion of a property tween. Breakpoints and forced infinite-loop finishes
+/// invoke completion without reaching the end of every configured cycle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TweenCompletion {
+    pub owner: GObjectId,
+    pub property: TweenProperty,
+    pub all_completed: bool,
+}
+
 /// Read-only playback state of one active property tween.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TweenState {
@@ -107,6 +116,8 @@ pub struct TweenState {
     ease_overshoot_or_amplitude: f32,
     ease_period: f32,
     delay: f32,
+    breakpoint: Option<f32>,
+    ended: u8,
     time_scale: f32,
     paused: bool,
     repeat: i32,
@@ -138,6 +149,16 @@ impl TweenState {
     pub fn delay(&self) -> f32 {
         self.delay
     }
+    /// Playback time excluding delay at which the tween is truncated.
+    pub fn breakpoint(&self) -> Option<f32> {
+        self.breakpoint
+    }
+    pub fn is_completed(&self) -> bool {
+        self.ended != 0
+    }
+    pub fn all_completed(&self) -> bool {
+        self.ended == 1
+    }
     pub fn time_scale(&self) -> f32 {
         self.time_scale
     }
@@ -167,6 +188,7 @@ pub struct Tween {
     delay: f32,
     /// 单次时长（秒）。
     duration: f32,
+    breakpoint: Option<f32>,
     /// 缓动类型。
     ease_type: EaseType,
     ease_overshoot_or_amplitude: f32,
@@ -203,6 +225,7 @@ impl Default for Tween {
             value: TweenValue::default(),
             delay: 0.0,
             duration: 0.0,
+            breakpoint: None,
             // 官方默认缓动是 QuadOut。
             ease_type: 5,
             ease_overshoot_or_amplitude: 1.70158,
@@ -245,6 +268,12 @@ impl Tween {
     /// 设置时长。
     pub fn with_duration(mut self, duration: f32) -> Self {
         self.duration = duration.max(0.0);
+        self
+    }
+
+    /// Set a truncation time excluding delay; None disables truncation.
+    pub fn with_breakpoint(mut self, breakpoint: Option<f32>) -> Self {
+        self.breakpoint = breakpoint;
         self
     }
 
@@ -319,6 +348,8 @@ impl Tween {
             ease_overshoot_or_amplitude: self.ease_overshoot_or_amplitude,
             ease_period: self.ease_period,
             delay: self.delay,
+            breakpoint: self.breakpoint,
+            ended: self.ended,
             time_scale: self.time_scale,
             paused: self.paused,
             repeat: self.repeat,
@@ -337,6 +368,10 @@ impl Tween {
     }
 
     /// 是否已被回收。
+    pub fn all_completed(&self) -> bool {
+        self.ended == 1
+    }
+
     pub fn is_killed(&self) -> bool {
         self.killed
     }
@@ -354,7 +389,7 @@ impl Tween {
             } else {
                 2.
             };
-            self.elapsed = self.delay + self.duration * cycles;
+            self.elapsed = self.delay + self.breakpoint.unwrap_or(self.duration * cycles);
             self.update(store);
         }
         self.killed = true;
@@ -425,6 +460,12 @@ impl Tween {
 
         let mut time = self.elapsed - self.delay;
         let mut reversed = false;
+        if let Some(breakpoint) = self.breakpoint
+            && time >= breakpoint
+        {
+            time = breakpoint;
+            self.ended = 2;
+        }
 
         if self.repeat != 0 && self.duration > 0.0 {
             let round = (time / self.duration).floor();
@@ -545,7 +586,7 @@ impl Tween {
 #[derive(Debug, Default)]
 pub struct TweenManager {
     tweens: Vec<Tween>,
-    completed: Vec<(GObjectId, TweenProperty)>,
+    completed: Vec<TweenCompletion>,
 }
 
 impl TweenManager {
@@ -568,7 +609,11 @@ impl TweenManager {
     pub fn add(&mut self, tween: Tween) {
         if tween.is_completed() {
             if let Some(target) = tween.target {
-                self.completed.push(target);
+                self.completed.push(TweenCompletion {
+                    owner: target.0,
+                    property: target.1,
+                    all_completed: tween.all_completed(),
+                });
             }
         } else if !tween.is_killed() {
             self.tweens.push(tween);
@@ -576,7 +621,7 @@ impl TweenManager {
     }
 
     /// Drain natural completions, including already-completed zero-duration tweens.
-    pub fn take_completions(&mut self) -> Vec<(GObjectId, TweenProperty)> {
+    pub fn take_completions(&mut self) -> Vec<TweenCompletion> {
         std::mem::take(&mut self.completed)
     }
 
@@ -594,7 +639,11 @@ impl TweenManager {
                 && let Some(target) = tween.target
                 && store.contains(target.0)
             {
-                self.completed.push(target);
+                self.completed.push(TweenCompletion {
+                    owner: target.0,
+                    property: target.1,
+                    all_completed: tween.all_completed(),
+                });
             }
         }
         self.tweens = alive;
@@ -611,7 +660,8 @@ impl TweenManager {
 
     /// 终止作用在某个对象上的补间。
     pub fn kill_for(&mut self, store: &mut ObjectStore, owner: GObjectId) {
-        self.completed.retain(|(id, _)| *id != owner);
+        self.completed
+            .retain(|completion| completion.owner != owner);
         let mut remaining = Vec::with_capacity(self.tweens.len());
         for mut tween in std::mem::take(&mut self.tweens) {
             if tween.target.is_some_and(|(id, _)| id == owner) {
@@ -629,7 +679,8 @@ impl TweenManager {
                 .target
                 .is_some_and(|(owner, _)| removed.contains(&owner))
         });
-        self.completed.retain(|(owner, _)| !removed.contains(owner));
+        self.completed
+            .retain(|completion| !removed.contains(&completion.owner));
     }
 
     pub fn states(&self, owner: GObjectId) -> Vec<TweenState> {
@@ -654,6 +705,25 @@ impl TweenManager {
             return false;
         };
         tween.set_paused(paused);
+        true
+    }
+    pub fn set_breakpoint(
+        &mut self,
+        owner: GObjectId,
+        property: TweenProperty,
+        breakpoint: Option<f32>,
+    ) -> bool {
+        if breakpoint.is_some_and(|time| !time.is_finite() || time < 0.) {
+            return false;
+        }
+        let Some(tween) = self
+            .tweens
+            .iter_mut()
+            .find(|tween| tween.target == Some((owner, property)))
+        else {
+            return false;
+        };
+        tween.breakpoint = breakpoint;
         true
     }
     pub fn set_time_scale(
@@ -711,7 +781,11 @@ impl TweenManager {
         let mut tween = self.tweens.remove(index);
         tween.kill(true, store);
         if store.contains(owner) {
-            self.completed.push((owner, property));
+            self.completed.push(TweenCompletion {
+                owner,
+                property,
+                all_completed: tween.all_completed(),
+            });
         }
         true
     }
@@ -723,11 +797,16 @@ impl TweenManager {
     }
 
     pub fn kill_property(&mut self, owner: GObjectId, property: TweenProperty) {
-        self.completed.retain(|target| *target != (owner, property));
+        self.completed
+            .retain(|completion| (completion.owner, completion.property) != (owner, property));
         self.tweens
             .retain(|tween| tween.target != Some((owner, property)));
     }
 }
+
+#[cfg(test)]
+#[path = "tween_breakpoint_tests.rs"]
+mod breakpoint_tests;
 
 #[cfg(test)]
 #[path = "tween_shake_tests.rs"]
@@ -1030,7 +1109,11 @@ mod tests {
         store.advance_tweens(1.);
         assert_eq!(
             store.take_tween_completions(),
-            [(survivor, TweenProperty::Alpha)]
+            [TweenCompletion {
+                owner: survivor,
+                property: TweenProperty::Alpha,
+                all_completed: true
+            }]
         );
     }
 

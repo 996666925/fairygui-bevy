@@ -22,7 +22,7 @@ pub use edit::{
 pub use item::{ActionType, TransitionItem, TransitionValue, TweenConfig};
 pub use path::{CurveType, GPath, PathPoint, bounding_box};
 pub use playback::{TransitionComplete, TransitionHook};
-pub use tween::{Tween, TweenManager, TweenProperty, TweenState, TweenValue};
+pub use tween::{Tween, TweenCompletion, TweenManager, TweenProperty, TweenState, TweenValue};
 
 use crate::binary::{ByteBuffer, StringTable};
 use crate::error::Result;

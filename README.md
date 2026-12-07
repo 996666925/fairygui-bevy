@@ -1457,10 +1457,10 @@ Cooldown 演示使用生成绑定和两条独立的原生循环补间（0→100 
 通用补间可以通过 `gui.tween(entity, property)` 或只读 `GuiTweens` 查询当前样本、
 经过时间、时长、延迟、缓动编号及参数、暂停状态和时间倍率。`gui.tween_mut(entity, property)` 与
 `object.tween_mut(property)` 返回直接编辑器，提供 `set_paused`、`set_time_scale`、
-`seek`、`finish` 和 `stop`，根／窗口拥有者与实际视图实体均可使用。
+`seek`、`finish`、`set_breakpoint` 和 `stop`，根／窗口拥有者与实际视图实体均可使用。
 `seek` 时间包含初始延迟，已开始的补间回跳到延迟前时停在起点；暂停或零倍率不自动恢复。
 `finish` 按重复/往返配置应用原版结束样本并发布一次 `GuiTweenComplete`；
-无限循环采用原版两轮处的样本，`stop` 保留当前值且不发布完成通知。
+未设置截断的无限循环采用原版两轮处的样本，`stop` 保留当前值且不发布完成通知。
 快照在输入派发前和 Sync 刷新，无活动补间时移除组件，未变化的快照保持变更标记。
 
 `object.tween(target, duration, ease)` 从调用时的当前值启动通用
@@ -1472,6 +1472,16 @@ Cooldown 演示使用生成绑定和两条独立的原生循环补间（0→100 
 `commands.entity(view).observe(...)` 接收；通知发生在 Sync 的最终几何快照刷新后。
 停止、替换与销毁会取消尚未发布的完成通知，零时长也只通知一次。
 
+`GuiTweenOptions::breakpoint: Option<f32>` 在指定播放时间截断，时间不包含初始延迟，
+包含重复轮次；默认 `None`。`set_breakpoint(Some(seconds))` 可运行中设置，
+`set_breakpoint(None)` 取消截断，下一次推进或跳转时生效。负值和非有限值被拒绝。
+截断先于重复／往返计算，因此可停在反向行程中的任意位置；抖动被截断时恢复起点。
+`finish` 同样使用截断时间。`GuiTweenState` 可查询 `breakpoint()`、
+`is_completed()` 与 `all_completed()`；暂停跳转到截断点会先更新最终样本，
+恢复非零推进后才发布完成事件。取消截断本身不会重置已结束状态，可再次 `seek` 恢复。
+`GuiTweenComplete::all_completed` 区分完整结束（true）与截断／强制结束无限循环（false），
+到达全部轮次终点时以完整结束为准。
+
 `GuiTweenTarget::Color(Color)` 按原生 8 位通道插值，并通过各控件自己的颜色 setter
 更新图片、Loader、图形、文字或复合控件标题；文字的 `GuiTextFormat` 同步更新。
 `GuiTweenTarget::Path(GPath)` 使用 `fairygui_bevy::core::transition::{GPath, PathPoint}`
@@ -1479,12 +1489,12 @@ Cooldown 演示使用生成绑定和两条独立的原生循环补间（0→100 
 不额外叠加当前位置，使用原版分段长度比例；与 Position 共用 `GuiTweenProperty::Xy`，
 互相替换。非有限路径和颜色保留旧补间，空路径按原版取 `(0, 0)`。
 路径和颜色都支持循环、往返、暂停、调速、跳转及完成事件；
-`--smoke-tween-visual` 验证实际图形、图片和文字渲染，以及抖动的运动、暂停、归位、销毁和自定义 Elastic 超调。
+`--smoke-tween-visual` 验证实际图形、图片和文字渲染，以及抖动的运动、暂停、归位、销毁、自定义 Elastic 超调及截断完成状态。
 
 `GuiTweenTarget::Shake { amplitude }` 围绕调用时的局部位置抖动，振幅随缓动衰减，
 两个轴独立选择正负方向，不累计位置偏移；取整选项不影响抖动样本。它与位置和路径
 共用 XY 属性，相互替换；有限播放自然结束或 `finish` 后归位，`stop` 保留当前偏移。
-暂停、时间倍率、延迟、重复、往返、跳转和完成事件沿用通用补间机制。无限循环的
+暂停、时间倍率、延迟、重复、往返、跳转和完成事件沿用通用补间机制。未设置截断时，无限循环的
 `finish` 仍取原版两轮处的样本，可能保留抖动偏移；非有限振幅被拒绝且保留旧播放。
 
 Joystick 示例把指针归属、摇杆位置和回位状态保存在页面组件中，仅在触摸区域

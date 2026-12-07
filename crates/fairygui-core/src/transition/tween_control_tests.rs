@@ -84,7 +84,11 @@ fn finishing_respects_finite_yoyo_parity_and_infinite_native_two_cycle_sample() 
         assert!(!store.finish_tween(owner, TweenProperty::Rotation));
         assert_eq!(
             store.take_tween_completions(),
-            [(owner, TweenProperty::Rotation)]
+            [TweenCompletion {
+                owner,
+                property: TweenProperty::Rotation,
+                all_completed: repeat >= 0
+            }]
         );
         store.advance_tweens(5.);
         assert!(store.take_tween_completions().is_empty());
@@ -115,6 +119,10 @@ fn paused_or_zero_speed_end_seek_waits_for_a_nonzero_advance_without_resampling(
     );
     assert_eq!(
         store.take_tween_completions(),
-        [(owner, TweenProperty::Rotation)]
+        [TweenCompletion {
+            owner,
+            property: TweenProperty::Rotation,
+            all_completed: true
+        }]
     );
 }

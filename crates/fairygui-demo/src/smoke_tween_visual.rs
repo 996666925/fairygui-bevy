@@ -15,10 +15,11 @@ struct State {
     shake_samples: Vec<Vec2>,
 }
 #[derive(Resource, Default)]
-struct Done(Vec<(Entity, GuiTweenProperty)>);
+struct Done(Vec<(Entity, GuiTweenProperty, bool)>);
 fn completed(event: On<GuiTweenComplete>, gui: GuiQuery, mut done: ResMut<Done>) {
     assert!(gui.tween(event.entity, event.property).is_none());
-    done.0.push((event.entity, event.property));
+    done.0
+        .push((event.entity, event.property, event.all_completed));
 }
 pub(super) fn install(app: &mut App) {
     app.init_resource::<State>()
@@ -313,6 +314,58 @@ fn drive(
             );
             assert!(gui.tweens(graph).is_none());
             assert_eq!(done.0.len(), 7);
+            assert!(done.0.iter().all(|entry| entry.2));
+            let mut object = edit.get_mut(graph).unwrap();
+            object.set_position(Vec2::new(180., 200.));
+            assert!(object.tween_with_options(
+                GuiTweenTarget::Position(Vec2::new(620., 200.)),
+                GuiTweenOptions {
+                    duration: 2.,
+                    ease: 0,
+                    repeat: 1,
+                    yoyo: true,
+                    breakpoint: Some(2.5),
+                    ..default()
+                },
+            ));
+            let mut tween = object.tween_mut(GuiTweenProperty::Xy).unwrap();
+            tween.set_paused(true);
+            tween.seek(3.);
+            next = true;
+        }
+        12 if elapsed >= 8 => {
+            let graph = state.actors[0];
+            assert_eq!(
+                gui.transform(graph).unwrap().position(),
+                Vec2::new(510., 200.)
+            );
+            let tween = gui.tween(graph, GuiTweenProperty::Xy).unwrap();
+            assert_eq!(tween.breakpoint(), Some(2.5));
+            assert!(tween.is_completed());
+            assert!(!tween.all_completed());
+            assert_eq!(done.0.len(), 7);
+            let node = nodes.get(gui.view(graph).unwrap()).unwrap();
+            assert!(matches!(node.left, Val::Px(x) if x == 510.));
+            commands
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk("target/fairygui-demo-tween-breakpoint.png"));
+            next = true;
+        }
+        13 if elapsed >= 8 => {
+            edit.tween_mut(state.actors[0], GuiTweenProperty::Xy)
+                .unwrap()
+                .set_paused(false);
+            next = true;
+        }
+        14 if elapsed >= 8 => {
+            let graph = state.actors[0];
+            assert_eq!(
+                gui.transform(graph).unwrap().position(),
+                Vec2::new(510., 200.)
+            );
+            assert!(gui.tweens(graph).is_none());
+            assert_eq!(done.0.len(), 8);
+            assert!(!done.0.last().unwrap().2);
             // Active shake is disposed with its hierarchy without another completion.
             edit.get_mut(graph).unwrap().tween_with_options(
                 GuiTweenTarget::Shake { amplitude: 40. },
@@ -325,16 +378,16 @@ fn drive(
             commands.entity(state.panel.unwrap()).despawn();
             next = true;
         }
-        12 if elapsed >= 8 => {
+        15 if elapsed >= 8 => {
             assert!(
                 state
                     .views
                     .iter()
                     .all(|&entity| existing.get(entity).is_err())
             );
-            assert_eq!(done.0.len(), 7);
+            assert_eq!(done.0.len(), 8);
             println!(
-                "demo smoke PASSED: native quadratic/cubic path samples, image/graph/text color tweens, rendered positions, paused seek, final values, native shake motion/paused seek/return/disposal, custom elastic overshoot and one-shot completions"
+                "demo smoke PASSED: native quadratic/cubic path samples, image/graph/text color tweens, rendered positions, paused seek, final values, native shake motion/paused seek/return/disposal, custom elastic overshoot, paused yoyo breakpoint and typed completion status"
             );
             exit.write(AppExit::Success);
             next = true;

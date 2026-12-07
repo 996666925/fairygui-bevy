@@ -63,6 +63,13 @@ impl GuiTweenMut<'_> {
             .store_mut()
             .set_tween_paused(self.object, self.property, paused)
     }
+    /// Change truncation without resampling; applied at the next seek or advance.
+    /// None disables it. An already-completed seek remains completed until reseeked.
+    pub fn set_breakpoint(&mut self, seconds: Option<f32>) -> bool {
+        self.runtime
+            .store_mut()
+            .set_tween_breakpoint(self.object, self.property, seconds)
+    }
     pub fn set_time_scale(&mut self, scale: f32) -> bool {
         self.runtime
             .store_mut()
@@ -88,6 +95,9 @@ impl GuiTweenMut<'_> {
             .kill_tween_property(self.object, self.property);
     }
 }
+#[cfg(test)]
+#[path = "ecs_tween_breakpoint_tests.rs"]
+mod breakpoint_tests;
 #[cfg(test)]
 #[path = "ecs_tween_control_tests.rs"]
 mod control_tests;
@@ -116,12 +126,19 @@ use bevy::prelude::*;
 pub struct GuiTweenComplete {
     pub entity: Entity,
     pub property: GuiTweenProperty,
+    /// All configured cycles reached their natural end. False on truncation or
+    /// a forced finish of infinite playback.
+    pub all_completed: bool,
 }
 
 pub(crate) fn emit_completions(mut runtime: NonSendMut<crate::GuiRuntime>, mut commands: Commands) {
-    for (object, property) in runtime.store_mut().take_tween_completions() {
-        if let Some(entity) = runtime.entity_of(object) {
-            commands.trigger(GuiTweenComplete { entity, property });
+    for completion in runtime.store_mut().take_tween_completions() {
+        if let Some(entity) = runtime.entity_of(completion.owner) {
+            commands.trigger(GuiTweenComplete {
+                entity,
+                property: completion.property,
+                all_completed: completion.all_completed,
+            });
         }
     }
 }
@@ -132,6 +149,8 @@ pub(crate) fn emit_completions(mut runtime: NonSendMut<crate::GuiRuntime>, mut c
 pub struct GuiTweenOptions {
     pub duration: f32,
     pub delay: f32,
+    /// Truncate at this playback time, excluding delay; None plays all cycles.
+    pub breakpoint: Option<f32>,
     pub ease: i32,
     /// Elastic amplitude or back overshoot; native default is 1.70158.
     pub ease_overshoot_or_amplitude: f32,
@@ -147,6 +166,7 @@ impl Default for GuiTweenOptions {
         Self {
             duration: 0.,
             delay: 0.,
+            breakpoint: None,
             ease: 5,
             ease_overshoot_or_amplitude: 1.70158,
             ease_period: 0.,
@@ -185,7 +205,10 @@ impl GuiTweenTarget {
         object: crate::core::GObjectId,
         options: GuiTweenOptions,
     ) -> bool {
-        if !options.ease_overshoot_or_amplitude.is_finite()
+        if options
+            .breakpoint
+            .is_some_and(|time| !time.is_finite() || time < 0.)
+            || !options.ease_overshoot_or_amplitude.is_finite()
             || !options.ease_period.is_finite()
             || !options.duration.is_finite()
             || options.duration < 0.
@@ -268,6 +291,7 @@ impl GuiTweenTarget {
             .from_to(start, end)
             .with_duration(options.duration)
             .with_delay(options.delay)
+            .with_breakpoint(options.breakpoint)
             .with_ease(options.ease)
             .with_ease_overshoot_or_amplitude(options.ease_overshoot_or_amplitude)
             .with_ease_period(options.ease_period)
