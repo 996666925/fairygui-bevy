@@ -48,7 +48,7 @@ fn drive(
             state.owners.push(
                 commands
                     .spawn((
-                        GuiView::new(asset.clone(), "Label")
+                        GuiView::from_package(asset.clone(), "Label")
                             .with_position(Vec2::new(60., 80. + index as f32 * 120.)),
                         GuiText::new(source),
                         GuiTextFormat {

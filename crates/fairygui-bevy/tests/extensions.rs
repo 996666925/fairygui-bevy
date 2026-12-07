@@ -78,7 +78,10 @@ fn extensions_are_ready_for_initialize_and_post_layout_keep_bound_children_on_po
     let mut app = app();
     app.add_systems(crate::GuiSchedule::Initialize, configure);
     let handle = asset(&mut app);
-    let owner = app.world_mut().spawn(GuiView::new(handle, "Main")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(handle, "Main"))
+        .id();
     app.update();
     let root_view = app.world().get::<GuiReady>(owner).unwrap().0;
     let list = app
@@ -185,7 +188,7 @@ fn id_precedence_late_registrations_replacement_and_binding_errors_preserve_exis
     let handle = asset(&mut app);
     let first = app
         .world_mut()
-        .spawn(GuiView::new(handle.clone(), "mailItem"))
+        .spawn(GuiView::from_package(handle.clone(), "mailItem"))
         .id();
     app.update();
     let first_view = app.world().get::<GuiReady>(first).unwrap().0;
@@ -197,7 +200,7 @@ fn id_precedence_late_registrations_replacement_and_binding_errors_preserve_exis
     app.register_gui_extension_at::<Replacement>(ById::URL);
     let second = app
         .world_mut()
-        .spawn(GuiView::new(handle.clone(), "mailItem"))
+        .spawn(GuiView::from_package(handle.clone(), "mailItem"))
         .id();
     app.update();
     let second_view = app.world().get::<GuiReady>(second).unwrap().0;
@@ -205,7 +208,10 @@ fn id_precedence_late_registrations_replacement_and_binding_errors_preserve_exis
     assert!(app.world().get::<ById>(first_view).is_some());
     assert!(app.world().get::<Replacement>(first_view).is_none());
     app.register_gui_extension::<Invalid>();
-    let root = app.world_mut().spawn(GuiView::new(handle, "Main")).id();
+    let root = app
+        .world_mut()
+        .spawn(GuiView::from_package(handle, "Main"))
+        .id();
     app.update();
     let view = app.world().get::<GuiReady>(root).unwrap().0;
     assert!(app.world().get::<Invalid>(view).is_none());
@@ -246,7 +252,7 @@ fn id_precedence_late_registrations_replacement_and_binding_errors_preserve_exis
 fn registering_after_materialization_applies_only_to_future_views() {
     let mut app = app();
     let handle = asset(&mut app);
-    let mut inactive = GuiView::new(handle.clone(), "mailItem");
+    let mut inactive = GuiView::from_package(handle.clone(), "mailItem");
     inactive.active = false;
     let first = app.world_mut().spawn(inactive).id();
     app.update();
@@ -255,7 +261,10 @@ fn registering_after_materialization_applies_only_to_future_views() {
     app.update();
     assert!(app.world().get::<ById>(view).is_none());
     assert!(app.world().get::<Mail>(view).is_some());
-    let second = app.world_mut().spawn(GuiView::new(handle, "mailItem")).id();
+    let second = app
+        .world_mut()
+        .spawn(GuiView::from_package(handle, "mailItem"))
+        .id();
     app.update();
     assert!(
         app.world()
@@ -270,7 +279,7 @@ fn extension_waits_for_pending_assets_and_binds_nested_cross_package_loader_cont
     let pending = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(pending.clone(), "mailItem"))
+        .spawn(GuiView::from_package(pending.clone(), "mailItem"))
         .id();
     app.update();
     assert!(app.world().get::<GuiReady>(owner).is_none());
@@ -306,7 +315,10 @@ fn extension_waits_for_pending_assets_and_binds_nested_cross_package_loader_cont
             .unwrap(),
             res_key: "ui/MainMenu".into(),
         });
-    let page = app.world_mut().spawn(GuiView::new(menu, "Main")).id();
+    let page = app
+        .world_mut()
+        .spawn(GuiView::from_package(menu, "Main"))
+        .id();
     app.update();
     let root = app.world().get::<GuiViewState>(page).unwrap().object;
     let loader = {
@@ -358,7 +370,7 @@ fn replacing_an_entity_owned_extension_rebinds_children_and_observers_once() {
     let handle = asset(&mut app);
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(handle.clone(), "mailItem"))
+        .spawn(GuiView::from_package(handle.clone(), "mailItem"))
         .id();
     app.update();
     let old_time = app.world().get::<Mail>(owner).unwrap().time;
@@ -371,7 +383,7 @@ fn replacing_an_entity_owned_extension_rebinds_children_and_observers_once() {
     assert!(app.world().get_entity(old_time).is_err());
     app.world_mut()
         .entity_mut(owner)
-        .insert(GuiView::new(handle, "mailItem"));
+        .insert(GuiView::from_package(handle, "mailItem"));
     app.update();
     assert_ne!(app.world().get::<Mail>(owner).unwrap().time, old_time);
     let object = app.world().get::<GObjectRef>(owner).unwrap().0;

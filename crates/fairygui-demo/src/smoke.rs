@@ -1284,7 +1284,7 @@ fn drive(
                     0 => {
                         runtime.store_mut().set_sorting_order(root, 9);
                         let handle = runtime.asset_handle_for(root).unwrap();
-                        let mut source = GuiView::new(handle, "Component12");
+                        let mut source = GuiView::from_package(handle, "Component12");
                         source.active = false;
                         let popup = commands.spawn(source).id();
                         commands

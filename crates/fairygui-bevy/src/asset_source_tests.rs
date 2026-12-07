@@ -184,12 +184,12 @@ fn ecs_images_rich_text_movies_and_audio_load_from_their_own_package_sources() {
         .unwrap();
     let image_owner = app
         .world_mut()
-        .spawn(GuiView::new(basics.clone(), "Demo_Image"))
+        .spawn(GuiView::from_package(basics.clone(), "Demo_Image"))
         .id();
     let movie_owner = app
         .world_mut()
         .spawn((
-            GuiView::new(bag, movie),
+            GuiView::from_package(bag, movie),
             GuiAnimationState::new(false, frame, 1.),
         ))
         .id();
@@ -322,7 +322,7 @@ fn bitmap_glyphs_load_the_atlas_from_the_font_packages_custom_source() {
         .load("shared://ui/BitmapText.fui");
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(package, "Demo_Text"))
+        .spawn(GuiView::from_package(package, "Demo_Text"))
         .id();
     wait(
         &mut app,

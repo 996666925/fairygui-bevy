@@ -28,7 +28,7 @@ fn root_center_uses_viewport_and_retains_resize_relations_on_owner_and_view() {
         .id();
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset, "Button1").with_size(Vec2::new(100., 40.)))
+        .spawn(GuiView::from_package(asset, "Button1").with_size(Vec2::new(100., 40.)))
         .id();
     app.update();
     assert!(
@@ -72,7 +72,7 @@ fn child_center_uses_its_parent_and_self_resize_keeps_the_center() {
     let (mut app, asset) = app();
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset, "Button1").with_size(Vec2::new(201., 101.)))
+        .spawn(GuiView::from_package(asset, "Button1").with_size(Vec2::new(201., 101.)))
         .id();
     app.update();
     let mut query = SystemState::<GuiQuery>::new(app.world_mut());
@@ -157,9 +157,15 @@ fn window_center_rounds_then_retains_fractional_offset_through_resize_and_hide()
 fn pending_and_replaced_owner_aliases_cannot_center_old_views() {
     let (mut app, asset) = app();
     let missing = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
-    let pending = app.world_mut().spawn(GuiView::new(missing, "Button1")).id();
+    let pending = app
+        .world_mut()
+        .spawn(GuiView::from_package(missing, "Button1"))
+        .id();
     assert!(app.world_mut().gui_mut(pending).is_none());
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Button1")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Button1"))
+        .id();
     app.update();
     let view = app.world().get::<GuiReady>(owner).unwrap().0;
     assert!(!app.world_mut().gui_mut(owner).unwrap().center_window(true));

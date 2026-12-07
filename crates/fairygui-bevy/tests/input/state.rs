@@ -246,7 +246,10 @@ fn observers_read_current_capture_and_sync_filters_hidden_or_despawned_roots() {
             package,
             res_key: "ui/Guide".into(),
         });
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Main"))
+        .id();
     app.update();
     let view = app.world().get::<GuiReady>(owner).unwrap().0;
     app.world_mut()

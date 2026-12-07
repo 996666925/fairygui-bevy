@@ -21,7 +21,10 @@ pub(super) fn fixture(package: &str, bytes: &[u8], name: &str) -> (App, Entity, 
             res_key: format!("ui/{}", package.name()),
             package,
         });
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Main"))
+        .id();
     app.update();
     let root = app.world().get::<GuiViewState>(owner).unwrap().object;
     let runtime = app.world().non_send::<GuiRuntime>();

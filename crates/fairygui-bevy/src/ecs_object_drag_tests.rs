@@ -52,7 +52,7 @@ fn fixture() -> (App, Entity, Entity, Entity, Entity) {
         });
     let page = app
         .world_mut()
-        .spawn(GuiView::new(asset, "Demo_Drag&Drop"))
+        .spawn(GuiView::from_package(asset, "Demo_Drag&Drop"))
         .id();
     app.update();
     app.update();
@@ -193,7 +193,9 @@ fn draggable_owner_configuration_drives_view_motion_and_projects_state_to_both_e
             source.draggable = false;
             app.world_mut().spawn(source).id()
         } else {
-            app.world_mut().spawn(GuiView::new(asset, "Button1")).id()
+            app.world_mut()
+                .spawn(GuiView::from_package(asset, "Button1"))
+                .id()
         };
         app.world_mut()
             .entity_mut(owner)
@@ -244,7 +246,7 @@ fn draggable_owner_waits_for_assets_rebuilds_and_yields_to_view_configuration() 
     let owner = app
         .world_mut()
         .spawn((
-            GuiView::new(pending.clone(), "Button1"),
+            GuiView::from_package(pending.clone(), "Button1"),
             GuiDraggable {
                 bounds: Some(GuiDragBounds::Stage(fairygui_core::Rect::new(
                     10., 20., 500., 400.,
@@ -384,7 +386,9 @@ fn draggable_bounds_accept_root_and_window_owners_and_reject_stale_templates() {
             source.center_on_create = false;
             app.world_mut().spawn(source).id()
         } else {
-            app.world_mut().spawn(GuiView::new(asset, "Button1")).id()
+            app.world_mut()
+                .spawn(GuiView::from_package(asset, "Button1"))
+                .id()
         };
         app.update();
         {
@@ -755,7 +759,10 @@ fn draggable_and_proxy_sources_reserve_their_press_before_ancestor_scrolling() {
                 package,
                 res_key: "ui/ListEffect".into(),
             });
-        let owner = app.world_mut().spawn(GuiView::new(handle, "Main")).id();
+        let owner = app
+            .world_mut()
+            .spawn(GuiView::from_package(handle, "Main"))
+            .id();
         app.update();
         let runtime = app.world().non_send::<GuiRuntime>();
         let root = app.world().get::<GuiViewState>(owner).unwrap().object;

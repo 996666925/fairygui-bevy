@@ -72,7 +72,7 @@ fn drive(
             state.owner = Some(
                 commands
                     .spawn(
-                        GuiView::new(server.load("ui/TreeView.fui"), "Main")
+                        GuiView::from_package(server.load("ui/TreeView.fui"), "Main")
                             .with_position(Vec2::new(60., 60.)),
                     )
                     .id(),

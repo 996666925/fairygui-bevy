@@ -35,7 +35,7 @@ fn fixture(
     let owner = app
         .world_mut()
         .spawn((
-            GuiView::new(asset, "Label"),
+            GuiView::from_package(asset, "Label"),
             GuiText::new(source),
             GuiTextFormat {
                 font_size: 24,
@@ -305,7 +305,10 @@ fn late_fonts_and_same_frame_source_changes_recompute_without_changing_requested
 fn input_focus_password_and_prompt_projection_never_replace_the_editable_value() {
     let (mut app, owner, _, _) = fixture("label", false, false, true);
     let asset = app.world().get::<GuiView>(owner).unwrap().asset.clone();
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Main"))
+        .id();
     app.update();
     let input = child(&mut app, owner, "input");
     const SOURCE: &str = "Input 中文😀 with a long suffix";

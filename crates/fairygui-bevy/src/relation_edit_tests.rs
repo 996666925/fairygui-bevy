@@ -113,7 +113,7 @@ fn entity_relation_edits_publish_in_the_same_frame_and_propagate_to_exported_chi
     let target = app
         .world_mut()
         .spawn(
-            GuiView::new(asset.clone(), "Button1")
+            GuiView::from_package(asset.clone(), "Button1")
                 .with_position(Vec2::new(30., 40.))
                 .with_size(Vec2::new(100., 60.)),
         )
@@ -121,7 +121,7 @@ fn entity_relation_edits_publish_in_the_same_frame_and_propagate_to_exported_chi
     let owner = app
         .world_mut()
         .spawn(
-            GuiView::new(asset, "Button1")
+            GuiView::from_package(asset, "Button1")
                 .with_position(Vec2::new(240., 160.))
                 .with_size(Vec2::new(160., 80.)),
         )
@@ -160,12 +160,18 @@ fn entity_relation_edits_publish_in_the_same_frame_and_propagate_to_exported_chi
 fn world_relations_reject_unready_aliases_and_stale_entities_without_latching_future_targets() {
     let (mut app, asset) = app();
     let missing = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
-    let pending = app.world_mut().spawn(GuiView::new(missing, "Button1")).id();
+    let pending = app
+        .world_mut()
+        .spawn(GuiView::from_package(missing, "Button1"))
+        .id();
     let target = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), "Button1"))
+        .spawn(GuiView::from_package(asset.clone(), "Button1"))
         .id();
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Button1")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Button1"))
+        .id();
     let ordinary = app.world_mut().spawn_empty().id();
     app.update();
     let mut query = SystemState::<GuiQuery>::new(app.world_mut());
@@ -216,7 +222,10 @@ fn window_owners_and_views_resolve_the_same_relation_target() {
     let mut window = FairyGuiWindow::new(asset.clone(), "WindowA");
     window.center_on_create = false;
     let target = app.world_mut().spawn(window).id();
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Button1")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Button1"))
+        .id();
     app.update();
     let target_view = app.world().get::<GuiWindowState>(target).unwrap().view();
     assert!(
@@ -240,7 +249,7 @@ fn child_extension_relations_restore_design_edges_after_manual_resize_and_size_l
     let owner = app
         .world_mut()
         .spawn(
-            GuiView::new(asset, "Button1")
+            GuiView::from_package(asset, "Button1")
                 .with_position(Vec2::new(400., 200.))
                 .with_size(Vec2::new(200., 120.)),
         )
@@ -304,7 +313,10 @@ fn exported_chat_height_relation_uses_design_size_after_runtime_row_height_overr
             .unwrap(),
             res_key: "ui/Chat".into(),
         });
-    let owner = app.world_mut().spawn(GuiView::new(asset, "chatLeft")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "chatLeft"))
+        .id();
     app.update();
     let mut queries = SystemState::<GuiQuery>::new(app.world_mut());
     let gui = queries.get(app.world()).unwrap();
@@ -339,7 +351,7 @@ fn direct_edit_services_reject_replaced_removed_or_despawned_owner_aliases_befor
                     .id()
             } else {
                 app.world_mut()
-                    .spawn(GuiView::new(asset.clone(), "Button1"))
+                    .spawn(GuiView::from_package(asset.clone(), "Button1"))
                     .id()
             };
             app.update();

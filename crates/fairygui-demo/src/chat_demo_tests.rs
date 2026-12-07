@@ -39,7 +39,10 @@ fn fixture() -> (App, Entity) {
             },
         )
         .unwrap();
-    let page = app.world_mut().spawn(GuiView::new(handle, "Main")).id();
+    let page = app
+        .world_mut()
+        .spawn(GuiView::from_package(handle, "Main"))
+        .id();
     app.update();
     app.update();
     (app, page)

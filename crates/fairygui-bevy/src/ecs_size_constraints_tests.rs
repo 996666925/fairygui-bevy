@@ -67,7 +67,7 @@ fn ecs_geometry_retains_the_other_requested_axis_and_restores_size_after_limits_
     let owner = app
         .world_mut()
         .spawn((
-            GuiView::new(asset, "Main")
+            GuiView::from_package(asset, "Main")
                 .with_position(Vec2::new(100., 80.))
                 .with_size(Vec2::new(400., 200.)),
             GuiSizeConstraints {

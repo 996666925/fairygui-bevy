@@ -32,6 +32,31 @@ Root 默认跟随主窗口的逻辑尺寸，可用 `with_window(window)` 指定�
 运行时将 `GObjectRef`、`GuiTransform` 等组件添加到原实体，初始化阶段添加 `GuiReady`。
 替换资源会重建原生对象及导出子控件，保留 View 实体、业务组件、显式属性和 observer。
 
+空容器直接使用 `GuiView::new()` 或 `GuiView::default()`，不需要 `.fui`：
+
+```rust,ignore
+commands.spawn(GuiView::new().with_size(Vec2::new(320., 200.)));
+```
+
+包内组件可以使用 URL 或生成的绑定类型，不用每次传入包句柄：
+
+```rust,ignore
+#[derive(Resource)]
+struct UiAssets { package: Handle<FuiAsset> }
+
+// 启动时加载一次，并在应用资源中保留句柄。
+let package = assets.load::<FuiAsset>("ui/Basics.fui");
+commands.insert_resource(UiAssets { package });
+commands.spawn(GuiView::from_url("ui://Basics/Demo_Text"));
+commands.spawn(GuiView::from_binding::<ui::basics::DemoWindow>());
+```
+
+`from_url` 同时支持 `ui://包名/组件名` 和 `ui://包ID组件ID`。
+运行时等待包加载完成，再在原实体上创建控件；视图在解析成功后持有包句柄。
+URL 标识包内资源，不是文件路径，因此仍需预先或随后加载相应的 `.fui`。
+需要明确选择某份资产时使用 `GuiView::from_package(handle, "Main")`。
+`from_binding::<T>()` 使用生成类型的 `URL`，自动绑定仍通过 `register_gui_extension::<T>()` 启用。
+
 简单控件也可以直接用 ECS 创建，不需要 `.fui`：
 
 ```rust,ignore
@@ -78,7 +103,8 @@ commands.entity(panel.n0.entity()).observe(open_window);
 // 导出子组件保持自己的类型，可继续绑定其内部字段：
 let button = panel.n0.bind(&gui)?;
 button.c_button.select(&mut controllers, ui::basics::Button1ButtonPage::Down)?;
-// GuiView / FairyGuiWindow 可使用生成的 ITEM_NAME，无需手写资源名。
+// GuiView 可直接按生成类型创建；FairyGuiWindow 可使用生成的 ITEM_NAME。
+commands.spawn(GuiView::from_binding::<ui::basics::WindowA>());
 let template = ui::basics::WindowA::ITEM_NAME;
 ```
 
@@ -261,7 +287,7 @@ struct Menu;
 
 fn spawn_menu(mut commands: Commands, assets: Res<AssetServer>) {
     commands.spawn(FairyGuiRoot::default());
-    commands.spawn((Menu, GuiView::new(assets.load("ui/MainMenu.fui"), "Main")));
+    commands.spawn((Menu, GuiView::from_package(assets.load("ui/MainMenu.fui"), "Main")));
 }
 ```
 
@@ -275,7 +301,7 @@ fn spawn_menu(mut commands: Commands, assets: Res<AssetServer>) {
 
 ```rust,ignore
 commands.spawn(
-    GuiView::new(assets.load("ui/Chat.fui"), "Main")
+    GuiView::from_package(assets.load("ui/Chat.fui"), "Main")
         .with_size(Vec2::new(800., 600.))
         .with_position(Vec2::new(100., 50.)),
 );
@@ -290,7 +316,7 @@ commands.spawn(
 
 ```rust,ignore
 commands.spawn(
-    GuiView::new(assets.load("ui/Chat.fui"), "Main")
+    GuiView::from_package(assets.load("ui/Chat.fui"), "Main")
         .with_window_size()
         .with_position(Vec2::ZERO),
 );
@@ -306,7 +332,7 @@ commands.spawn(
 
 ```rust,ignore
 commands.spawn(
-    GuiView::new(assets.load("ui/Basics.fui"), "Demo_Window")
+    GuiView::from_package(assets.load("ui/Basics.fui"), "Demo_Window")
         .with_build_budget(32),
 );
 ```
@@ -332,7 +358,7 @@ commands.spawn(
 
 ```rust,ignore
 let child = commands.spawn(
-    GuiView::new(assets.load("ui/Basics.fui"), "Slider_HZ")
+    GuiView::from_package(assets.load("ui/Basics.fui"), "Slider_HZ")
         .with_parent(container_entity)
         .with_position(Vec2::new(20., 60.))
         .with_size(Vec2::new(240., 30.)),
@@ -448,7 +474,7 @@ fn reorder(mut gui: GuiMut, button: Entity, sibling: Entity) {
 按钮的 `linkedPopup` 使用实体引用组件，按下时自动切换普通弹层或窗口：
 
 ```rust,ignore
-let mut source = GuiView::new(assets.load("ui/Basics.fui"), "Component12");
+let mut source = GuiView::from_package(assets.load("ui/Basics.fui"), "Component12");
 source.active = false;
 let popup = commands.spawn(source).id();
 commands.entity(button).insert(GuiButtonPopup(Some(popup)));
@@ -1863,7 +1889,7 @@ fn change_page(mut controls: Query<&mut GuiControllers>, view: Entity) {
 }
 
 commands.spawn((
-    GuiView::new(asset_server.load("ui/Basics.fui"), "Demo_Controller"),
+    GuiView::from_package(asset_server.load("ui/Basics.fui"), "Demo_Controller"),
     GuiControllers::new([("c1", 1), ("c2", 0)]),
 ));
 ```

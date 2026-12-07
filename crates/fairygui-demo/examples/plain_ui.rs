@@ -45,10 +45,7 @@ fn setup(mut commands: Commands) {
     commands.spawn(Camera2d);
     commands.spawn(FairyGuiRoot::default());
     let panel = commands
-        .spawn((
-            GuiView::from_type(ObjectType::Component).with_window_size(),
-            GuiName::new("panel"),
-        ))
+        .spawn((GuiView::new().with_window_size(), GuiName::new("panel")))
         .id();
     commands.spawn((
         GuiView::from_type(ObjectType::Text)

@@ -191,7 +191,7 @@ mod tests {
             });
         let owner = app
             .world_mut()
-            .spawn(GuiView::new(asset, ui::Main::ITEM_NAME))
+            .spawn(GuiView::from_package(asset, ui::Main::ITEM_NAME))
             .id();
         {
             let mut controller = app.world_mut().resource_mut::<demos::DemoController>();

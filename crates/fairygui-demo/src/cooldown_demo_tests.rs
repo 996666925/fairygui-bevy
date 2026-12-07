@@ -36,7 +36,7 @@ fn fixture() -> (App, Entity) {
         .unwrap();
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(handle, Main::ITEM_NAME))
+        .spawn(GuiView::from_package(handle, Main::ITEM_NAME))
         .id();
     app.update();
     (app, owner)

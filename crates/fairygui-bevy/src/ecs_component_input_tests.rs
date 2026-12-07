@@ -24,7 +24,10 @@ fn delayed_root_opaque_is_ready_before_initialize_and_direct_edits_preserve_visi
     let asset = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let owner = app
         .world_mut()
-        .spawn((GuiView::new(asset.clone(), "Demo_Graph"), GuiOpaque(true)))
+        .spawn((
+            GuiView::from_package(asset.clone(), "Demo_Graph"),
+            GuiOpaque(true),
+        ))
         .id();
     for _ in 0..3 {
         app.update();

@@ -58,9 +58,12 @@ fn drive(
                 state.panels.push(
                     commands
                         .spawn(
-                            GuiView::new(assets.load("ui/ModalWaiting.fui"), "WindowModalWaiting")
-                                .with_position(Vec2::new(x, 150.))
-                                .with_size(Vec2::new(300., 300.)),
+                            GuiView::from_package(
+                                assets.load("ui/ModalWaiting.fui"),
+                                "WindowModalWaiting",
+                            )
+                            .with_position(Vec2::new(x, 150.))
+                            .with_size(Vec2::new(300., 300.)),
                         )
                         .id(),
                 );
@@ -224,7 +227,7 @@ fn drive(
                 state.buttons.push(
                     commands
                         .spawn((
-                            GuiView::new(assets.load("ui/Basics.fui"), "Button1")
+                            GuiView::from_package(assets.load("ui/Basics.fui"), "Button1")
                                 .with_position(Vec2::new(70. + index as f32 * 380., 530.))
                                 .with_size(Vec2::new(160., 60.)),
                             GuiText::new(format!("Group pivot {pivot}")),
@@ -413,7 +416,7 @@ fn drive(
                 state.loader_panels.push(
                     commands
                         .spawn(
-                            GuiView::new(assets.load("ui/Basics.fui"), "Demo_Loader")
+                            GuiView::from_package(assets.load("ui/Basics.fui"), "Demo_Loader")
                                 .with_position(Vec2::new(x, 180.))
                                 .with_size(Vec2::new(360., 260.)),
                         )

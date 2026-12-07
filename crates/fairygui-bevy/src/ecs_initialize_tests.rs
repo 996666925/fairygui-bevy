@@ -141,7 +141,7 @@ fn initialize_configures_normal_virtual_and_tree_rows_on_the_first_ready_frame_a
         let handle = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
         let owner = app
             .world_mut()
-            .spawn((GuiView::new(handle.clone(), "Main"), fixture))
+            .spawn((GuiView::from_package(handle.clone(), "Main"), fixture))
             .id();
         for _ in 0..3 {
             app.update();
@@ -185,7 +185,7 @@ fn initialize_configures_normal_virtual_and_tree_rows_on_the_first_ready_frame_a
         app.update();
         app.world_mut()
             .entity_mut(owner)
-            .insert(GuiView::new(handle, "Main"));
+            .insert(GuiView::from_package(handle, "Main"));
         app.update();
         assert_eq!(app.world().get::<GuiReady>(owner).unwrap().0, old_view);
         assert_eq!(app.world().resource::<Visits>().initialize, 2);

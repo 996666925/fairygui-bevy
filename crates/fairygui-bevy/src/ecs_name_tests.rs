@@ -212,7 +212,7 @@ fn pending_package_and_window_names_survive_loading_hiding_and_source_replacemen
     let root = app
         .world_mut()
         .spawn((
-            GuiView::new(asset.clone(), "Button1"),
+            GuiView::from_package(asset.clone(), "Button1"),
             GuiName::new("package root"),
         ))
         .id();

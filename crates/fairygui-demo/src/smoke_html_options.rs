@@ -44,7 +44,7 @@ fn drive(
             ("UBB: [url=ubb]link[/url] / [color=#00FF00][url=green]green[/url][/color]", true, GuiHtmlOptions { link_color: Some("#FF8800".into()), ..default() }),
         ].into_iter().enumerate() {
             state.owners.push(commands.spawn((
-                GuiView::new(asset.clone(), "Label").with_position(Vec2::new(100., 100. + index as f32 * 90.)),
+                GuiView::from_package(asset.clone(), "Label").with_position(Vec2::new(100., 100. + index as f32 * 90.)),
                 GuiText::new(source),
                 GuiTextFormat { html_enabled: true, ubb_enabled: ubb, font_size: 26, auto_size: 1, color: Color::WHITE, ..default() },
                 options,

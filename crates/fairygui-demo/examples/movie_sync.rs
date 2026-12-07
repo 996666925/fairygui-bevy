@@ -112,7 +112,7 @@ fn setup(mut commands: Commands, server: Res<AssetServer>) {
         let root = if index == 1 {
             GuiView::from_type(ObjectType::Loader)
         } else {
-            GuiView::new(asset.clone(), "quan")
+            GuiView::from_package(asset.clone(), "quan")
         };
         let mut movie = commands.spawn(
             root.with_parent(panel)

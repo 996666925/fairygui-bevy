@@ -33,7 +33,10 @@ fn transition_fixture(item: &str) -> (App, fairygui_core::object::GObjectId, Ent
             package,
             res_key: "ui/Transition".into(),
         });
-    let owner = app.world_mut().spawn(GuiView::new(asset, item)).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, item))
+        .id();
     app.update();
     let root = app.world().get::<GuiViewState>(owner).unwrap().object;
     let view = app

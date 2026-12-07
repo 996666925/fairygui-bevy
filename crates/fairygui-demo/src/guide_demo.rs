@@ -38,7 +38,7 @@ pub fn bind(
         let Some(start) = gui.child_by_name(page, "n2") else {
             continue;
         };
-        let mut layer = GuiView::new(source.asset.clone(), "GuideLayer");
+        let mut layer = GuiView::from_package(source.asset.clone(), "GuideLayer");
         layer.active = false;
         let layer = commands.spawn((layer, ChildOf(page))).id();
         commands.entity(page).insert((

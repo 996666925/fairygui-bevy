@@ -88,7 +88,7 @@ fn entity_window_parts_reject_pending_stale_missing_and_nonwindow_targets_atomic
     let unavailable = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let pending = app
         .world_mut()
-        .spawn(GuiView::new(unavailable, "Missing"))
+        .spawn(GuiView::from_package(unavailable, "Missing"))
         .id();
     let missing = app.world_mut().spawn_empty().id();
     app.world_mut().despawn(missing);

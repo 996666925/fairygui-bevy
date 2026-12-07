@@ -78,7 +78,7 @@ fn fixture() -> (App, Entity, Entity, Entity, Entity) {
         });
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset, "Demo_Drag&Drop"))
+        .spawn(GuiView::from_package(asset, "Demo_Drag&Drop"))
         .id();
     app.update();
     app.update();
@@ -161,7 +161,7 @@ fn owned_control(app: &mut App, asset: Handle<FuiAsset>, window: bool) -> Entity
         source.draggable = false;
         entity.insert(source);
     } else {
-        entity.insert(GuiView::new(asset, "Button1"));
+        entity.insert(GuiView::from_package(asset, "Button1"));
     }
     entity.id()
 }
@@ -706,7 +706,7 @@ fn ecs_drag_direct_start_resolves_owners_and_does_not_retain_missing_or_pending_
     let handle = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let pending = app
         .world_mut()
-        .spawn(GuiView::new(handle.clone(), "Demo_Drag&Drop"))
+        .spawn(GuiView::from_package(handle.clone(), "Demo_Drag&Drop"))
         .id();
     app.update();
     mouse(&mut app, true);

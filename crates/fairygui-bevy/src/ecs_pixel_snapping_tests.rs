@@ -68,7 +68,7 @@ fn initial_root_snapping_query_and_direct_edits_keep_logical_geometry_and_event_
     let owner = app
         .world_mut()
         .spawn((
-            GuiView::new(asset, "Main").with_position(Vec2::new(10.5, -1.5)),
+            GuiView::from_package(asset, "Main").with_position(Vec2::new(10.5, -1.5)),
             GuiPixelSnapping(true),
         ))
         .id();

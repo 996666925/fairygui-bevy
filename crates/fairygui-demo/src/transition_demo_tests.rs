@@ -33,7 +33,7 @@ fn fixture(index: usize) -> (App, Entity, Entity) {
         });
     let menu = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), "Main"))
+        .spawn(GuiView::from_package(asset.clone(), "Main"))
         .id();
     app.world_mut().resource_mut::<DemoController>().root_owner = Some(menu);
     let name = [
@@ -47,7 +47,7 @@ fn fixture(index: usize) -> (App, Entity, Entity) {
     let owner = app
         .world_mut()
         .spawn((
-            GuiView::new(asset, name),
+            GuiView::from_package(asset, name),
             DemoRootKind::TransitionSample { index },
         ))
         .id();

@@ -13,7 +13,7 @@ fn fixture(item: &str, loaded: bool) -> (App, Entity, Handle<FuiAsset>) {
     let asset = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), item))
+        .spawn(GuiView::from_package(asset.clone(), item))
         .id();
     if loaded {
         load(&mut app, &asset, "Basics");
@@ -315,7 +315,10 @@ fn initialize_and_post_layout_writes_reach_gears_in_the_same_frame() {
 fn reparented_list_keeps_exported_controller_identity_through_settings_edits_and_owner_disposal() {
     let (mut app, owner, asset) = fixture("BagWin", false);
     load(&mut app, &asset, "Bag");
-    let other = app.world_mut().spawn(GuiView::new(asset, "BagWin")).id();
+    let other = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "BagWin"))
+        .id();
     app.update();
     let original_view = app.world().get::<GuiReady>(owner).unwrap().0;
     let other_view = app.world().get::<GuiReady>(other).unwrap().0;
@@ -522,7 +525,10 @@ fn list_settings_bind_selection_controllers_without_reselecting_and_merge_native
 fn ecs_scroll_page_binding_is_inert_and_applies_before_same_frame_pager_selection() {
     let (mut app, owner, asset) = fixture("BagWin", false);
     load(&mut app, &asset, "Bag");
-    let other = app.world_mut().spawn(GuiView::new(asset, "BagWin")).id();
+    let other = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "BagWin"))
+        .id();
     app.update();
     let root = app.world().get::<GuiReady>(owner).unwrap().0;
     let other_root = app.world().get::<GuiReady>(other).unwrap().0;

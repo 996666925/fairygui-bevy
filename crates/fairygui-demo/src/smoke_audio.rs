@@ -36,8 +36,12 @@ fn setup(
         .unwrap(),
         res_key: "ui/ButtonDefaults".into(),
     });
-    state.transient = Some(commands.spawn(GuiView::new(package, "Button1")).id());
-    let mut source = GuiView::new(server.load("ui/Basics.fui"), "Demo_Controller");
+    state.transient = Some(
+        commands
+            .spawn(GuiView::from_package(package, "Button1"))
+            .id(),
+    );
+    let mut source = GuiView::from_package(server.load("ui/Basics.fui"), "Demo_Controller");
     source.active = false;
     state.retained = Some(commands.spawn(source).id());
 }

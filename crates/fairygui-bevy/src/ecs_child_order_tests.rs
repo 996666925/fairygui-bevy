@@ -23,7 +23,7 @@ fn fixture() -> (App, Entity, Vec<Entity>) {
         });
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset, "Demo_Button"))
+        .spawn(GuiView::from_package(asset, "Demo_Button"))
         .id();
     app.update();
     let children = SystemState::<GuiQuery>::new(app.world_mut())
@@ -61,11 +61,11 @@ fn mounted_siblings() -> (App, Entity, Entity, Entity) {
     let asset = app.world().get::<GuiView>(parent).unwrap().asset.clone();
     let first = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), "Button1").with_parent(parent))
+        .spawn(GuiView::from_package(asset.clone(), "Button1").with_parent(parent))
         .id();
     let second = app
         .world_mut()
-        .spawn(GuiView::new(asset, "Button1").with_parent(parent))
+        .spawn(GuiView::from_package(asset, "Button1").with_parent(parent))
         .id();
     app.update();
     (app, parent, first, second)
@@ -174,7 +174,7 @@ fn entity_swaps_publish_retained_order_and_accept_owner_view_combinations() {
         let pending = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
         let unready = app
             .world_mut()
-            .spawn(GuiView::new(pending, "Button1").with_parent(parent))
+            .spawn(GuiView::from_package(pending, "Button1").with_parent(parent))
             .id();
         assert!(!swap(&mut app, first, unready, system_param));
         assert_order(&mut app, parent, &expected);
@@ -288,14 +288,14 @@ fn root_sorting_properties_wait_for_assets_and_remain_effective_across_parent_mo
     let child = app
         .world_mut()
         .spawn((
-            GuiView::new(pending.clone(), "Button1").with_parent(parent),
+            GuiView::from_package(pending.clone(), "Button1").with_parent(parent),
             GuiSortingOrder(9),
         ))
         .id();
     let other = app
         .world_mut()
         .spawn((
-            GuiView::new(asset, "Button1").with_parent(parent),
+            GuiView::from_package(asset, "Button1").with_parent(parent),
             GuiSortingOrder(2),
         ))
         .id();

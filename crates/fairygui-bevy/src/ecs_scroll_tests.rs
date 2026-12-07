@@ -34,7 +34,10 @@ fn fixture() -> (App, Entity, GObjectId, Entity) {
             package,
             res_key: "ui/VirtualList".into(),
         });
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Main"))
+        .id();
     app.update();
     let list = {
         let root = app.world().get::<GuiViewState>(owner).unwrap().object;

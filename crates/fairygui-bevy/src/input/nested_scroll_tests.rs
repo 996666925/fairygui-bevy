@@ -38,7 +38,10 @@ fn fixture() -> (App, Entity, Entity, Vec<Entity>) {
             package,
             res_key: "ui/ScrollPane".into(),
         });
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Main"))
+        .id();
     let mut window = Window {
         focused: true,
         ..default()

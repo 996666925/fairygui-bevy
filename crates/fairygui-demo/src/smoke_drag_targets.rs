@@ -95,7 +95,7 @@ fn drive(
             state.owners = Some([40., 550.].map(|x| {
                 commands
                     .spawn(
-                        GuiView::new(server.load("ui/Basics.fui"), "Demo_Button")
+                        GuiView::from_package(server.load("ui/Basics.fui"), "Demo_Button")
                             .with_position(Vec2::new(x, 40.))
                             .with_size(Vec2::new(450., 400.)),
                     )

@@ -62,7 +62,7 @@ fn drive(
             state.owner = Some(
                 commands
                     .spawn((
-                        GuiView::new(assets.load("ui/Basics.fui"), "pic")
+                        GuiView::from_package(assets.load("ui/Basics.fui"), "pic")
                             .with_size(Vec2::new(240., 160.))
                             .with_position(Vec2::new(440., 240.)),
                         GuiImageFlip(FlipType::Horizontal),

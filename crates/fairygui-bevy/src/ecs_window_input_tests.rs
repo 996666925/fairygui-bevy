@@ -356,7 +356,7 @@ fn opening_a_combo_keeps_its_dropdown_above_the_raised_window() {
     let combo = app
         .world_mut()
         .spawn((
-            GuiView::new(asset, "ComboBox").with_parent(first),
+            GuiView::from_package(asset, "ComboBox").with_parent(first),
             GuiOpaque(true),
         ))
         .id();

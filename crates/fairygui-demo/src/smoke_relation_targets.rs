@@ -43,7 +43,7 @@ fn drive(
                 state.roots.push(
                     commands
                         .spawn((
-                            GuiView::new(assets.load("ui/Basics.fui"), "Button1")
+                            GuiView::from_package(assets.load("ui/Basics.fui"), "Button1")
                                 .with_position(Vec2::new(x, 180.))
                                 .with_size(Vec2::new(180., 100.)),
                             GuiText::new("Retained target"),

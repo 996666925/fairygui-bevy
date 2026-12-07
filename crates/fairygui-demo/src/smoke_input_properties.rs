@@ -141,7 +141,7 @@ fn drive(
             state.owner = Some(
                 commands
                     .spawn(
-                        GuiView::new(assets.load("ui/Basics.fui"), "Demo_Text")
+                        GuiView::from_package(assets.load("ui/Basics.fui"), "Demo_Text")
                             .with_position(Vec2::new(70., 80.)),
                     )
                     .id(),
@@ -384,7 +384,9 @@ fn drive(
             });
             state.owner = Some(
                 commands
-                    .spawn(GuiView::new(package, "Main").with_position(Vec2::new(70., 80.)))
+                    .spawn(
+                        GuiView::from_package(package, "Main").with_position(Vec2::new(70., 80.)),
+                    )
                     .id(),
             );
             next = true;

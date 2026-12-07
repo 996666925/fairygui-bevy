@@ -417,10 +417,14 @@ fn boot_menu(
 
     if demo.menu_owner.is_none() {
         let handle = asset_server.load::<FuiAsset>(MENU_PACKAGE);
-        demo.menu_owner = Some(commands.spawn(GuiView::new(handle.clone(), MENU_ITEM)).id());
+        demo.menu_owner = Some(
+            commands
+                .spawn(GuiView::from_url(format!("ui://MainMenu/{MENU_ITEM}")))
+                .id(),
+        );
         let close_owner = commands
             .spawn((
-                GuiView::new(handle.clone(), CLOSE_ITEM),
+                GuiView::from_url(format!("ui://MainMenu/{CLOSE_ITEM}")),
                 GuiDisplay::hidden(),
             ))
             .id();
@@ -531,7 +535,7 @@ fn open_pending_demo(
         demo.loading = None;
         return;
     }
-    let mut source = GuiView::new(handle.clone(), "Main");
+    let mut source = GuiView::from_package(handle.clone(), "Main");
     if matches!(name.as_str(), "Chat" | "Guide" | "Joystick") {
         source = source.with_position(Vec2::ZERO).with_window_size();
     }

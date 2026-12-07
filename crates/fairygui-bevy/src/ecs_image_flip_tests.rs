@@ -14,7 +14,7 @@ fn fixture(loaded: bool) -> (App, Entity, Handle<FuiAsset>) {
     let owner = app
         .world_mut()
         .spawn((
-            GuiView::new(asset.clone(), "pic")
+            GuiView::from_package(asset.clone(), "pic")
                 .with_size(Vec2::new(200., 100.))
                 .with_position(Vec2::new(300., 200.)),
             GuiImageFlip(FlipType::Horizontal),

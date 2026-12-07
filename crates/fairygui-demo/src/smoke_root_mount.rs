@@ -79,7 +79,7 @@ fn drive(
             for (position, scale) in [(Vec2::new(100., 100.), 1.25), (Vec2::new(650., 100.), 1.)] {
                 let owner = commands
                     .spawn(
-                        GuiView::new(assets.load("ui/Basics.fui"), "Component1")
+                        GuiView::from_package(assets.load("ui/Basics.fui"), "Component1")
                             .with_size(Vec2::new(300., 180.))
                             .with_position(position),
                     )
@@ -94,7 +94,7 @@ fn drive(
             }
             let nested = commands
                 .spawn(
-                    GuiView::new(assets.load("ui/Basics.fui"), "Button1")
+                    GuiView::from_package(assets.load("ui/Basics.fui"), "Button1")
                         .with_parent(state.panels[0])
                         .with_position(Vec2::new(20., 60.))
                         .with_size(Vec2::new(140., 36.)),

@@ -91,7 +91,7 @@ fn viewport_root_configuration_query_and_direct_edits_apply_once_and_retain_othe
     let owner = app
         .world_mut()
         .spawn((
-            GuiView::new(handle, "Main"),
+            GuiView::from_package(handle, "Main"),
             GuiMargin::new(10., 12., 20., 18.),
             GuiViewSize(Vec2::new(400., 300.)),
             GuiSizeConstraints {

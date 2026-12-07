@@ -68,7 +68,7 @@ fn drive(
         state.owner = Some(
             commands
                 .spawn(
-                    GuiView::new(assets.load("ui/Cooldown.fui"), Main::ITEM_NAME)
+                    GuiView::from_package(assets.load("ui/Cooldown.fui"), Main::ITEM_NAME)
                         .with_position(Vec2::new(80., 20.)),
                 )
                 .id(),

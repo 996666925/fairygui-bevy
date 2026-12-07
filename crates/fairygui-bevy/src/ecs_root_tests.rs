@@ -67,7 +67,7 @@ fn startup_root_properties_apply_before_the_first_view_is_spawned() {
     struct Menu;
     fn spawn(mut commands: Commands, source: Res<Source>) {
         commands.spawn((
-            GuiView::new(source.0.clone(), "Main").with_position(Vec2::new(37., 42.)),
+            GuiView::from_package(source.0.clone(), "Main").with_position(Vec2::new(37., 42.)),
             Menu,
             GuiDisplay::hidden(),
         ));
@@ -109,7 +109,10 @@ fn direct_geometry_edits_publish_typed_xy_and_size_events() {
     let (mut app, asset) = app();
     load(&mut app, &asset);
     app.init_resource::<Seen>();
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Main"))
+        .id();
     app.update();
     let view = app.world().get::<GuiReady>(owner).unwrap().0;
     app.world_mut().entity_mut(view).observe(xy).observe(size);
@@ -170,7 +173,7 @@ fn window_sized_root_uses_latest_logical_size_before_initialize_and_retains_view
     let owner = app
         .world_mut()
         .spawn(
-            GuiView::new(asset.clone(), "Main")
+            GuiView::from_package(asset.clone(), "Main")
                 .with_window_size()
                 .with_size(Vec2::new(500., 400.))
                 .with_position(Vec2::new(10., 20.)),
@@ -242,7 +245,7 @@ fn window_sized_roots_follow_selected_window_and_keep_size_when_it_is_unavailabl
         .window = Some(selected);
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset, "Main").with_window_size())
+        .spawn(GuiView::from_package(asset, "Main").with_window_size())
         .id();
     app.update();
     let view = app.world().get::<GuiReady>(owner).unwrap().0;
@@ -307,7 +310,7 @@ fn root_geometry_builders_wait_for_assets_apply_before_initialize_and_edit_witho
     let owner = app
         .world_mut()
         .spawn(
-            GuiView::new(asset.clone(), "Main")
+            GuiView::from_package(asset.clone(), "Main")
                 .with_position(Vec2::new(12., 34.))
                 .with_size(Vec2::new(800., 600.)),
         )
@@ -380,7 +383,7 @@ fn root_geometry_validation_and_initial_properties_preserve_native_geometry() {
     let owner = app
         .world_mut()
         .spawn(
-            GuiView::new(asset.clone(), "Main")
+            GuiView::from_package(asset.clone(), "Main")
                 .with_position(Vec2::new(30., 40.))
                 .with_size(Vec2::new(800., 600.)),
         )
@@ -427,7 +430,7 @@ fn delayed_root_properties_survive_loading_and_do_not_replay_over_native_edits()
     let (mut app, asset) = app();
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), "Main"))
+        .spawn(GuiView::from_package(asset.clone(), "Main"))
         .id();
     app.world_mut().entity_mut(owner).insert(GuiTransform {
         position: Vec2::new(10., 20.),
@@ -478,7 +481,7 @@ fn pending_roots_expose_no_imperative_editor_across_template_replacement() {
         let (mut app, asset) = app();
         let owner = app
             .world_mut()
-            .spawn(GuiView::new(asset.clone(), "Main"))
+            .spawn(GuiView::from_package(asset.clone(), "Main"))
             .id();
         assert!(app.world_mut().gui_mut(owner).is_none());
         app.update();
@@ -494,7 +497,7 @@ fn pending_roots_expose_no_imperative_editor_across_template_replacement() {
             app.world_mut().entity_mut(owner).remove::<GuiView>();
             app.world_mut()
                 .entity_mut(owner)
-                .insert(GuiView::new(asset.clone(), "Main"));
+                .insert(GuiView::from_package(asset.clone(), "Main"));
             asset
         };
         load(&mut app, &loaded_asset);
@@ -507,7 +510,10 @@ fn pending_roots_expose_no_imperative_editor_across_template_replacement() {
 fn ready_root_replacement_applies_owner_properties_to_its_new_model() {
     let (mut app, asset) = app();
     load(&mut app, &asset);
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Main"))
+        .id();
     app.update();
     let old = assert_position(&app, owner, Vec2::ZERO);
     app.world_mut().get_mut::<GuiView>(owner).unwrap().item_name = "CloseButton".into();
@@ -526,7 +532,7 @@ fn pending_properties_are_discarded_when_the_owner_is_despawned() {
     let (mut app, asset) = app();
     let old = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), "Main"))
+        .spawn(GuiView::from_package(asset.clone(), "Main"))
         .id();
     app.world_mut().entity_mut(old).insert(GuiTransform {
         position: Vec2::new(37., 42.),
@@ -536,7 +542,7 @@ fn pending_properties_are_discarded_when_the_owner_is_despawned() {
     app.world_mut().despawn(old);
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), "Main"))
+        .spawn(GuiView::from_package(asset.clone(), "Main"))
         .id();
     load(&mut app, &asset);
     app.update();
@@ -549,7 +555,7 @@ fn ecs_queries_follow_root_loading_replacement_removal_and_retained_views() {
     let (mut app, asset) = app();
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), "Main"))
+        .spawn(GuiView::from_package(asset.clone(), "Main"))
         .id();
     let mut query = SystemState::<GuiQuery>::new(app.world_mut());
     app.update();
@@ -609,7 +615,10 @@ fn ecs_queries_preserve_logical_order_and_track_dynamic_names_and_parenting() {
     use fairygui_core::package::ObjectType;
     let (mut app, asset) = app();
     load(&mut app, &asset);
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Main"))
+        .id();
     app.update();
     let root = app.world().get::<GuiViewState>(owner).unwrap().object;
     let (branch, nested, direct) = {
@@ -682,7 +691,10 @@ fn ecs_queries_preserve_logical_order_and_track_dynamic_names_and_parenting() {
 fn ecs_geometry_preserves_logical_coordinates_and_updates_views_in_the_same_sync() {
     let (mut app, asset) = app();
     load(&mut app, &asset);
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Main"))
+        .id();
     app.update();
     let mut query = SystemState::<GuiQuery>::new(app.world_mut());
     let (view, child, original_child) = {
@@ -804,7 +816,7 @@ fn ecs_geometry_tracks_indirect_group_member_movement() {
         .unwrap();
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset, "Demo_Controller"))
+        .spawn(GuiView::from_package(asset, "Demo_Controller"))
         .id();
     app.update();
     let mut query = SystemState::<GuiQuery>::new(app.world_mut());
@@ -852,7 +864,8 @@ fn ecs_roots_capture_global_font_before_their_first_views_are_spawned() {
     let second = app.world().resource::<Assets<Font>>().reserve_handle();
     for font in [Some(first), Some(second), None] {
         app.world_mut().resource_mut::<GuiFont>().0 = font.clone();
-        app.world_mut().spawn(GuiView::new(asset.clone(), "Main"));
+        app.world_mut()
+            .spawn(GuiView::from_package(asset.clone(), "Main"));
         app.update();
         let fonts = &app.world().resource::<InitialFonts>().0;
         assert!(!fonts.is_empty());
@@ -884,7 +897,10 @@ fn ecs_text_is_current_before_observers_and_their_commands_sync_in_the_same_fram
     }
     let (mut app, asset) = app();
     load(&mut app, &asset);
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Main"))
+        .id();
     app.update();
     let root = app.world().get::<GuiViewState>(owner).unwrap().object;
     let (input_id, output_id, button_id) = {
@@ -967,7 +983,10 @@ fn ecs_text_is_current_before_observers_and_their_commands_sync_in_the_same_fram
 fn ecs_display_keeps_visibility_stage_alpha_and_input_policy_independent() {
     let (mut app, asset) = app();
     load(&mut app, &asset);
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Main"))
+        .id();
     app.update();
     let group_id = {
         let root = app.world().get::<GuiViewState>(owner).unwrap().object;

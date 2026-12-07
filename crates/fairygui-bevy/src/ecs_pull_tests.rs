@@ -27,7 +27,10 @@ fn fixture() -> (App, Entity, GObjectId, Entity, GObjectId, Entity) {
             package,
             res_key: "ui/PullToRefresh".into(),
         });
-    let owner = app.world_mut().spawn(GuiView::new(handle, "Main")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(handle, "Main"))
+        .id();
     app.update();
     let root = app.world().get::<GuiViewState>(owner).unwrap().object;
     let runtime = app.world().non_send::<GuiRuntime>();

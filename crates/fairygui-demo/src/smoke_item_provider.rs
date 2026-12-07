@@ -177,7 +177,7 @@ fn drive(
             state.owner = Some(
                 commands
                     .spawn((
-                        GuiView::new(assets.load("ui/Chat.fui"), "Main"),
+                        GuiView::from_package(assets.load("ui/Chat.fui"), "Main"),
                         chat_demo::ChatFixture,
                     ))
                     .id(),

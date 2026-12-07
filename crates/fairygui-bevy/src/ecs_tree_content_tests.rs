@@ -24,7 +24,10 @@ fn fixture() -> (App, Entity, Entity) {
             package,
             res_key: "ui/TreeView".into(),
         });
-    let owner = app.world_mut().spawn(GuiView::new(handle, "Main")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(handle, "Main"))
+        .id();
     app.update();
     let mut query = SystemState::<GuiQuery>::new(app.world_mut());
     let tree = query

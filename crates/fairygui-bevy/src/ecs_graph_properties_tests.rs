@@ -17,7 +17,7 @@ fn fixture(loaded: bool) -> (App, Entity, Handle<FuiAsset>) {
     let handle = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(handle.clone(), "Demo_Graph"))
+        .spawn(GuiView::from_package(handle.clone(), "Demo_Graph"))
         .id();
     if loaded {
         load(&mut app, &handle);

@@ -398,7 +398,7 @@ fn content_projection_cannot_retarget_a_replaced_root_source() {
             .unwrap()
             .set_window_content(owner, Some(content))
     );
-    *app.world_mut().get_mut::<GuiView>(content).unwrap() = GuiView::new(asset, "WindowB");
+    *app.world_mut().get_mut::<GuiView>(content).unwrap() = GuiView::from_package(asset, "WindowB");
     service.apply(app.world_mut());
     app.update();
     assert_eq!(app.world().get::<GuiView>(content).unwrap().parent, None);

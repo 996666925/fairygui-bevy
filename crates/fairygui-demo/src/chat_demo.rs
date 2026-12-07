@@ -123,7 +123,7 @@ pub fn bind(
         let input = gui.child_by_name(page, "input1").unwrap();
         let send = gui.child_by_name(page, "btnSend1").unwrap();
         let emoji_button = gui.child_by_name(page, "btnEmoji1").unwrap();
-        let mut popup = GuiView::new(source.asset.clone(), "EmojiSelectUI");
+        let mut popup = GuiView::from_package(source.asset.clone(), "EmojiSelectUI");
         popup.active = false;
         let emoji = commands.spawn((popup, EmojiOwner(page))).id();
         let messages = Arc::new(Vec::new());

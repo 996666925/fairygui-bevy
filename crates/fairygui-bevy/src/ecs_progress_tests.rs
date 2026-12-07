@@ -52,7 +52,7 @@ fn fixture(loaded: bool) -> (App, Entity, Handle<FuiAsset>) {
     }
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(handle.clone(), "ProgressBar"))
+        .spawn(GuiView::from_package(handle.clone(), "ProgressBar"))
         .id();
     if loaded {
         app.update();

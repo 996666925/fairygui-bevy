@@ -229,7 +229,7 @@ pub fn navigate_transition(
     ];
     let owner = commands
         .spawn((
-            GuiView::new(handle, samples[index as usize]),
+            GuiView::from_package(handle, samples[index as usize]),
             DemoRootKind::TransitionSample {
                 index: index as usize,
             },
@@ -271,7 +271,7 @@ pub fn navigate_basics(
     if let Some(page) = page {
         let owner = commands
             .spawn((
-                GuiView::new(handle, format!("Demo_{page}")),
+                GuiView::from_package(handle, format!("Demo_{page}")),
                 DemoRootKind::BasicsPage,
             ))
             .id();

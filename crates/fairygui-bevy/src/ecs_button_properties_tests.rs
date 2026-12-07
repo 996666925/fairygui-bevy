@@ -26,7 +26,10 @@ fn exported_button_instance_styles_and_selection_are_projected_on_the_first_fram
             .unwrap(),
             res_key: "ui/ButtonInstance".into(),
         });
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Main"))
+        .id();
     app.update();
     for (name, value, selected, size, color) in [
         ("common", "COMMON", false, 24., Color::srgb_u8(51, 153, 204)),
@@ -128,7 +131,7 @@ fn fixture(loaded: bool) -> (App, Entity, Handle<FuiAsset>) {
     let asset = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), "Button2"))
+        .spawn(GuiView::from_package(asset.clone(), "Button2"))
         .id();
     if loaded {
         load(&mut app, &asset);
@@ -462,7 +465,7 @@ fn direct_fire_click_updates_selection_once_without_click_or_popup_and_retains_f
     }
     let (mut app, owner, asset) = fixture(true);
     let button = view(&app, owner);
-    let mut source = GuiView::new(asset, "Component12");
+    let mut source = GuiView::from_package(asset, "Component12");
     source.active = false;
     let popup = app.world_mut().spawn(source).id();
     app.world_mut()

@@ -27,7 +27,10 @@ fn fixture(item: &str) -> (App, Entity, Entity) {
             package,
             res_key: "ui/Transition".into(),
         });
-    let owner = app.world_mut().spawn(GuiView::new(asset, item)).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, item))
+        .id();
     app.update();
     let view = app.world().get::<GuiReady>(owner).unwrap().0;
     (app, owner, view)

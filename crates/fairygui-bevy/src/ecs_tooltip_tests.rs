@@ -110,7 +110,7 @@ fn hover(app: &mut App, target: Option<Entity>) {
 fn control(app: &mut App, handle: Handle<FuiAsset>) -> (Entity, Entity) {
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(handle, "Demo_Button"))
+        .spawn(GuiView::from_package(handle, "Demo_Button"))
         .id();
     app.update();
     let runtime = app.world().non_send::<GuiRuntime>();
@@ -394,7 +394,7 @@ fn custom_root_request_waits_for_assets_and_cancels_on_replacement() {
     let (mut app, asset, _) = fixture(false);
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), "Component3"))
+        .spawn(GuiView::from_package(asset.clone(), "Component3"))
         .id();
     show_view(&mut app, owner, None);
     frames(&mut app, 4);
@@ -422,7 +422,7 @@ fn custom_root_request_waits_for_assets_and_cancels_on_replacement() {
     let pending = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(pending.clone(), "Component3"))
+        .spawn(GuiView::from_package(pending.clone(), "Component3"))
         .id();
     show_view(&mut app, owner, None);
     app.update();
@@ -586,7 +586,7 @@ fn direct_view_requests_reject_removed_and_despawned_owners_before_sync() {
     let (mut app, asset, _) = fixture(true);
     let root = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), "Component3"))
+        .spawn(GuiView::from_package(asset.clone(), "Component3"))
         .id();
     let window = app
         .world_mut()
@@ -639,7 +639,7 @@ fn pending_custom_tooltip_is_canceled_when_its_owner_component_is_reinserted() {
                 .id()
         } else {
             app.world_mut()
-                .spawn(GuiView::new(asset.clone(), "Component3"))
+                .spawn(GuiView::from_package(asset.clone(), "Component3"))
                 .id()
         };
         show_view(&mut app, owner, None);
@@ -689,7 +689,7 @@ fn post_layout_custom_tooltip_waits_for_the_owners_current_template() {
     let (mut app, asset, _) = fixture(true);
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset, "Component3"))
+        .spawn(GuiView::from_package(asset, "Component3"))
         .id();
     app.update();
     let old = app.world().get::<GuiReady>(owner).unwrap().0;
@@ -747,7 +747,7 @@ fn post_layout_custom_tooltip_after_reinsertion_uses_only_the_new_instance() {
                 .id()
         } else {
             app.world_mut()
-                .spawn(GuiView::new(asset, "Component3"))
+                .spawn(GuiView::from_package(asset, "Component3"))
                 .id()
         };
         app.update();

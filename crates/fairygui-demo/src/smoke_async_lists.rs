@@ -75,7 +75,10 @@ fn drive(
         });
         state.baseline = Some(
             commands
-                .spawn(GuiView::new(asset.clone(), "Demo_Grid").with_position(Vec2::new(32., 24.)))
+                .spawn(
+                    GuiView::from_package(asset.clone(), "Demo_Grid")
+                        .with_position(Vec2::new(32., 24.)),
+                )
                 .id(),
         );
         state.asset = Some(asset);
@@ -95,7 +98,7 @@ fn drive(
         state.owner = Some(
             commands
                 .spawn(
-                    GuiView::new(state.asset.as_ref().unwrap().clone(), "Demo_Grid")
+                    GuiView::from_package(state.asset.as_ref().unwrap().clone(), "Demo_Grid")
                         .with_position(Vec2::new(32., 24.))
                         .with_build_budget(2),
                 )

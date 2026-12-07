@@ -455,7 +455,7 @@ fn replacing_package_and_plain_sources_invalidates_stale_aliases_and_preserves_o
     let owner = app
         .world_mut()
         .spawn((
-            GuiView::new(asset.clone(), "Button1"),
+            GuiView::from_package(asset.clone(), "Button1"),
             GuiText::new("Owner"),
         ))
         .id();
@@ -471,7 +471,7 @@ fn replacing_package_and_plain_sources_invalidates_stale_aliases_and_preserves_o
     assert_eq!(app.world().get::<Text>(plain).unwrap().0, "Owner");
     app.world_mut()
         .entity_mut(owner)
-        .insert(GuiView::new(asset, "Button1"));
+        .insert(GuiView::from_package(asset, "Button1"));
     assert!(app.world_mut().gui_mut(owner).is_none());
     app.update();
     assert!(app.world().get_entity(plain).is_ok());
@@ -647,7 +647,10 @@ fn plain_children_do_not_borrow_an_exported_parents_local_font_namespace() {
             package,
             res_key: "fonts/BitmapText".into(),
         });
-    let parent = app.world_mut().spawn(GuiView::new(asset, "Demo_Text")).id();
+    let parent = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Demo_Text"))
+        .id();
     let child = app
         .world_mut()
         .spawn((

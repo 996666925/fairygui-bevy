@@ -36,7 +36,10 @@ fn visible_mail_rows_start_once_with_native_stagger_and_offscreen_rows_remain_un
             package,
             res_key: "ui/ListEffect".into(),
         });
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Main"))
+        .id();
     app.update();
     let mut query = SystemState::<GuiQuery>::new(app.world_mut());
     let list = query

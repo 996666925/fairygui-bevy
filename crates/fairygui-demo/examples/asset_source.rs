@@ -46,8 +46,9 @@ fn main() {
 
 fn setup(mut commands: Commands, server: Res<AssetServer>) {
     commands.spawn(Camera2d);
-    commands
-        .spawn(GuiView::new(server.load("fairygui://ui/MainMenu.fui"), "Main").with_window_size());
+    commands.spawn(
+        GuiView::from_package(server.load("fairygui://ui/MainMenu.fui"), "Main").with_window_size(),
+    );
 }
 
 fn smoke(

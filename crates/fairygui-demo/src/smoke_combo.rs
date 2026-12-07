@@ -302,7 +302,9 @@ fn drive(
             });
             state.instance_owner = Some(
                 commands
-                    .spawn(GuiView::new(asset, "Main").with_position(Vec2::new(100., 100.)))
+                    .spawn(
+                        GuiView::from_package(asset, "Main").with_position(Vec2::new(100., 100.)),
+                    )
                     .id(),
             );
             state.cursor = None;

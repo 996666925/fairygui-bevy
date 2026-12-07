@@ -28,7 +28,10 @@ fn fixture() -> (App, Entity, Entity) {
             .unwrap(),
             res_key: "ui/Basics".into(),
         });
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Demo_Text")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Demo_Text"))
+        .id();
     app.update();
     let input = SystemState::<GuiQuery>::new(app.world_mut())
         .get(app.world())
@@ -54,7 +57,10 @@ fn serialized_label_inputs_project_settings_and_keep_runtime_edits_after_constru
             .unwrap(),
             res_key: "LabelInput".into(),
         });
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Main"))
+        .id();
     app.update();
     for (name, password, max, font) in [
         ("direct", false, 4, 24),
@@ -182,7 +188,7 @@ fn initialize_input_settings_project_hint_color_password_and_readonly_without_ch
         .add_systems(crate::GuiSchedule::Initialize, initialize);
     let owner = app
         .world_mut()
-        .spawn((GuiView::new(asset, "Demo_Text"), FreshInputPage))
+        .spawn((GuiView::from_package(asset, "Demo_Text"), FreshInputPage))
         .id();
     app.update();
     assert!(app.world().resource::<Seen>().0);

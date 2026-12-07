@@ -267,7 +267,9 @@ fn explicit_roots_and_windows_publish_owner_state_and_cancel_stale_templates() {
             source.center_on_create = false;
             app.world_mut().spawn(source).id()
         } else {
-            app.world_mut().spawn(GuiView::new(asset, "Button1")).id()
+            app.world_mut()
+                .spawn(GuiView::from_package(asset, "Button1"))
+                .id()
         };
         app.update();
         let view = app.world().get::<crate::GuiReady>(owner).unwrap().0;

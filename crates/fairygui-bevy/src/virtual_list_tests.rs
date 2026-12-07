@@ -484,7 +484,7 @@ fn gui_config_is_captured_by_ecs_roots_without_rebuilding_existing_panes() {
         });
     let first = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), "Main"))
+        .spawn(GuiView::from_package(asset.clone(), "Main"))
         .id();
     app.world_mut().resource_mut::<GuiConfig>().scroll = fairygui_core::scroll::ScrollDefaults {
         bar_display: fairygui_core::scroll::ScrollBarDisplayType::Auto,
@@ -518,7 +518,10 @@ fn gui_config_is_captured_by_ecs_roots_without_rebuilding_existing_panes() {
         .resource_mut::<GuiConfig>()
         .scroll
         .scroll_step = 21.0;
-    let second = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
+    let second = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Main"))
+        .id();
     app.update();
     let second_root = app.world().get::<GuiViewState>(second).unwrap().object;
     let runtime = app.world().non_send::<GuiRuntime>();
@@ -640,7 +643,7 @@ fn ecs_root_component_waits_for_asset_and_owns_view_lifetime() {
     let asset = Handle::<FuiAsset>::default();
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), "Main"))
+        .spawn(GuiView::from_package(asset.clone(), "Main"))
         .id();
     app.insert_non_send(GuiRuntime::default()).add_systems(
         Update,
@@ -704,7 +707,10 @@ fn ecs_root_component_waits_for_asset_and_owns_view_lifetime() {
     assert!(gui.entity_of(instance.object).is_none());
     assert!(app.world().get::<GuiViewState>(owner).is_none());
 
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Main"))
+        .id();
     app.update();
     let instance = *app.world().get::<GuiViewState>(owner).unwrap();
     app.world_mut().despawn(owner);
@@ -738,7 +744,10 @@ fn ecs_object_commands_mutate_the_model_by_entity() {
             },
         )
         .unwrap();
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Main"))
+        .id();
     app.insert_non_send(GuiRuntime::default()).add_systems(
         Update,
         (

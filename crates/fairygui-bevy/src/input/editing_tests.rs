@@ -514,7 +514,7 @@ fn direct_focus_rejects_destroyed_or_unready_views_without_leaving_a_request() {
         .reserve_handle();
     let owner = app
         .world_mut()
-        .spawn(crate::GuiView::new(pending, "Input"))
+        .spawn(crate::GuiView::from_package(pending, "Input"))
         .id();
     with_input(&mut app, |input| {
         assert!(!input.focus(owner));
@@ -1733,7 +1733,7 @@ fn selection_consumes_text_on_ready_root_and_window_owners_even_when_called_on_t
         });
     let root = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), "Button1"))
+        .spawn(GuiView::from_package(asset.clone(), "Button1"))
         .id();
     let mut source = FairyGuiWindow::new(asset, "Button1");
     source.center_on_create = false;

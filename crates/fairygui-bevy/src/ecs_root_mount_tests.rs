@@ -94,12 +94,12 @@ fn pending_parent_keeps_a_ready_child_off_stage_then_mounts_before_its_first_ini
         .add_systems(crate::GuiSchedule::Initialize, inspect);
     let parent = app
         .world_mut()
-        .spawn(GuiView::new(pending.clone(), "Main").with_position(Vec2::new(50., 40.)))
+        .spawn(GuiView::from_package(pending.clone(), "Main").with_position(Vec2::new(50., 40.)))
         .id();
     let owner = app
         .world_mut()
         .spawn((
-            GuiView::new(ready, "Slider_HZ")
+            GuiView::from_package(ready, "Slider_HZ")
                 .with_parent(parent)
                 .with_position(Vec2::new(17., 23.))
                 .with_size(Vec2::new(200., 30.)),
@@ -158,18 +158,20 @@ fn owners_and_control_views_support_retained_moves_detach_restore_and_top_level_
     let (mut app, ready, _) = fixture();
     let a = app
         .world_mut()
-        .spawn(GuiView::new(ready.clone(), "Demo_Button"))
+        .spawn(GuiView::from_package(ready.clone(), "Demo_Button"))
         .id();
     let b = app
         .world_mut()
-        .spawn(GuiView::new(ready.clone(), "Demo_Button").with_position(Vec2::new(500., 0.)))
+        .spawn(
+            GuiView::from_package(ready.clone(), "Demo_Button").with_position(Vec2::new(500., 0.)),
+        )
         .id();
     app.update();
     let container = view(&app, b);
     let owner = app
         .world_mut()
         .spawn(
-            GuiView::new(ready, "Slider_HZ")
+            GuiView::from_package(ready, "Slider_HZ")
                 .with_parent(a)
                 .with_position(Vec2::new(10., 20.)),
         )
@@ -239,11 +241,11 @@ fn declared_cycles_and_leaf_parents_stay_off_stage_and_recover_when_fixed() {
     let (mut app, ready, _) = fixture();
     let a = app
         .world_mut()
-        .spawn(GuiView::new(ready.clone(), "Demo_Button"))
+        .spawn(GuiView::from_package(ready.clone(), "Demo_Button"))
         .id();
     let b = app
         .world_mut()
-        .spawn(GuiView::new(ready.clone(), "Slider_HZ").with_parent(a))
+        .spawn(GuiView::from_package(ready.clone(), "Slider_HZ").with_parent(a))
         .id();
     app.world_mut().get_mut::<GuiView>(a).unwrap().parent = Some(b);
     app.update();
@@ -288,11 +290,11 @@ fn destroying_a_parent_reclaims_nested_views_and_owner_targets_rebuild_after_rep
     let (mut app, ready, _) = fixture();
     let parent = app
         .world_mut()
-        .spawn(GuiView::new(ready.clone(), "Demo_Button"))
+        .spawn(GuiView::from_package(ready.clone(), "Demo_Button"))
         .id();
     let nested = app
         .world_mut()
-        .spawn(GuiView::new(ready.clone(), "Slider_HZ").with_parent(parent))
+        .spawn(GuiView::from_package(ready.clone(), "Slider_HZ").with_parent(parent))
         .id();
     app.update();
     let old = view(&app, nested);
@@ -346,15 +348,15 @@ fn moving_a_child_before_its_parent_is_destroyed_preserves_the_child_and_its_app
     let (mut app, ready, _) = fixture();
     let parent = app
         .world_mut()
-        .spawn(GuiView::new(ready.clone(), "Demo_Button"))
+        .spawn(GuiView::from_package(ready.clone(), "Demo_Button"))
         .id();
     let next = app
         .world_mut()
-        .spawn(GuiView::new(ready.clone(), "Demo_Controller"))
+        .spawn(GuiView::from_package(ready.clone(), "Demo_Controller"))
         .id();
     let nested = app
         .world_mut()
-        .spawn(GuiView::new(ready, "Slider_HZ").with_parent(parent))
+        .spawn(GuiView::from_package(ready, "Slider_HZ").with_parent(parent))
         .id();
     app.update();
     let retained = view(&app, nested);
@@ -381,15 +383,15 @@ fn newly_created_owner_chains_mount_regardless_of_creation_order() {
     let (mut app, ready, _) = fixture();
     let leaf = app
         .world_mut()
-        .spawn(GuiView::new(ready.clone(), "Slider_HZ"))
+        .spawn(GuiView::from_package(ready.clone(), "Slider_HZ"))
         .id();
     let middle = app
         .world_mut()
-        .spawn(GuiView::new(ready.clone(), "Component1"))
+        .spawn(GuiView::from_package(ready.clone(), "Component1"))
         .id();
     let top = app
         .world_mut()
-        .spawn(GuiView::new(ready, "Demo_Button"))
+        .spawn(GuiView::from_package(ready, "Demo_Button"))
         .id();
     app.world_mut().get_mut::<GuiView>(leaf).unwrap().parent = Some(middle);
     app.world_mut().get_mut::<GuiView>(middle).unwrap().parent = Some(top);
@@ -427,7 +429,7 @@ fn window_owner_mounts_inherit_hidden_state_and_destruction() {
         .id();
     let nested = app
         .world_mut()
-        .spawn(GuiView::new(ready, "Slider_HZ").with_parent(window))
+        .spawn(GuiView::from_package(ready, "Slider_HZ").with_parent(window))
         .id();
     app.update();
     let window_view = app.world().get::<GuiWindowState>(window).unwrap().view();

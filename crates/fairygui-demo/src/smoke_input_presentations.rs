@@ -90,7 +90,10 @@ fn drive(
             });
             state.owner = Some(
                 commands
-                    .spawn(GuiView::new(asset, "Demo_Text").with_position(Vec2::new(70., 80.)))
+                    .spawn(
+                        GuiView::from_package(asset, "Demo_Text")
+                            .with_position(Vec2::new(70., 80.)),
+                    )
                     .id(),
             );
             next = true;

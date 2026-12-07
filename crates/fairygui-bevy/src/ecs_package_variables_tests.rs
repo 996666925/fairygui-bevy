@@ -29,7 +29,7 @@ fn fixture(loaded: bool, item: &str) -> (App, Handle<FuiAsset>, Entity) {
     }
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), item))
+        .spawn(GuiView::from_package(asset.clone(), item))
         .id();
     (app, asset, owner)
 }
@@ -117,7 +117,7 @@ fn replacing_and_removing_variables_only_changes_new_controllers() {
         .remove("mode");
     let next = app
         .world_mut()
-        .spawn(GuiView::new(asset, "Demo_Controller"))
+        .spawn(GuiView::from_package(asset, "Demo_Controller"))
         .id();
     app.update();
     assert_eq!(selected(&app, owner), 1);

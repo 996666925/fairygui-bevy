@@ -236,3 +236,130 @@ fn native_pages_created_after_an_explicit_stage_join_its_render_and_input_order(
             < children.iter().position(|&e| e == page).unwrap()
     );
 }
+
+#[test]
+fn empty_views_need_no_asset_and_mount_children_on_the_first_frame() {
+    let mut app = app();
+    let stage = app.world_mut().spawn(FairyGuiRoot::default()).id();
+    let panel = app
+        .world_mut()
+        .spawn(GuiView::new().with_size(Vec2::new(320., 200.)))
+        .id();
+    let child = app
+        .world_mut()
+        .spawn(GuiView::default().with_parent(panel))
+        .id();
+    app.update();
+    for entity in [panel, child] {
+        assert_eq!(app.world().get::<GuiReady>(entity).unwrap().0, entity);
+        assert_eq!(
+            app.world().get::<GuiObjectInfo>(entity).unwrap().kind(),
+            ObjectType::Component
+        );
+    }
+    assert_eq!(app.world().get::<ChildOf>(panel).unwrap().parent(), stage);
+    assert_eq!(app.world().get::<ChildOf>(child).unwrap().parent(), panel);
+    assert_eq!(
+        app.world().get::<GuiTransform>(panel).unwrap().size(),
+        Vec2::new(320., 200.)
+    );
+    assert!(app.world().resource::<Assets<FuiAsset>>().is_empty());
+}
+
+fn load_basics(app: &mut App) -> (Handle<FuiAsset>, String) {
+    let package = fairygui_core::FuiPackage::parse(
+        "Basics",
+        include_bytes!("../../fairygui-core/tests/fixtures/Basics.fui"),
+    )
+    .unwrap();
+    let index = package.item_index_by_name("Demo_Text").unwrap();
+    let url = format!("ui://{}{}", package.id(), package.item(index).unwrap().id);
+    let handle = app
+        .world_mut()
+        .resource_mut::<Assets<FuiAsset>>()
+        .add(FuiAsset {
+            package,
+            res_key: "ui/Basics".into(),
+        });
+    (handle, url)
+}
+
+#[test]
+fn url_views_wait_for_their_package_and_support_name_and_id_urls() {
+    let mut app = app();
+    let named = app
+        .world_mut()
+        .spawn((Business, GuiView::from_url("ui://Basics/Demo_Text")))
+        .id();
+    let missing = app
+        .world_mut()
+        .spawn(GuiView::from_url("ui://Missing/Demo_Text"))
+        .id();
+    app.update();
+    assert_eq!(
+        app.world().get::<GuiMountState>(named),
+        Some(&GuiMountState::WaitingForAsset)
+    );
+    assert!(app.world().get::<GuiReady>(named).is_none());
+    let (asset, id_url) = load_basics(&mut app);
+    let by_id = app
+        .world_mut()
+        .spawn(GuiView::from_url(id_url.clone()))
+        .id();
+    app.update();
+    for entity in [named, by_id] {
+        assert_eq!(app.world().get::<GuiReady>(entity).unwrap().0, entity);
+        let state = app.world().get::<GuiViewState>(entity).unwrap();
+        let runtime = app.world().non_send::<GuiRuntime>();
+        assert_eq!(
+            runtime.roots[state.handle].handle.as_ref().unwrap().id(),
+            asset.id()
+        );
+    }
+    assert!(app.world().get::<Business>(named).is_some());
+    assert_eq!(app.world().get::<GuiView>(by_id).unwrap().item_name, id_url);
+    assert!(app.world().get::<GuiReady>(missing).is_none());
+    let old = app.world().get::<GuiViewState>(named).unwrap().object;
+    app.world_mut()
+        .entity_mut(named)
+        .insert(GuiView::from_url("ui://Basics/Demo_Window"));
+    app.update();
+    assert_ne!(app.world().get::<GuiViewState>(named).unwrap().object, old);
+    assert!(app.world().get::<Business>(named).is_some());
+    assert_eq!(app.world().get::<GuiReady>(named).unwrap().0, named);
+}
+
+#[test]
+fn url_views_build_incrementally_and_retain_the_resolved_package() {
+    let mut app = app();
+    let (asset, _) = load_basics(&mut app);
+    let asset_id = asset.id();
+    let url = "ui://Basics/Demo_Window";
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_url(url).with_build_budget(1))
+        .id();
+    app.update();
+    assert!(app.world().get::<GuiReady>(owner).is_none());
+    assert!(app.world().get::<GuiBuildProgress>(owner).is_some());
+    drop(asset);
+    let mut ready = false;
+    for _ in 0..100 {
+        app.update();
+        if app.world().get::<GuiReady>(owner).is_some() {
+            ready = true;
+            break;
+        }
+        assert!(app.world().get::<GuiViewState>(owner).is_none());
+    }
+    assert!(
+        ready,
+        "URL view never completed its incremental construction"
+    );
+    assert!(
+        app.world()
+            .resource::<Assets<FuiAsset>>()
+            .contains(asset_id)
+    );
+    assert_eq!(app.world().get::<GuiView>(owner).unwrap().item_name, url);
+}

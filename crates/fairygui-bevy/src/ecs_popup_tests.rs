@@ -72,9 +72,9 @@ fn anchored_popup_uses_live_anchor_geometry_directions_and_retained_owner_views(
     load(&mut app, &asset, false);
     let anchor = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), "CloseButton"))
+        .spawn(GuiView::from_package(asset.clone(), "CloseButton"))
         .id();
-    let mut source = GuiView::new(asset, "CloseButton");
+    let mut source = GuiView::from_package(asset, "CloseButton");
     source.active = false;
     let popup = app.world_mut().spawn(source).id();
     app.update();
@@ -139,7 +139,7 @@ fn ecs_popup_roots_wait_for_assets_retain_views_and_close_the_stack_above_a_targ
     let (mut app, asset) = fixture();
     let first = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), "CloseButton"))
+        .spawn(GuiView::from_package(asset.clone(), "CloseButton"))
         .id();
     with_popup(&mut app, |popups| {
         assert!(popups.show(first, Vec2::new(21., 32.)));
@@ -167,7 +167,7 @@ fn ecs_popup_roots_wait_for_assets_retain_views_and_close_the_stack_above_a_targ
     );
     let second = app
         .world_mut()
-        .spawn(GuiView::new(asset, "CloseButton"))
+        .spawn(GuiView::from_package(asset, "CloseButton"))
         .id();
     with_popup(&mut app, |popups| {
         assert!(popups.show(second, Vec2::new(50., 60.)));
@@ -220,7 +220,7 @@ fn ecs_popup_pending_requests_cancel_on_hide_replacement_removal_and_disposal() 
         let (mut app, asset) = fixture();
         let owner = app
             .world_mut()
-            .spawn(GuiView::new(asset.clone(), "Demo_Popup"))
+            .spawn(GuiView::from_package(asset.clone(), "Demo_Popup"))
             .id();
         show_menu(&mut app, owner);
         app.update();
@@ -235,7 +235,7 @@ fn ecs_popup_pending_requests_cancel_on_hide_replacement_removal_and_disposal() 
                 app.world_mut().entity_mut(owner).remove::<GuiView>();
                 app.world_mut()
                     .entity_mut(owner)
-                    .insert(GuiView::new(asset.clone(), "Demo_Popup"));
+                    .insert(GuiView::from_package(asset.clone(), "Demo_Popup"));
             }
             5 => {
                 app.world_mut().despawn(owner);
@@ -262,10 +262,11 @@ fn ecs_popup_menu_resolves_the_source_package_and_reuses_checked_rows_until_disp
     let (mut app, asset) = fixture();
     let unrelated = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     load(&mut app, &unrelated, false);
-    app.world_mut().spawn(GuiView::new(unrelated, "Main"));
+    app.world_mut()
+        .spawn(GuiView::from_package(unrelated, "Main"));
     let source = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), "Demo_Popup"))
+        .spawn(GuiView::from_package(asset.clone(), "Demo_Popup"))
         .id();
     show_menu(&mut app, source);
     for _ in 0..4 {
@@ -388,11 +389,11 @@ fn ready_popups_change_the_native_stack_immediately_and_reject_invalid_arguments
     load(&mut app, &asset, false);
     let first = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), "CloseButton"))
+        .spawn(GuiView::from_package(asset.clone(), "CloseButton"))
         .id();
     let second = app
         .world_mut()
-        .spawn(GuiView::new(asset, "CloseButton"))
+        .spawn(GuiView::from_package(asset, "CloseButton"))
         .id();
     app.update();
     let first_view = app.world().get::<GuiReady>(first).unwrap().0;
@@ -447,7 +448,7 @@ fn ready_popups_change_the_native_stack_immediately_and_reject_invalid_arguments
 #[test]
 fn pending_shows_keep_only_latest_intent_and_new_requests_survive_owner_reinsertion() {
     let (mut app, asset) = fixture();
-    let source = GuiView::new(asset.clone(), "CloseButton");
+    let source = GuiView::from_package(asset.clone(), "CloseButton");
     let owner = app.world_mut().spawn(source.clone()).id();
     with_popup(&mut app, |popups| {
         assert!(popups.show(owner, Vec2::splat(10.)));
@@ -487,7 +488,7 @@ fn a_show_after_template_replacement_waits_for_the_new_native_object() {
     load(&mut app, &asset, false);
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset, "CloseButton"))
+        .spawn(GuiView::from_package(asset, "CloseButton"))
         .id();
     app.update();
     let old_view = app.world().get::<GuiReady>(owner).unwrap().0;
@@ -557,7 +558,7 @@ fn post_layout_menu_calls_materialize_and_project_in_the_same_frame() {
     load(&mut app, &asset, true);
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset, "Demo_Popup"))
+        .spawn(GuiView::from_package(asset, "Demo_Popup"))
         .id();
     app.insert_resource(Source(owner))
         .add_systems(crate::GuiSchedule::AfterLayout, open);
@@ -580,9 +581,9 @@ fn anchored_popup_inherits_sorting_order_and_retains_higher_order_on_reopen() {
     load(&mut app, &asset, false);
     let anchor = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), "CloseButton"))
+        .spawn(GuiView::from_package(asset.clone(), "CloseButton"))
         .id();
-    let mut source = GuiView::new(asset, "CloseButton");
+    let mut source = GuiView::from_package(asset, "CloseButton");
     source.active = false;
     let popup = app.world_mut().spawn(source).id();
     app.update();

@@ -138,7 +138,10 @@ fn drive(
             gui_edit.edit(menu, |object: &mut GuiObjectMut| object.set_visible(false));
             state.page = Some(
                 commands
-                    .spawn(GuiView::new(assets.load("ui/ModalWaiting.fui"), "Main"))
+                    .spawn(GuiView::from_package(
+                        assets.load("ui/ModalWaiting.fui"),
+                        "Main",
+                    ))
                     .id(),
             );
             next = true;

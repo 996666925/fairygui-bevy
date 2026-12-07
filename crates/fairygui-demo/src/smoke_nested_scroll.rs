@@ -64,7 +64,7 @@ fn drive(
                 .edit(menu, |object: &mut GuiObjectMut| object.set_visible(false));
             let owner = commands
                 .spawn(
-                    GuiView::new(assets.load("ui/ScrollPane.fui"), "Main")
+                    GuiView::from_package(assets.load("ui/ScrollPane.fui"), "Main")
                         .with_position(Vec2::new(40., 30.)),
                 )
                 .id();

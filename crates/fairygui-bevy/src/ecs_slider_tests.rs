@@ -42,7 +42,7 @@ fn fixture(loaded: bool) -> (App, Entity, Handle<FuiAsset>, Entity) {
     }
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(handle.clone(), "Slider_HZ"))
+        .spawn(GuiView::from_package(handle.clone(), "Slider_HZ"))
         .id();
     let mut window = Window {
         focused: true,

@@ -55,14 +55,14 @@ fn drive(
             gui_edit.edit(menu, |object: &mut GuiObjectMut| object.set_visible(false));
             let horizontal = commands
                 .spawn(
-                    GuiView::new(assets.load("ui/Basics.fui"), "ProgressBar")
+                    GuiView::from_package(assets.load("ui/Basics.fui"), "ProgressBar")
                         .with_position(Vec2::new(100., 100.))
                         .with_size(Vec2::new(500., 24.)),
                 )
                 .id();
             let radial = commands
                 .spawn(
-                    GuiView::new(assets.load("ui/Cooldown.fui"), "Button1")
+                    GuiView::from_package(assets.load("ui/Cooldown.fui"), "Button1")
                         .with_position(Vec2::new(750., 100.)),
                 )
                 .id();

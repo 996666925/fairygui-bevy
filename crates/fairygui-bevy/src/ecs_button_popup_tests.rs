@@ -34,7 +34,10 @@ fn fixture() -> (App, Handle<FuiAsset>, Entity) {
         });
     let button = app
         .world_mut()
-        .spawn((GuiView::new(asset.clone(), "Button1"), GuiOpaque(true)))
+        .spawn((
+            GuiView::from_package(asset.clone(), "Button1"),
+            GuiOpaque(true),
+        ))
         .id();
     app.update();
     (app, asset, button)
@@ -89,7 +92,7 @@ fn press(app: &mut App, button: Entity) {
 fn entity_button_popup_waits_rebinds_templates_and_clears_on_removal() {
     let (mut app, asset, button) = fixture();
     let pending = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
-    let mut source = GuiView::new(pending.clone(), "Component12");
+    let mut source = GuiView::from_package(pending.clone(), "Component12");
     source.active = false;
     let popup = app.world_mut().spawn(source).id();
     app.world_mut()
@@ -128,7 +131,7 @@ fn entity_button_popup_waits_rebinds_templates_and_clears_on_removal() {
 #[test]
 fn button_popup_view_override_removal_and_invalid_targets_are_deterministic() {
     let (mut app, asset, button) = fixture();
-    let mut source = GuiView::new(asset, "Component12");
+    let mut source = GuiView::from_package(asset, "Component12");
     source.active = false;
     let popup = app.world_mut().spawn(source).id();
     app.update();
@@ -172,7 +175,7 @@ fn entity_linked_popups_toggle_on_input_and_keep_their_views() {
             source.visible = false;
             app.world_mut().spawn(source).id()
         } else {
-            let mut source = GuiView::new(asset, "Component12");
+            let mut source = GuiView::from_package(asset, "Component12");
             source.active = false;
             app.world_mut().spawn(source).id()
         };
@@ -236,7 +239,7 @@ fn entity_button_popup_cannot_reuse_a_removed_owner_after_identical_reinsertion(
                 .id()
         } else {
             app.world_mut()
-                .spawn(GuiView::new(asset, "Component12"))
+                .spawn(GuiView::from_package(asset, "Component12"))
                 .id()
         };
         app.world_mut()

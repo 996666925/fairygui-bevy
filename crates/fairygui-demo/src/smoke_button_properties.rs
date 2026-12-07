@@ -117,7 +117,7 @@ fn drive(
                 commands
                     .spawn((
                         Panel,
-                        GuiView::new(assets.load("ui/Basics.fui"), "Button2")
+                        GuiView::from_package(assets.load("ui/Basics.fui"), "Button2")
                             .with_position(Vec2::new(100., 120.))
                             .with_size(Vec2::new(420., 110.)),
                         GuiButtonSettings {
@@ -362,7 +362,9 @@ fn drive(
             });
             state.owner = Some(
                 commands
-                    .spawn(GuiView::new(asset, "Main").with_position(Vec2::new(100., 100.)))
+                    .spawn(
+                        GuiView::from_package(asset, "Main").with_position(Vec2::new(100., 100.)),
+                    )
                     .id(),
             );
             state.cursor = None;

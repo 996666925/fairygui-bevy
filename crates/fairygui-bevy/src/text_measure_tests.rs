@@ -25,7 +25,10 @@ fn fixture() -> (App, Entity, Entity, Handle<Font>) {
             .unwrap(),
             res_key: "ui/Chat".into(),
         });
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Main"))
+        .id();
     app.update();
     let mut state = SystemState::<GuiQuery>::new(app.world_mut());
     let list = state
@@ -208,7 +211,10 @@ fn pending_font_retries_and_ecs_text_edits_do_not_use_stale_physical_node_sizes(
         .size();
     assert!(before.x > 10.);
     let asset = app.world().get::<GuiView>(owner).unwrap().asset.clone();
-    let standalone = app.world_mut().spawn(GuiView::new(asset, "chatLeft")).id();
+    let standalone = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "chatLeft"))
+        .id();
     app.update();
     let mut state = SystemState::<GuiQuery>::new(app.world_mut());
     let msg = state
@@ -283,7 +289,8 @@ fn automatic_text_size_and_relations_are_current_before_the_first_initialize() {
     app.init_resource::<Initial>()
         .add_systems(crate::GuiSchedule::Initialize, inspect);
     let asset = app.world().get::<GuiView>(owner).unwrap().asset.clone();
-    app.world_mut().spawn(GuiView::new(asset, "chatLeft"));
+    app.world_mut()
+        .spawn(GuiView::from_package(asset, "chatLeft"));
     app.update();
     assert_eq!(app.world().resource::<Initial>().0, 1);
 }
@@ -324,7 +331,10 @@ fn initialize_and_post_layout_text_edits_measure_in_the_same_frame_without_an_en
     let (mut app, owner, _, font) = fixture();
     load_font(&mut app, &font);
     let asset = app.world().get::<GuiView>(owner).unwrap().asset.clone();
-    let root = app.world_mut().spawn(GuiView::new(asset, "chatLeft")).id();
+    let root = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "chatLeft"))
+        .id();
     app.insert_resource(Target(root))
         .init_resource::<Observed>()
         .add_systems(crate::GuiSchedule::Initialize, initialize)
@@ -363,7 +373,10 @@ fn automatic_height_keeps_width_and_fixed_text_keeps_exported_bounds() {
             .unwrap(),
             res_key: "ui/Basics".into(),
         });
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Demo_Text")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Demo_Text"))
+        .id();
     app.update();
     let (height, fixed) = {
         let mut queries = SystemState::<GuiQuery>::new(app.world_mut());
@@ -533,7 +546,7 @@ fn new_ecs_root_registers_its_bitmap_package_before_first_view_measurement() {
     // No explicit register_package call: root materialization must update the snapshot.
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(selected, "Demo_Text"))
+        .spawn(GuiView::from_package(selected, "Demo_Text"))
         .id();
     app.update();
     assert!(app.world().get::<GuiReady>(owner).is_some());

@@ -26,7 +26,7 @@ fn exported_centered_group_is_correct_on_first_frame_and_after_ecs_member_edits(
     let owner = app
         .world_mut()
         .spawn(
-            GuiView::new(asset, "WindowModalWaiting")
+            GuiView::from_package(asset, "WindowModalWaiting")
                 .with_position(Vec2::new(31., 17.))
                 .with_size(Vec2::new(400., 300.)),
         )
@@ -131,7 +131,7 @@ fn grouped_exported_size_relations_keep_member_edges_after_ecs_parent_resizing()
         });
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset, "Button1").with_size(Vec2::new(160., 80.)))
+        .spawn(GuiView::from_package(asset, "Button1").with_size(Vec2::new(160., 80.)))
         .id();
     app.update();
     let mut query = SystemState::<GuiQuery>::new(app.world_mut());

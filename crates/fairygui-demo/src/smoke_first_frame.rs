@@ -104,7 +104,7 @@ fn inspect(
                 state.lists.insert("TreeView".into());
             }
         }
-        let expected = if source.item_name == "CloseButton" {
+        let expected = if demo.close_owner == Some(owner) {
             viewport - transform.size() - Vec2::splat(10.)
         } else if source.item_name.starts_with("Demo_") {
             let parent = demo.open.as_ref().unwrap().0;

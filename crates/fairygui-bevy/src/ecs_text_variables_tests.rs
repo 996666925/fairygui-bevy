@@ -29,7 +29,10 @@ fn fixture() -> (App, Entity) {
             .unwrap(),
             res_key: "ui/TextTemplate".into(),
         });
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Main"))
+        .id();
     app.update();
     (app, owner)
 }
@@ -263,7 +266,7 @@ fn owner_variables_wait_for_assets_and_translation_precedes_expansion() {
     let owner = app
         .world_mut()
         .spawn((
-            GuiView::new(handle.clone(), "Label"),
+            GuiView::from_package(handle.clone(), "Label"),
             GuiText::new("!welcome!"),
             GuiTextVars::new([("name", "中文")]),
         ))

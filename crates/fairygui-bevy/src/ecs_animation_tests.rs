@@ -40,7 +40,7 @@ pub(super) fn fixture(item: &str, delayed: bool) -> (App, Entity, Handle<FuiAsse
     let handle = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(handle.clone(), name))
+        .spawn(GuiView::from_package(handle.clone(), name))
         .id();
     if !delayed {
         let package = crate::core::FuiPackage::parse(

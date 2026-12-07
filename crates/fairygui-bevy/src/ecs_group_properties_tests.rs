@@ -125,7 +125,7 @@ fn initialize_and_ecs_resizing_allocate_group_space_before_post_layout() {
     let owner = app
         .world_mut()
         .spawn((
-            GuiView::new(asset, "WindowModalWaiting").with_size(Vec2::new(300., 300.)),
+            GuiView::from_package(asset, "WindowModalWaiting").with_size(Vec2::new(300., 300.)),
             Panel,
         ))
         .id();

@@ -24,7 +24,7 @@ fn fixture(loaded: bool) -> (App, Handle<FuiAsset>, Entity) {
     }
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(handle.clone(), "Main"))
+        .spawn(GuiView::from_package(handle.clone(), "Main"))
         .id();
     (app, handle, owner)
 }

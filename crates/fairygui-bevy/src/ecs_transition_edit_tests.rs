@@ -30,7 +30,10 @@ fn fixture() -> (App, Entity, Entity, Entity) {
             package,
             res_key: "ui/Transition".into(),
         });
-    let owner = app.world_mut().spawn(GuiView::new(asset, "PowerUp")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "PowerUp"))
+        .id();
     app.update();
     let view = app.world().get::<GuiReady>(owner).unwrap().0;
     let mut query = SystemState::<GuiQuery>::new(app.world_mut());
@@ -173,7 +176,7 @@ fn entity_transition_editor_rejects_unready_owners_and_invalid_targets_atomicall
     let unavailable = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let pending = app
         .world_mut()
-        .spawn(GuiView::new(unavailable, "Main"))
+        .spawn(GuiView::from_package(unavailable, "Main"))
         .id();
     let missing = app.world_mut().spawn_empty().id();
     app.world_mut().despawn(missing);

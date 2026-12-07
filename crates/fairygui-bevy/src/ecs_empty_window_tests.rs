@@ -197,7 +197,10 @@ fn empty_and_asset_window_sources_replace_views_and_invalidate_old_aliases() {
 fn empty_window_accepts_a_retained_content_root_and_tracks_its_size_relation() {
     let (mut app, asset) = app(true);
     let owner = app.world_mut().spawn(FairyGuiWindow::empty()).id();
-    let content = app.world_mut().spawn(GuiView::new(asset, "WindowA")).id();
+    let content = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "WindowA"))
+        .id();
     app.update();
     let mut state = SystemState::<GuiMut>::new(app.world_mut());
     assert!(

@@ -83,7 +83,7 @@ fn drive(
             state.owners.push(
                 commands
                     .spawn(
-                        GuiView::new(asset, "Demo_Text")
+                        GuiView::from_package(asset, "Demo_Text")
                             .with_position(Vec2::new(50., 50.))
                             .with_build_budget(1),
                     )
@@ -121,7 +121,10 @@ fn drive(
             edit.get_mut(state.owners[0]).unwrap().set_visible(false);
             state.owners.push(
                 commands
-                    .spawn(GuiView::new(asset, "Demo_Text").with_position(Vec2::new(50., 50.)))
+                    .spawn(
+                        GuiView::from_package(asset, "Demo_Text")
+                            .with_position(Vec2::new(50., 50.)),
+                    )
                     .id(),
             );
             next = true;

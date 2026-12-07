@@ -80,7 +80,7 @@ mod tests {
             });
         let page = app
             .world_mut()
-            .spawn(GuiView::new(asset, "Demo_Window"))
+            .spawn(GuiView::from_package(asset, "Demo_Window"))
             .id();
         app.update();
         app.update();

@@ -26,7 +26,10 @@ fn ecs_space_tracks_native_anchor_skew_reflection_scroll_and_ancestor_edits_with
             package,
             res_key: "ui/ScrollPane".into(),
         });
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Main"))
+        .id();
     app.update();
     let mut query = SystemState::<GuiQuery>::new(app.world_mut());
     let list = query

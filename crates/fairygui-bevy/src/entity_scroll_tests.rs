@@ -27,7 +27,7 @@ fn fixture() -> (App, Entity, Entity, Entity) {
     let container = app
         .world_mut()
         .spawn((
-            GuiView::new(asset.clone(), "item").with_size(Vec2::new(200., 100.)),
+            GuiView::from_package(asset.clone(), "item").with_size(Vec2::new(200., 100.)),
             GuiScrollSettings {
                 snap_to_item: false,
                 ..default()
@@ -37,7 +37,7 @@ fn fixture() -> (App, Entity, Entity, Entity) {
     let wrapper = app
         .world_mut()
         .spawn(
-            GuiView::new(asset.clone(), "item")
+            GuiView::from_package(asset.clone(), "item")
                 .with_parent(container)
                 .with_position(Vec2::new(300., 0.))
                 .with_size(Vec2::new(200., 100.)),
@@ -46,14 +46,14 @@ fn fixture() -> (App, Entity, Entity, Entity) {
     let target = app
         .world_mut()
         .spawn(
-            GuiView::new(asset.clone(), "item")
+            GuiView::from_package(asset.clone(), "item")
                 .with_parent(wrapper)
                 .with_position(Vec2::new(80., 0.))
                 .with_size(Vec2::new(20., 20.)),
         )
         .id();
     app.world_mut().spawn(
-        GuiView::new(asset, "item")
+        GuiView::from_package(asset, "item")
             .with_parent(container)
             .with_position(Vec2::new(900., 0.))
             .with_size(Vec2::new(20., 20.)),

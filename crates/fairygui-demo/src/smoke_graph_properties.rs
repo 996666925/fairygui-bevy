@@ -215,7 +215,7 @@ fn drive(
                 state.owner = Some(
                     commands
                         .spawn(
-                            GuiView::new(assets.load("ui/Basics.fui"), "Demo_Graph")
+                            GuiView::from_package(assets.load("ui/Basics.fui"), "Demo_Graph")
                                 .with_position(Vec2::new(30., 50.)),
                         )
                         .id(),

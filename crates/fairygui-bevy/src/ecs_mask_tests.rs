@@ -24,7 +24,7 @@ fn fixture() -> (App, Handle<FuiAsset>, Entity, Entity, Entity) {
         });
     let mut spawn = |name| {
         app.world_mut()
-            .spawn(GuiView::new(asset.clone(), name))
+            .spawn(GuiView::from_package(asset.clone(), name))
             .id()
     };
     let owner = spawn("Component12");
@@ -141,7 +141,7 @@ fn pending_sources_retain_previous_mask_and_apply_when_loaded() {
     let pending = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let target = app
         .world_mut()
-        .spawn(GuiView::new(pending.clone(), "Button2"))
+        .spawn(GuiView::from_package(pending.clone(), "Button2"))
         .id();
     app.world_mut()
         .entity_mut(owner)
@@ -274,7 +274,7 @@ fn exported_masks_are_projected_without_becoming_managed_declarations() {
         });
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset, "Demo_Graph"))
+        .spawn(GuiView::from_package(asset, "Demo_Graph"))
         .id();
     app.update();
     let (source, reversed) = mask(&app, owner).unwrap();

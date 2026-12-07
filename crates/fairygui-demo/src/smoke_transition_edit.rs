@@ -44,7 +44,7 @@ fn drive(
             state.owner = Some(
                 commands
                     .spawn(
-                        GuiView::new(assets.load("ui/Transition.fui"), PowerUp::ITEM_NAME)
+                        GuiView::from_package(assets.load("ui/Transition.fui"), PowerUp::ITEM_NAME)
                             .with_position(Vec2::new(420., 400.)),
                     )
                     .id(),

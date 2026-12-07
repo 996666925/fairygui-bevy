@@ -43,7 +43,7 @@ fn completion_fixture() -> (App, Entity, Entity) {
         });
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset, "GuideLayer"))
+        .spawn(GuiView::from_package(asset, "GuideLayer"))
         .id();
     app.update();
     let view = app.world().get::<crate::GuiReady>(owner).unwrap().0;
@@ -184,7 +184,7 @@ fn property_tween_commands_replace_per_property_stop_validate_and_dispose() {
         });
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset, "GuideLayer"))
+        .spawn(GuiView::from_package(asset, "GuideLayer"))
         .id();
     app.update();
     let send = |app: &mut App, action: fn(&mut crate::GuiObjectMut)| {

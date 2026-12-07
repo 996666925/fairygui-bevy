@@ -159,7 +159,7 @@ fn ecs_defaults_are_visible_at_initialize_and_changes_only_affect_new_buttons() 
     app.world_mut().resource_mut::<GuiConfig>().button.sound = Some("audio/global.wav".into());
     let first = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), "Button1"))
+        .spawn(GuiView::from_package(asset.clone(), "Button1"))
         .id();
     app.update();
     assert_eq!(
@@ -167,7 +167,10 @@ fn ecs_defaults_are_visible_at_initialize_and_changes_only_affect_new_buttons() 
         [(first, Some("audio/global.wav".into()))]
     );
     app.world_mut().resource_mut::<GuiConfig>().button.sound = Some("audio/next.wav".into());
-    let next = app.world_mut().spawn(GuiView::new(asset, "Button1")).id();
+    let next = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Button1"))
+        .id();
     app.update();
     assert_eq!(
         app.world().resource::<Seen>().0[1],
@@ -190,7 +193,7 @@ fn async_roots_inherit_defaults_and_explicit_ecs_muting_overrides_them() {
     app.world_mut().resource_mut::<GuiConfig>().button.sound = Some("audio/global.wav".into());
     let first = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), "Button2").with_build_budget(1))
+        .spawn(GuiView::from_package(asset.clone(), "Button2").with_build_budget(1))
         .id();
     for _ in 0..100 {
         app.update();
@@ -212,7 +215,10 @@ fn async_roots_inherit_defaults_and_explicit_ecs_muting_overrides_them() {
         .unwrap()
         .sound = Some(String::new());
     app.world_mut().resource_mut::<GuiConfig>().button.sound = Some("audio/next.wav".into());
-    let next = app.world_mut().spawn(GuiView::new(asset, "Button1")).id();
+    let next = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Button1"))
+        .id();
     app.update();
     let next_view = app.world().get::<GuiReady>(next).unwrap().0;
     assert_eq!(

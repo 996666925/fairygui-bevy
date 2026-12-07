@@ -61,7 +61,7 @@ fn root_waits_for_assets_builds_with_an_object_budget_and_publishes_one_complete
     let owner = app
         .world_mut()
         .spawn(
-            GuiView::new(asset.clone(), "Main")
+            GuiView::from_package(asset.clone(), "Main")
                 .with_build_budget(1)
                 .with_window_size(),
         )
@@ -135,7 +135,7 @@ fn cancelling_or_replacing_pending_roots_reclaims_every_prepared_object() {
         load(&mut app, &asset);
         let owner = app
             .world_mut()
-            .spawn(GuiView::new(asset.clone(), "Main").with_build_budget(3))
+            .spawn(GuiView::from_package(asset.clone(), "Main").with_build_budget(3))
             .id();
         app.update();
         let previous = object_ids(&app);
@@ -154,7 +154,7 @@ fn cancelling_or_replacing_pending_roots_reclaims_every_prepared_object() {
                 app.world_mut().entity_mut(owner).remove::<GuiView>();
                 app.world_mut()
                     .entity_mut(owner)
-                    .insert(GuiView::new(asset, "Main").with_build_budget(1));
+                    .insert(GuiView::from_package(asset, "Main").with_build_budget(1));
             }
         }
         app.update();
@@ -183,7 +183,7 @@ fn cancelling_or_replacing_pending_roots_reclaims_every_prepared_object() {
 fn changing_the_budget_keeps_prepared_objects_and_inactive_roots_remain_off_stage() {
     let (mut app, asset) = app();
     load(&mut app, &asset);
-    let mut source = GuiView::new(asset, "Main").with_build_budget(0);
+    let mut source = GuiView::from_package(asset, "Main").with_build_budget(0);
     source.active = false;
     let owner = app.world_mut().spawn(source).id();
     app.update();
@@ -232,12 +232,12 @@ fn a_completed_child_waits_for_its_incrementally_built_parent_without_becoming_a
     load(&mut app, &asset);
     let parent = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), "Main").with_build_budget(1))
+        .spawn(GuiView::from_package(asset.clone(), "Main").with_build_budget(1))
         .id();
     let child = app
         .world_mut()
         .spawn(
-            GuiView::new(asset, "Main")
+            GuiView::from_package(asset, "Main")
                 .with_build_budget(usize::MAX)
                 .with_parent(parent),
         )
@@ -330,7 +330,7 @@ fn list_and_tree_rows_are_built_under_the_root_budget_and_ready_during_initializ
             .add_systems(crate::GuiSchedule::Initialize, initialize);
         let owner = app
             .world_mut()
-            .spawn(GuiView::new(asset, item).with_build_budget(1))
+            .spawn(GuiView::from_package(asset, item).with_build_budget(1))
             .id();
         let mut completed = false;
         let mut before = Vec::new();
@@ -384,7 +384,7 @@ fn unpublished_loader_content_and_error_signs_cannot_allocate_outside_the_build_
     );
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset, "Demo_List").with_build_budget(1))
+        .spawn(GuiView::from_package(asset, "Demo_List").with_build_budget(1))
         .id();
     let loader = (0..1000)
         .find_map(|_| {

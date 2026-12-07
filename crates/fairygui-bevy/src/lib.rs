@@ -32,16 +32,20 @@
 //!     .run();
 //! ```
 //!
-//! 创建界面的方式是先加载 `.fui` 资产，再把它交给运行期：
+//! 空容器直接使用 `GuiView::new()`；包内资源可以通过 URL 创建。
+//! `.fui` 只需加载一次并保留句柄，视图会等待它就绪：
 //!
 //! ```no_run
 //! # use bevy::prelude::*;
-//! # use fairygui_bevy::GuiView;
+//! # use fairygui_bevy::{FuiAsset, GuiView};
+//! #[derive(Resource)]
+//! struct UiAssets { _package: Handle<FuiAsset> }
 //! fn spawn_ui(mut commands: Commands, asset_server: Res<AssetServer>) {
-//!     commands.spawn(GuiView::new(
-//!         asset_server.load("ui/MainMenu.fui"),
-//!         "Main",
-//!     ));
+//!     commands.insert_resource(UiAssets {
+//!         _package: asset_server.load("ui/MainMenu.fui"),
+//!     });
+//!     commands.spawn(GuiView::from_url("ui://MainMenu/Main"));
+//!     commands.spawn(GuiView::new().with_size(Vec2::new(320., 200.)));
 //! }
 //! ```
 //!

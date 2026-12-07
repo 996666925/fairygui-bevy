@@ -21,7 +21,7 @@ fn fixture(loaded: bool) -> (App, Entity, Handle<FuiAsset>) {
     let handle = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(handle.clone(), "Label"))
+        .spawn(GuiView::from_package(handle.clone(), "Label"))
         .id();
     if loaded {
         load(&mut app, &handle);
@@ -216,7 +216,7 @@ fn options_stay_local_and_survive_plain_text_and_ubb_backend_switches() {
     let other = app
         .world_mut()
         .spawn((
-            GuiView::new(handle, "Label"),
+            GuiView::from_package(handle, "Label"),
             GuiText::new("[url=other]Other[/url]"),
             GuiTextFormat {
                 ubb_enabled: true,

@@ -138,7 +138,9 @@ pub struct GuiView {
     /// Plain native control created without a package. When present,
     /// asset/item_name/build_budget are unused.
     pub object_type: Option<fairygui_core::package::ObjectType>,
+    /// Explicit package handle. Not required for native controls or resource URLs.
     pub asset: Handle<FuiAsset>,
+    /// Local item name with an explicit package, or a complete `ui://` resource URL.
     pub item_name: String,
     /// Detach the root from the stage while keeping its model and views alive.
     pub active: bool,
@@ -160,8 +162,34 @@ pub struct GuiView {
     pub build_budget: Option<usize>,
 }
 
+impl Default for GuiView {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl GuiView {
-    pub fn new(asset: Handle<FuiAsset>, item_name: impl Into<String>) -> Self {
+    /// Create an empty component container without loading a package.
+    pub fn new() -> Self {
+        Self::from_type(fairygui_core::package::ObjectType::Component)
+    }
+
+    /// Instantiate a resource from a loaded package using either FairyGUI URL
+    /// form: `ui://Package/Component` or `ui://<package-id><item-id>`.
+    /// The view waits while the package is unavailable. Retain the package's
+    /// asset handle in application state to keep it loaded.
+    pub fn from_url(url: impl Into<String>) -> Self {
+        Self::from_package(Handle::default(), url)
+    }
+
+    /// Instantiate a build-generated binding without passing its package handle.
+    /// Load and retain the package once before (or after) spawning the view.
+    pub fn from_binding<T: crate::GuiBinding>() -> Self {
+        Self::from_url(T::URL)
+    }
+
+    /// Instantiate a named component from an explicit package handle.
+    pub fn from_package(asset: Handle<FuiAsset>, item_name: impl Into<String>) -> Self {
         Self {
             object_type: None,
             asset,
@@ -185,7 +213,7 @@ impl GuiView {
     pub fn from_type(kind: fairygui_core::package::ObjectType) -> Self {
         Self {
             object_type: Some(kind),
-            ..Self::new(Handle::default(), "")
+            ..Self::from_package(Handle::default(), "")
         }
     }
 
@@ -248,6 +276,7 @@ struct EcsViewBinding {
     follow_window_size: bool,
     parent: Option<Entity>,
     builder: Option<fairygui_core::async_build::AsyncBuilder>,
+    resolved_asset: Option<(Handle<FuiAsset>, usize)>,
 }
 
 fn invalidate_view_source(
@@ -2438,7 +2467,7 @@ pub fn sync_ecs_views(
     roots: Query<&GuiView>,
     entities: Query<()>,
     mut removed: RemovedComponents<GuiView>,
-    assets: Res<Assets<FuiAsset>>,
+    mut assets: ResMut<Assets<FuiAsset>>,
     windows: Query<(Entity, &Window, Has<bevy::window::PrimaryWindow>)>,
     settings: Option<Res<crate::GuiInputSettings>>,
     mut runtime: NonSendMut<GuiRuntime>,
@@ -2518,6 +2547,7 @@ pub fn sync_ecs_views(
                 follow_window_size: source.follow_window_size,
                 parent: None,
                 builder: None,
+                resolved_asset: None,
             },
         );
     }
@@ -2551,10 +2581,32 @@ pub fn sync_ecs_views(
         if runtime.ecs_views[&owner].failed {
             continue;
         }
-        let asset = assets.get(&source.asset);
-        if source.object_type.is_none() && asset.is_none() {
-            continue;
+        // Keep the declared URL unchanged. Cache its resolved package while
+        // building so asynchronous construction cannot switch asset sources.
+        if source.object_type.is_none() && runtime.ecs_views[&owner].resolved_asset.is_none() {
+            let resolved = if source.item_name.starts_with("ui://") {
+                let Some((id, _, index)) =
+                    runtime.resolve_package_asset(&assets, &source.item_name)
+                else {
+                    continue;
+                };
+                assets.get_strong_handle(id).map(|handle| (handle, index))
+            } else {
+                let Some(asset) = assets.get(&source.asset) else {
+                    continue;
+                };
+                match asset.package.item_index_by_name(&source.item_name) {
+                    Some(index) => Some((source.asset.clone(), index)),
+                    None => {
+                        tracing::warn!(owner = ?owner, item = %source.item_name, "FairyGUI component does not exist in the selected package");
+                        runtime.ecs_views.get_mut(&owner).unwrap().failed = true;
+                        continue;
+                    }
+                }
+            };
+            runtime.ecs_views.get_mut(&owner).unwrap().resolved_asset = resolved;
         }
+        let resolved = runtime.ecs_views[&owner].resolved_asset.clone();
         let created = if let Some(kind) = source.object_type {
             let object = runtime.store.create(kind);
             runtime.roots.push(GuiRoot {
@@ -2565,48 +2617,59 @@ pub fn sync_ecs_views(
             });
             Some(runtime.roots.len() - 1)
         } else {
-            let asset = asset.unwrap();
+            let Some((asset_handle, index)) = resolved else {
+                continue;
+            };
+            let Some(asset) = assets.get(&asset_handle) else {
+                continue;
+            };
             if source.build_budget.is_some() || runtime.ecs_views[&owner].builder.is_some() {
                 let builder = runtime.ecs_views.get_mut(&owner).unwrap().builder.take();
-                let builder = builder.map_or_else(
-                    || {
-                        runtime.register_package(source.asset.clone(), &asset.package);
-                        fairygui_core::async_build::AsyncBuilder::from_names(
-                            &asset.package,
-                            &[&source.item_name],
-                            source.build_budget.unwrap_or(usize::MAX),
-                        )
-                        .ok()
-                    },
-                    Some,
+                let mut builder = builder.unwrap_or_else(|| {
+                    runtime.register_package(asset_handle.clone(), &asset.package);
+                    fairygui_core::async_build::AsyncBuilder::new(
+                        [index],
+                        source.build_budget.unwrap_or(usize::MAX),
+                    )
+                });
+                builder.set_budget(source.build_budget.unwrap_or(usize::MAX));
+                let runtime = &mut *runtime;
+                let done = builder.advance_with_registry(
+                    &mut runtime.store,
+                    &asset.package,
+                    &runtime.registry.load_context(&asset.package),
+                    &runtime.registry,
                 );
-                if let Some(mut builder) = builder {
-                    builder.set_budget(source.build_budget.unwrap_or(usize::MAX));
-                    let runtime = &mut *runtime;
-                    let done = builder.advance_with_registry(
-                        &mut runtime.store,
-                        &asset.package,
-                        &runtime.registry.load_context(&asset.package),
-                        &runtime.registry,
-                    );
-                    commands.entity(owner).insert(GuiBuildProgress {
-                        constructed: builder.processed_objects(),
-                        total: builder.planned_objects(),
-                    });
-                    if !done {
-                        runtime.ecs_views.get_mut(&owner).unwrap().builder = Some(builder);
-                        continue;
-                    }
-                    builder
-                        .roots()
-                        .first()
-                        .copied()
-                        .map(|object| runtime.adopt_root(source.asset.clone(), object))
-                } else {
-                    None
+                commands.entity(owner).insert(GuiBuildProgress {
+                    constructed: builder.processed_objects(),
+                    total: builder.planned_objects(),
+                });
+                if !done {
+                    runtime.ecs_views.get_mut(&owner).unwrap().builder = Some(builder);
+                    continue;
                 }
+                builder
+                    .roots()
+                    .first()
+                    .copied()
+                    .map(|object| runtime.adopt_root(asset_handle.clone(), object))
             } else {
-                runtime.create_root(source.asset.clone(), &asset.package, &source.item_name)
+                runtime.register_package(asset_handle.clone(), &asset.package);
+                let context = runtime.registry.load_context(&asset.package);
+                let runtime = &mut *runtime;
+                match fairygui_core::widget::create_from_package_with_registry(
+                    &mut runtime.store,
+                    &asset.package,
+                    index,
+                    &context,
+                    &runtime.registry,
+                ) {
+                    Ok(object) => Some(runtime.adopt_root(asset_handle, object)),
+                    Err(error) => {
+                        tracing::error!(owner = ?owner, item = %source.item_name, %error, "Failed to build FairyGUI view");
+                        None
+                    }
+                }
             }
         };
         let Some(handle) = created else {

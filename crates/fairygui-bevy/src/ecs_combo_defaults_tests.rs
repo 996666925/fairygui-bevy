@@ -33,7 +33,7 @@ fn global_combo_defaults_apply_before_initialize_and_preserve_existing_edits() {
         .visible_item_count = 2;
     let second = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), "ComboBox"))
+        .spawn(GuiView::from_package(asset.clone(), "ComboBox"))
         .id();
     let plain = app
         .world_mut()
@@ -71,14 +71,14 @@ fn pending_and_async_roots_use_current_defaults_and_allow_owner_overrides() {
     assert_eq!(snapshot(&mut app, pending).visible_item_count(), 5);
     let asynchronous = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), "ComboBox").with_build_budget(1))
+        .spawn(GuiView::from_package(asset.clone(), "ComboBox").with_build_budget(1))
         .id();
     let mut requested = GuiComboBoxState::new(vec!["One".into()], vec!["1".into()]);
     requested.visible_item_count = 7;
     let overridden = app
         .world_mut()
         .spawn((
-            GuiView::new(asset, "ComboBox").with_build_budget(1),
+            GuiView::from_package(asset, "ComboBox").with_build_budget(1),
             requested,
         ))
         .id();

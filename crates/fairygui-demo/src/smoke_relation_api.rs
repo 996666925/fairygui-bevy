@@ -47,7 +47,7 @@ fn drive(
                 state.owners.push(
                     commands
                         .spawn((
-                            GuiView::new(assets.load("ui/Basics.fui"), "Button1")
+                            GuiView::from_package(assets.load("ui/Basics.fui"), "Button1")
                                 .with_position(position)
                                 .with_size(Vec2::new(160., 80.)),
                             GuiText::new(title),

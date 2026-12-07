@@ -29,7 +29,10 @@ fn exported_combo_instance_colors_and_parent_selection_are_correct_on_the_first_
             .unwrap(),
             res_key: "ui/ComboInstance".into(),
         });
-    let owner = app.world_mut().spawn(GuiView::new(asset, "Main")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(asset, "Main"))
+        .id();
     app.update();
     let mut queries = SystemState::<GuiQuery>::new(app.world_mut());
     let gui = queries.get(app.world()).unwrap();
@@ -109,7 +112,7 @@ fn fixture(loaded: bool) -> (App, Entity, Handle<FuiAsset>) {
     }
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(handle.clone(), "ComboBox"))
+        .spawn(GuiView::from_package(handle.clone(), "ComboBox"))
         .id();
     if loaded {
         app.update();

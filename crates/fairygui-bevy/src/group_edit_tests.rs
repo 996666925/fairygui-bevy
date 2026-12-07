@@ -33,7 +33,10 @@ fn fixture() -> (App, Scene, Handle<FuiAsset>) {
         });
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), "WindowModalWaiting").with_size(Vec2::new(400., 300.)))
+        .spawn(
+            GuiView::from_package(asset.clone(), "WindowModalWaiting")
+                .with_size(Vec2::new(400., 300.)),
+        )
         .id();
     app.update();
     let alternate = {
@@ -182,11 +185,11 @@ fn group_edits_reject_invalid_targets_and_cycles_and_query_direct_siblings_in_or
     let pending = app.world().resource::<Assets<FuiAsset>>().reserve_handle();
     let pending = app
         .world_mut()
-        .spawn(GuiView::new(pending, "WindowModalWaiting"))
+        .spawn(GuiView::from_package(pending, "WindowModalWaiting"))
         .id();
     let foreign = app
         .world_mut()
-        .spawn(GuiView::new(asset, "WindowModalWaiting"))
+        .spawn(GuiView::from_package(asset, "WindowModalWaiting"))
         .id();
     let ordinary = app.world_mut().spawn_empty().id();
     let stale = app.world_mut().spawn_empty().id();

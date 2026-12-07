@@ -68,7 +68,7 @@ fn drive(
             objects.get_mut(menu).unwrap().set_visible(false);
             let parent = commands
                 .spawn((
-                    GuiView::new(assets.load("ui/Basics.fui"), "Component1")
+                    GuiView::from_package(assets.load("ui/Basics.fui"), "Component1")
                         .with_position(Vec2::new(250., 200.))
                         .with_size(Vec2::new(500., 200.)),
                     GuiRenderOrder {
@@ -82,7 +82,7 @@ fn drive(
                 state.buttons.push(
                     commands
                         .spawn((
-                            GuiView::new(assets.load("ui/Basics.fui"), "Button1")
+                            GuiView::from_package(assets.load("ui/Basics.fui"), "Button1")
                                 .with_parent(parent)
                                 .with_position(Vec2::new(80., 70.))
                                 .with_size(Vec2::new(220., 60.)),

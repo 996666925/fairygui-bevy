@@ -64,7 +64,7 @@ fn root_margin_supports_initial_values_query_and_direct_edit_without_size_events
         });
     let owner = app
         .world_mut()
-        .spawn((GuiView::new(asset, "Main"), GuiMargin::all(8.)))
+        .spawn((GuiView::from_package(asset, "Main"), GuiMargin::all(8.)))
         .id();
     app.update();
     let view = app.world().get::<GuiReady>(owner).unwrap().0;

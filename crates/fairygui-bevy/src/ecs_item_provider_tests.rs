@@ -18,7 +18,10 @@ fn fixture(package: &str, bytes: &[u8], child: &str) -> (App, Entity, Entity) {
             package: crate::core::FuiPackage::parse(package, bytes).unwrap(),
             res_key: format!("ui/{package}"),
         });
-    let owner = app.world_mut().spawn(GuiView::new(handle, "Main")).id();
+    let owner = app
+        .world_mut()
+        .spawn(GuiView::from_package(handle, "Main"))
+        .id();
     app.update();
     let mut queries = SystemState::<GuiQuery>::new(app.world_mut());
     let list = queries
@@ -226,7 +229,7 @@ fn ecs_provider_preserves_selectable_row_indices_across_template_changes_and_rec
             .unwrap(),
             res_key: "ui/ListEffect".into(),
         });
-    let mut root = GuiView::new(foreign, "Main");
+    let mut root = GuiView::from_package(foreign, "Main");
     root.active = false;
     app.world_mut().spawn(root);
     app.world_mut().entity_mut(list).insert(
@@ -301,7 +304,7 @@ fn ecs_provider_retries_late_packages_and_clears_current_resource_errors() {
             .unwrap(),
             res_key: "foreign/VirtualList".into(),
         });
-    let mut source = GuiView::new(asset, "Main");
+    let mut source = GuiView::from_package(asset, "Main");
     source.active = false;
     app.world_mut().spawn(source);
     app.update();

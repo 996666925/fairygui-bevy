@@ -33,11 +33,14 @@ fn generated_binding_resolves_owner_nested_controls_and_auto_extensions_and_reje
     let (mut app, asset) = fixture();
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), basics::DemoWindow::ITEM_NAME))
+        .spawn(GuiView::from_binding::<basics::DemoWindow>())
         .id();
     let other = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), basics::Button2::ITEM_NAME))
+        .spawn(GuiView::from_package(
+            asset.clone(),
+            basics::Button2::ITEM_NAME,
+        ))
         .id();
     let mut query = SystemState::<GuiQuery>::new(app.world_mut());
     assert!(matches!(
@@ -100,8 +103,9 @@ fn generated_binding_resolves_owner_nested_controls_and_auto_extensions_and_reje
         query.get(app.world()).unwrap().text(button.title.entity()),
         Some("Typed title")
     );
-    app.world_mut().get_mut::<GuiView>(owner).unwrap().item_name =
-        basics::Button1::ITEM_NAME.into();
+    app.world_mut()
+        .entity_mut(owner)
+        .insert(GuiView::from_binding::<basics::Button1>());
     app.update();
     assert!(
         binding
@@ -124,7 +128,7 @@ fn generated_controller_pages_edit_ecs_and_transitions_play_without_string_looku
     let (mut app, asset) = fixture();
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset, basics::Button1::ITEM_NAME))
+        .spawn(GuiView::from_package(asset, basics::Button1::ITEM_NAME))
         .id();
     let package = fairygui_bevy::core::FuiPackage::parse(
         "PullToRefresh",
@@ -140,7 +144,10 @@ fn generated_controller_pages_edit_ecs_and_transitions_play_without_string_looku
         });
     let header = app
         .world_mut()
-        .spawn(GuiView::new(asset, pull_to_refresh::Header::ITEM_NAME))
+        .spawn(GuiView::from_package(
+            asset,
+            pull_to_refresh::Header::ITEM_NAME,
+        ))
         .id();
     app.update();
     app.update();
@@ -239,7 +246,7 @@ fn generated_transition_labels_edit_live_playback_and_decode_only_their_events()
         });
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset, PowerUp::ITEM_NAME))
+        .spawn(GuiView::from_package(asset, PowerUp::ITEM_NAME))
         .id();
     app.update();
     let mut query = SystemState::<GuiQuery>::new(app.world_mut());
@@ -358,7 +365,10 @@ fn generated_transition_play_checks_live_animation_instead_of_a_stale_ecs_snapsh
         });
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset, pull_to_refresh::Header::ITEM_NAME))
+        .spawn(GuiView::from_package(
+            asset,
+            pull_to_refresh::Header::ITEM_NAME,
+        ))
         .id();
     app.update();
     let mut query = SystemState::<GuiQuery>::new(app.world_mut());
@@ -411,11 +421,11 @@ fn generated_transition_schemas_reject_wrong_labels_and_stale_matching_snapshots
         });
     let owner = app
         .world_mut()
-        .spawn(GuiView::new(asset.clone(), PowerUp::ITEM_NAME))
+        .spawn(GuiView::from_package(asset.clone(), PowerUp::ITEM_NAME))
         .id();
     let other = app
         .world_mut()
-        .spawn(GuiView::new(asset, GoodHit::ITEM_NAME))
+        .spawn(GuiView::from_package(asset, GoodHit::ITEM_NAME))
         .id();
     app.update();
     let mut query = SystemState::<GuiQuery>::new(app.world_mut());
