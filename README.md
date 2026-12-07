@@ -1458,6 +1458,13 @@ Cooldown 演示使用生成绑定和两条独立的原生循环补间（0→100 
 经过时间、时长、延迟、缓动编号及参数、暂停状态和时间倍率。`gui.tween_mut(entity, property)` 与
 `object.tween_mut(property)` 返回直接编辑器，提供 `set_paused`、`set_time_scale`、
 `seek`、`finish`、`set_breakpoint` 和 `stop`，根／窗口拥有者与实际视图实体均可使用。
+运行中还可直接调用 `set_duration`、`set_delay`、`set_ease`、
+`set_ease_overshoot_or_amplitude`、`set_ease_period`、`set_repeat(repeat, yoyo)`
+和 `set_snapping`。这些修改保留起止值、已播放时间、暂停和完成状态，
+下一次推进或 `seek` 才按新配置采样，不会重建补间或立即改变当前显示。
+`GuiTweenState::snapping()` 可查询取整配置。时长和延迟必须是非负有限数，
+缓动参数必须是有限数；无效值返回 false 并保留配置。
+已通过 `seek` 结束的补间修改配置后仍保持结束状态；需要再次 `seek` 才重新采样。
 `seek` 时间包含初始延迟，已开始的补间回跳到延迟前时停在起点；暂停或零倍率不自动恢复。
 `finish` 按重复/往返配置应用原版结束样本并发布一次 `GuiTweenComplete`；
 未设置截断的无限循环采用原版两轮处的样本，`stop` 保留当前值且不发布完成通知。

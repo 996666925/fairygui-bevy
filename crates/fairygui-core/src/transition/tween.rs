@@ -122,6 +122,7 @@ pub struct TweenState {
     paused: bool,
     repeat: i32,
     yoyo: bool,
+    snapping: bool,
 }
 impl TweenState {
     pub fn property(&self) -> TweenProperty {
@@ -170,6 +171,9 @@ impl TweenState {
     }
     pub fn yoyo(&self) -> bool {
         self.yoyo
+    }
+    pub fn snapping(&self) -> bool {
+        self.snapping
     }
 }
 
@@ -354,6 +358,7 @@ impl Tween {
             paused: self.paused,
             repeat: self.repeat,
             yoyo: self.yoyo,
+            snapping: self.snapping,
         })
     }
 
@@ -696,6 +701,118 @@ impl TweenManager {
             .find(|tween| tween.target == Some((owner, property)))?
             .state()
     }
+    fn configure(
+        &mut self,
+        owner: GObjectId,
+        property: TweenProperty,
+        configure: impl FnOnce(&mut Tween),
+    ) -> bool {
+        let Some(tween) = self
+            .tweens
+            .iter_mut()
+            .find(|tween| tween.target == Some((owner, property)))
+        else {
+            return false;
+        };
+        configure(tween);
+        true
+    }
+
+    /// Change cycle duration without resetting elapsed time.
+    /// Takes effect on the next seek or advance; the current sample is retained.
+    pub fn set_duration(
+        &mut self,
+        owner: GObjectId,
+        property: TweenProperty,
+        duration: f32,
+    ) -> bool {
+        if !(duration.is_finite() && duration >= 0.) {
+            return false;
+        }
+        self.configure(owner, property, |tween| {
+            tween.duration = duration;
+        })
+    }
+
+    /// Change initial delay without resetting elapsed time.
+    /// Takes effect on the next seek or advance; the current sample is retained.
+    pub fn set_delay(&mut self, owner: GObjectId, property: TweenProperty, delay: f32) -> bool {
+        if !(delay.is_finite() && delay >= 0.) {
+            return false;
+        }
+        self.configure(owner, property, |tween| {
+            tween.delay = delay;
+        })
+    }
+
+    /// Change easing without applying a new sample immediately.
+    /// Takes effect on the next seek or advance; the current sample is retained.
+    pub fn set_ease(&mut self, owner: GObjectId, property: TweenProperty, ease: i32) -> bool {
+        self.configure(owner, property, |tween| {
+            tween.ease_type = ease;
+        })
+    }
+
+    /// Change Back overshoot or Elastic amplitude.
+    /// Takes effect on the next seek or advance; the current sample is retained.
+    pub fn set_ease_overshoot_or_amplitude(
+        &mut self,
+        owner: GObjectId,
+        property: TweenProperty,
+        ease_overshoot_or_amplitude: f32,
+    ) -> bool {
+        if !ease_overshoot_or_amplitude.is_finite() {
+            return false;
+        }
+        self.configure(owner, property, |tween| {
+            tween.ease_overshoot_or_amplitude = ease_overshoot_or_amplitude;
+        })
+    }
+
+    /// Change Elastic period; zero selects the native default.
+    /// Takes effect on the next seek or advance; the current sample is retained.
+    pub fn set_ease_period(
+        &mut self,
+        owner: GObjectId,
+        property: TweenProperty,
+        ease_period: f32,
+    ) -> bool {
+        if !ease_period.is_finite() {
+            return false;
+        }
+        self.configure(owner, property, |tween| {
+            tween.ease_period = ease_period;
+        })
+    }
+
+    /// Change additional cycles and yoyo; negative counts loop forever.
+    /// Takes effect on the next seek or advance; the current sample is retained.
+    pub fn set_repeat(
+        &mut self,
+        owner: GObjectId,
+        property: TweenProperty,
+        repeat: i32,
+        yoyo: bool,
+    ) -> bool {
+        self.configure(owner, property, |tween| {
+            tween.repeat = repeat;
+            tween.yoyo = yoyo;
+        })
+    }
+
+    /// Change rounding for subsequent samples; shake ignores this option.
+    /// Takes effect on the next seek or advance; the current sample is retained.
+    pub fn set_snapping(
+        &mut self,
+        owner: GObjectId,
+        property: TweenProperty,
+        snapping: bool,
+    ) -> bool {
+        self.configure(owner, property, |tween| {
+            tween.snapping = snapping;
+        })
+    }
+
     pub fn set_paused(&mut self, owner: GObjectId, property: TweenProperty, paused: bool) -> bool {
         let Some(tween) = self
             .tweens
@@ -811,6 +928,10 @@ mod breakpoint_tests;
 #[cfg(test)]
 #[path = "tween_shake_tests.rs"]
 mod shake_tests;
+
+#[cfg(test)]
+#[path = "tween_config_tests.rs"]
+mod config_tests;
 
 #[cfg(test)]
 #[path = "tween_control_tests.rs"]

@@ -58,6 +58,62 @@ impl GuiTweenMut<'_> {
     pub fn state(&self) -> Option<GuiTweenState> {
         self.runtime.store().tween_state(self.object, self.property)
     }
+    /// Change cycle duration without resetting elapsed time.
+    /// Takes effect on the next seek or advance, preserving elapsed time and the current sample.
+    pub fn set_duration(&mut self, value: f32) -> bool {
+        self.runtime
+            .store_mut()
+            .set_tween_duration(self.object, self.property, value)
+    }
+
+    /// Change initial delay without resetting elapsed time.
+    /// Takes effect on the next seek or advance, preserving elapsed time and the current sample.
+    pub fn set_delay(&mut self, value: f32) -> bool {
+        self.runtime
+            .store_mut()
+            .set_tween_delay(self.object, self.property, value)
+    }
+
+    /// Change easing without applying a new sample immediately.
+    /// Takes effect on the next seek or advance, preserving elapsed time and the current sample.
+    pub fn set_ease(&mut self, value: i32) -> bool {
+        self.runtime
+            .store_mut()
+            .set_tween_ease(self.object, self.property, value)
+    }
+
+    /// Change Back overshoot or Elastic amplitude.
+    /// Takes effect on the next seek or advance, preserving elapsed time and the current sample.
+    pub fn set_ease_overshoot_or_amplitude(&mut self, value: f32) -> bool {
+        self.runtime
+            .store_mut()
+            .set_tween_ease_overshoot_or_amplitude(self.object, self.property, value)
+    }
+
+    /// Change Elastic period; zero selects the native default.
+    /// Takes effect on the next seek or advance, preserving elapsed time and the current sample.
+    pub fn set_ease_period(&mut self, value: f32) -> bool {
+        self.runtime
+            .store_mut()
+            .set_tween_ease_period(self.object, self.property, value)
+    }
+
+    /// Change additional cycles and yoyo; negative counts loop forever.
+    /// Takes effect on the next seek or advance, preserving elapsed time and the current sample.
+    pub fn set_repeat(&mut self, value: i32, yoyo: bool) -> bool {
+        self.runtime
+            .store_mut()
+            .set_tween_repeat(self.object, self.property, value, yoyo)
+    }
+
+    /// Change rounding for subsequent samples; shake ignores this option.
+    /// Takes effect on the next seek or advance, preserving elapsed time and the current sample.
+    pub fn set_snapping(&mut self, value: bool) -> bool {
+        self.runtime
+            .store_mut()
+            .set_tween_snapping(self.object, self.property, value)
+    }
+
     pub fn set_paused(&mut self, paused: bool) -> bool {
         self.runtime
             .store_mut()
@@ -98,6 +154,9 @@ impl GuiTweenMut<'_> {
 #[cfg(test)]
 #[path = "ecs_tween_breakpoint_tests.rs"]
 mod breakpoint_tests;
+#[cfg(test)]
+#[path = "ecs_tween_config_tests.rs"]
+mod config_tests;
 #[cfg(test)]
 #[path = "ecs_tween_control_tests.rs"]
 mod control_tests;

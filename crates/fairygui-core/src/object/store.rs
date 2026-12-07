@@ -2136,6 +2136,78 @@ impl ObjectStore {
     ) -> Option<crate::transition::TweenState> {
         self.tweens.state(owner, property)
     }
+    /// Change cycle duration without resetting elapsed time.
+    pub fn set_tween_duration(
+        &mut self,
+        owner: GObjectId,
+        property: crate::transition::TweenProperty,
+        value: f32,
+    ) -> bool {
+        self.tweens.set_duration(owner, property, value)
+    }
+
+    /// Change initial delay without resetting elapsed time.
+    pub fn set_tween_delay(
+        &mut self,
+        owner: GObjectId,
+        property: crate::transition::TweenProperty,
+        value: f32,
+    ) -> bool {
+        self.tweens.set_delay(owner, property, value)
+    }
+
+    /// Change easing without applying a new sample immediately.
+    pub fn set_tween_ease(
+        &mut self,
+        owner: GObjectId,
+        property: crate::transition::TweenProperty,
+        value: i32,
+    ) -> bool {
+        self.tweens.set_ease(owner, property, value)
+    }
+
+    /// Change Back overshoot or Elastic amplitude.
+    pub fn set_tween_ease_overshoot_or_amplitude(
+        &mut self,
+        owner: GObjectId,
+        property: crate::transition::TweenProperty,
+        value: f32,
+    ) -> bool {
+        self.tweens
+            .set_ease_overshoot_or_amplitude(owner, property, value)
+    }
+
+    /// Change Elastic period; zero selects the native default.
+    pub fn set_tween_ease_period(
+        &mut self,
+        owner: GObjectId,
+        property: crate::transition::TweenProperty,
+        value: f32,
+    ) -> bool {
+        self.tweens.set_ease_period(owner, property, value)
+    }
+
+    /// Change additional cycles and yoyo; negative counts loop forever.
+    pub fn set_tween_repeat(
+        &mut self,
+        owner: GObjectId,
+        property: crate::transition::TweenProperty,
+        value: i32,
+        yoyo: bool,
+    ) -> bool {
+        self.tweens.set_repeat(owner, property, value, yoyo)
+    }
+
+    /// Change rounding for subsequent samples; shake ignores this option.
+    pub fn set_tween_snapping(
+        &mut self,
+        owner: GObjectId,
+        property: crate::transition::TweenProperty,
+        value: bool,
+    ) -> bool {
+        self.tweens.set_snapping(owner, property, value)
+    }
+
     pub fn set_tween_paused(
         &mut self,
         owner: GObjectId,
